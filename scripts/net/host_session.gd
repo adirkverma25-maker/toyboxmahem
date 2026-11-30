@@ -197,6 +197,20 @@ func _on_guest_msg(m: Dictionary, from: String) -> void:
 	if kind == "gpiece":
 		_on_piece_claim(m)
 		return
+	if kind == "gbuild":
+		# a guest wants a piece: place it if the spot's free (they paid for it on their side)
+		var k: Array = m.get("k", [])
+		var mat := str(m.get("m", "wood"))
+		if a.alive and k.size() == 5 and Building.MAT.has(mat) and Building.KINDS.has(str(k[0])):
+			var key := [str(k[0]), int(k[1]), int(k[2]), int(k[3]), int(k[4])]
+			if g.building.can_place(key, g.actors) and g.building.place(key, mat, a) >= 0:
+				stats.builds = stats.get("builds", 0) + 1
+			else:
+				print("[online] host: refused guest build %s (spot taken or someone in the way)" % str(key))
+		return
+	if kind == "gbdmg":
+		g.building.damage(int(m.get("id", -1)), clampf(float(m.get("dmg", 0.0)), 0.0, 400.0))
+		return
 	var r: Dictionary = g.remotes[a]
 	match kind:
 		"gstate":
@@ -328,6 +342,18 @@ func piece_broken(id: int) -> void:
 		_broken_queue.append(id)
 
 
+## Builds: every guest places / removes the same piece right away.
+func build_placed(id: int) -> void:
+	if live() and g.building.pieces.has(id):
+		var p: Dictionary = g.building.pieces[id]
+		send_ev({"e": "build", "p": [id, p.key[0], p.key[1], p.key[2], p.key[3], p.key[4], p.mat]})
+
+
+func build_removed(id: int) -> void:
+	if live():
+		send_ev({"e": "unbuild", "id": id})
+
+
 ## A piece started showing cracks here: guests show them too.
 func piece_cracked(id: int) -> void:
 	if live():
@@ -366,6 +392,7 @@ func update(real_now: float) -> void:
 	if _tick % (net.TICK_RATE * 2) == 0:
 		snap.bk = Array(g.destruction.broken_ids())
 		snap.ck = Array(g.destruction.cracked_ids())
+		snap.bl = g.building.list()
 	net.send_game(snap)
 
 

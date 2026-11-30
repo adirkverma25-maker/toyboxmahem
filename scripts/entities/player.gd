@@ -41,6 +41,10 @@ var spectating: Actor = null
 var revive_held := false
 ## the gadget key is held: showing the throw arc, it's thrown on release
 var gadget_aiming := false
+## building: the piece aimed at now ([] = none), whether it can go there, and the last material slot used
+var build_key: Array = []
+var build_ok := false
+var last_mat_hand := 2
 var was_glitched := false
 ## last ability that failed because it was cooling down (HUD flashes it)
 var denied := {"key": "", "at": -9.0}
@@ -248,6 +252,12 @@ func update(dt: float, now: float) -> void:
 			want = 3
 		if input.act_pressed("gadget"):
 			want = 0 if a.hand == 1 else 1
+		# Z / X / C / V: pick a piece (and get your materials out)
+		for bk in ["wall", "floor", "stairs", "roof"]:
+			if input.act_pressed("build_" + bk):
+				a.build_kind = bk
+				if a.hand < 2:
+					want = last_mat_hand
 		var step := (1 if input.act_pressed("swap") else 0) + signi(input.wheel)
 		if step != 0:
 			want = posmod(a.hand + step, 4)
@@ -264,6 +274,8 @@ func update(dt: float, now: float) -> void:
 	# aiming cancels the controller's sprint latch
 	if ads_held:
 		input.pad_sprint = false
+	if a.hand < 2 or not a.alive:
+		build_key = []
 	# ---------------- weapons
 	# reload, unless it shares a button with revive and a downed teammate is right here
 	var reload_pressed := input.act_pressed("reload") and not (interact_prompt != "" and input.act("revive"))
@@ -277,7 +289,15 @@ func update(dt: float, now: float) -> void:
 			else:
 				denied = {"key": a.gadget, "at": now}
 	elif a.alive and a.hand >= 2:
-		a.ads = 0  # wood / brick: building lands in the next update
+		# wood / brick: the piece goes where you're looking; hold fire to keep placing as you turn and move
+		a.ads = 0
+		last_mat_hand = a.hand
+		var mat := "wood" if a.hand == 2 else "brick"
+		build_key = deps.building.target(a.build_kind, a.eye_pos(), aim_dir(), a.pos)
+		build_ok = deps.build_check.call(a, build_key, mat)
+		if input.act("fire") and build_ok and deps.try_build.call(a, build_key, mat):
+			audio.reload_part("foamFury", "in")
+			add_trauma(0.03)
 	elif a.alive and a.melee_held:
 		a.ads = 0
 		if input.act_pressed("fire") and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):

@@ -33,6 +33,8 @@ var w_mag: Label
 var w_res: Label
 var w_energy := Bar.new()
 var w_slots := HBoxContainer.new()
+## building: Z Wall / X Floor / C Stairs / V Roof, shown while wood or brick is out
+var w_build := HBoxContainer.new()
 var abil_row := HBoxContainer.new()
 var abil_icons: Array = []
 var prompt := PanelContainer.new()
@@ -219,6 +221,9 @@ func _build_panels() -> void:
 	weapon_box.add_child(ammo)
 	weapon_box.add_child(w_energy)
 	weapon_box.add_child(w_slots)
+	w_build.alignment = BoxContainer.ALIGNMENT_END
+	w_build.add_theme_constant_override("separation", 6)
+	weapon_box.add_child(w_build)
 	panels.add_child(weapon_box)
 	_anchor(weapon_box, Control.PRESET_BOTTOM_RIGHT, -22, -20)
 	# abilities
@@ -638,7 +643,8 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 			b.queue_redraw()
 	# weapon / slots: a gadget or a material in hand shows that instead of the gun
 	var gleft := maxi(0, ceili(a.gadget_ready_at - now))
-	var hkey := "%d|%s|%d|%d|%d|%s" % [a.hand, a.gadget, gleft, a.mats.wood, a.mats.brick, GInput.using_pad]
+	var hkey := "%d|%s|%d|%d|%d|%s|%s" % [a.hand, a.gadget, gleft, a.mats.wood, a.mats.brick, GInput.using_pad, a.build_kind]
+	w_build.visible = a.hand >= 2
 	if a.hand != 0:
 		if "hand|" + hkey != last_weapon_key:
 			last_weapon_key = "hand|" + hkey
@@ -657,6 +663,8 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 				w_mag.text = str(a.mats[mk])
 				w_mag.add_theme_color_override("font_color", UI.PAPER)
 				w_res.text = "/ %d" % Cfg.MATS[mk].cap
+				w_mag.add_theme_color_override("font_color", UI.PINK if a.mats[mk] < Building.COST else UI.PAPER)
+				_fill_build(a)
 			_fill_slots(a, gleft)
 	elif ws:
 		var other = a.weapons[1 if a.slot == 0 else 0]
@@ -874,6 +882,19 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 	# snapshot for the overlay (screen-space drawing)
 	o = {"p": p, "a": a, "ws": ws, "m": m, "cam": cam, "now": now, "actors": actors}
 	overlay.queue_redraw()
+
+
+func _fill_build(a: Actor) -> void:
+	for c in w_build.get_children():
+		c.queue_free()
+	for e in [["build_wall", "wall", "Wall"], ["build_floor", "floor", "Floor"], ["build_stairs", "stairs", "Stairs"], ["build_roof", "roof", "Roof"]]:
+		var on: bool = a.build_kind == e[1]
+		var sp := UI.panel(UI.sb(Color(125 / 255.0, 1, 176 / 255.0, 0.3) if on else Color(43 / 255.0, 27 / 255.0, 77 / 255.0, 0.6), 10, 0, Color.TRANSPARENT, Vector4(9, 3, 9, 3)))
+		sp.modulate.a = 1.0 if on else 0.65
+		var kk := GInput.action_name(e[0], true)
+		kk = "" if kk == "unbound" else kk
+		sp.add_child(UI.rich(("[bgcolor=#fff8ec][color=#1a1030][b] %s [/b][/color][/bgcolor] " % kk if kk != "" else "") + e[2], 13, null, true))
+		w_build.add_child(sp)
 
 
 ## The four hand slots under the ammo: weapon, gadget (with its recharge), wood, brick.

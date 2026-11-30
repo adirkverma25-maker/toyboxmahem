@@ -62,6 +62,7 @@ var results_at := -1.0
 var net = Net
 ## online: set while hosting (this game runs the match for everyone)
 var host: HostSession = null
+var building: Building
 ## online: set while playing in someone else's match
 var guest: GuestSession = null
 ## online: toys driven from the network (host: guests' toys; guest: everyone but you) -> Roster.new_remote
@@ -150,6 +151,15 @@ func _init_game() -> void:
 	combat = Combat.new(phys, fx, audio, events, func(): return actors, arena.loose_bricks)
 	r.world.add_child(combat)
 	combat.destruction = destruction
+	building = Building.new(phys)
+	r.world.add_child(building)
+	combat.building = building
+	building.on_placed = func(id: int) -> void:
+		if host:
+			host.build_placed(id)
+	building.on_removed = func(id: int) -> void:
+		if host:
+			host.build_removed(id)
 	debris = Debris.new()
 	r.world.add_child(debris)
 	grenade_arc = GrenadeArc.new()
@@ -255,6 +265,9 @@ func _autotest() -> void:
 		return
 	if screen == "meleetest":
 		await MeleeTest.run(self)
+		return
+	if screen == "buildtest":
+		await BuildTest.run(self)
 		return
 	if screen.begins_with("guntest"):
 		await GunTest.run(self, screen.trim_prefix("guntest").trim_prefix(":"))
@@ -585,6 +598,7 @@ func _autotest() -> void:
 		if b.actor.alive and b.actor.pos.y < -1:
 			stuck += 1
 	print("[autotest] bots below the floor: %d" % stuck)
+	print("[autotest] builds standing %d" % building.pieces.size())
 	quit_to_menu()
 	await get_tree().process_frame
 	get_tree().quit()
@@ -694,6 +708,25 @@ func _register_events() -> void:
 
 # ------------------------------------------------------------------ match lifecycle
 ## A wall or prop broke: routes through it open (bots re-plan on their next think), arrows in it fall out.
+## Can `a` put this piece here now (free spot, nobody in a wall's way, enough material)?
+func build_check(a: Actor, key: Array, mat: String) -> bool:
+	return a.alive and not key.is_empty() and int(a.mats[mat]) >= Building.COST and building.can_place(key, actors)
+
+
+## Build a piece for `a` (players only for now): costs Building.COST of the material. Offline / host: placed now (the host
+## tells the guests); a guest asks the host, which places it for everyone.
+func try_build(a: Actor, key: Array, mat: String) -> bool:
+	if time < a.build_ready_at or not build_check(a, key, mat):
+		return false
+	a.build_ready_at = time + 0.12
+	a.mats[mat] = int(a.mats[mat]) - Building.COST
+	if guest:
+		guest.request_build(key, mat)
+	else:
+		building.place(key, mat, a)
+	return true
+
+
 func _on_piece_broken(id: int) -> void:
 	nav.open_piece(id)
 	var p: Dictionary = destruction.pieces[id]
@@ -719,6 +752,7 @@ func _clear_match() -> void:
 	combat.clear()
 	fx.clear()
 	destruction.reset()
+	building.clear()
 	debris.clear()
 	ambient.clear_blocks()
 	pickups.reset()
@@ -919,6 +953,7 @@ func _make_player() -> Actor:
 			return true,
 		"teammates": func(): return actors.filter(func(o): return o != pa and o.alive and o.team == pa.team) if pa.team >= 0 else [],
 		"aim_targets": func(): return actors.filter(func(o): return o != pa and o.alive and (pa.team < 0 or o.team != pa.team)),
+		"building": building, "try_build": try_build, "build_check": build_check,
 		"announce": func(t: String, sub: String) -> void: hud.announce(t, sub, 1.6),
 	})
 	return pa
@@ -1396,6 +1431,15 @@ func _frame(real_dt: float) -> void:
 
 
 ## Things that animate regardless of the match: train, fan, dust, debris, effects.
+## Builds grow in, and the piece you're aiming shows as a green (fits) / red (doesn't) ghost.
+func _build_tick(dt: float) -> void:
+	building.update(dt)
+	if player and player.actor.alive and not player.build_key.is_empty():
+		building.show_ghost(player.build_key, player.build_ok)
+	else:
+		building.hide_ghost()
+
+
 func _world_tick(dt: float, with_actors: bool) -> void:
 	time += dt
 	for f in arena.animated:
@@ -1486,6 +1530,7 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 			b.fire(now)
 	Prof.begin("combat")
 	combat.update(dt)
+	_build_tick(dt)
 	Prof.end("combat")
 	Prof.begin("anim")
 	for f in arena.animated:
@@ -1567,6 +1612,7 @@ func _guest_tick(dt: float, real_dt: float, blocked: bool) -> void:
 		pa.tick(dt, now)
 	guest.update(Net.now_ms())
 	combat.update(dt)
+	_build_tick(dt)
 	for f in arena.animated:
 		f.call(dt, now)
 	pickups.update(dt, now, [])
@@ -2078,6 +2124,11 @@ func _online_test(role_arg: String, m: String, secs: float, shots: String) -> vo
 		if state != "playing" or player == null:
 			continue
 		var pa := player.actor
+		# building sync: the guest asks the host for a wall ~3 s in; both should end up with it
+		if role == "guest" and frames == 400:
+			pa.mats.wood = 50
+			var bk := building.target("wall", pa.eye_pos(), pa.forward(), pa.pos)
+			print("[online] guest: asked to build %s -> %s" % [str(bk), try_build(pa, bk, "wood")])
 		# aim at the nearest live enemy that can be seen
 		var best: Actor = null
 		var bd := INF
@@ -2138,12 +2189,16 @@ func _online_test(role_arg: String, m: String, secs: float, shots: String) -> vo
 		obj += "%s:%d " % [sec.def.name.substr(0, 6), sec.owner]
 	print("[online] %s: team scores %s %s" % [role, str(match_.team_scores.map(func(x): return snappedf(x, 0.1))), obj])
 	print("[online] %s: broken %s" % [role, str(Array(destruction.broken_ids()))])
+	var bl := building.list()
+	bl.sort_custom(func(x, y): return x[0] < y[0])
+	print("[online] %s: builds %d %s" % [role, bl.size(), str(bl.map(func(e): return e[0]))])
 	for o in actors:
 		if o.is_player or remotes.has(o):
 			print("[online] %s: %s class %s max %.0f" % [role, o.name, o.cls, o.max_health])
 	print("[online] %s: cracked %s" % [role, str(Array(destruction.cracked_ids()))])
 	if host:
 		print("[online] host: applied %d guest states, %d hit claims, %d replayed shots" % [host.stats.states, host.stats.claims, host.stats.shots])
+		print("[online] host: built %d pieces for guests" % host.stats.get("builds", 0))
 		print("[online] host: applied %d piece claims, ignored %d stale ones" % [host.stats.get("pieces", 0), host.stats.get("stale_pieces", 0)])
 	if guest:
 		print("[online] guest: %d snapshots, %d events, sent %d hit claims, %d shots" % [guest.stats.snaps, guest.stats.events, guest.stats.claims, guest.stats.shots])

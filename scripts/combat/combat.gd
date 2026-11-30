@@ -19,6 +19,10 @@ var reduced_motion := false
 var barriers: Barriers
 ## breakable walls and cover (null on maps built without it)
 var destruction: Destruction
+## player-built walls / floors / stairs / roofs
+var building: Building
+## guest: our own hits on builds go to the host as claims
+var on_build_claim := Callable()
 ## explosions hit walls and props this much harder than toys (a Crayon Cannon mag takes down a wall)
 const BLAST_STRUCT := 6.0
 ## guest: (id: int, dmg: float, kind: String) its own attack hit a breakable piece (the host applies it)
@@ -360,11 +364,34 @@ func _hitscan(shooter: Actor, cfg: Dictionary, origin: Vector3, d: Vector3, muzz
 
 ## A shot, dart or punch hit a breakable piece.
 func _hit_piece(world: Dictionary, dmg: float) -> void:
-	if destruction == null or world.is_empty():
+	if world.is_empty():
+		return
+	if building:
+		var bid := building.piece_of(world.collider)
+		if bid >= 0:
+			_build_hit(bid, dmg, world.point)
+			return
+	if destruction == null:
 		return
 	var id := destruction.piece_of(world.collider)
 	if id >= 0:
 		_piece_hit(id, dmg, "bullet", world.point, world.normal)
+
+
+## A shot / blast / swing hit a built piece: replays show the chip, a guest's own hit is claimed, the host applies it.
+func _build_hit(id: int, dmg: float, point: Vector3) -> void:
+	fx.hit_spark(point, "#c08a52", false, false)
+	match _auth:
+		"visual":
+			pass
+		"claims":
+			if on_build_claim.is_valid():
+				on_build_claim.call(id, dmg)
+		_:
+			if building.damage(id, dmg):
+				audio.break_piece("soft", point)
+				for i in 8:
+					fx.glow.emit(point, Vector3(U.rand(-2, 2), U.rand(1, 4), U.rand(-2, 2)), U.col("#c08a52"), U.rand(0.08, 0.16), U.rand(0.3, 0.6), {"gravity": 9})
 
 
 ## Damage a piece the way the current shot's authority allows: replays only show chips, a guest's own hits are
@@ -647,6 +674,9 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 	if bricks:
 		bricks.blast(center, ex.radius, 3.2)
 	if destruction:
+		if building:
+			for e in building.blast(center, ex.radius, float(ex.get("pieceDamage", ex.maxDamage * BLAST_STRUCT)) * p.power * 0.5):
+				_build_hit(e[0], e[1], e[2])
 		var farmer: Actor = p.shooter if float(ex.get("pieceDamage", 0.0)) > 0 else null
 		for e in destruction.blast_hits(center, ex.radius, ex.get("pieceDamage", ex.maxDamage * BLAST_STRUCT) * p.power):
 			_piece_hit(e.id, e.dmg, "blast", e.point, e.normal, farmer)
@@ -1133,6 +1163,8 @@ func melee(attacker: Actor, def := {}) -> Array:
 			var pid := destruction.piece_of(ph.collider) if not ph.is_empty() else -1
 			if pid >= 0:
 				_piece_hit(pid, md.pieceDamage * power, "pick", ph.point, ph.normal, attacker)
+			elif building and not ph.is_empty() and building.piece_of(ph.collider) >= 0:
+				_build_hit(building.piece_of(ph.collider), md.damage * 2.0 * power, ph.point)
 			elif not ph.is_empty():
 				fx.impact(ph.point, ph.normal, ph.mat, {})
 		else:

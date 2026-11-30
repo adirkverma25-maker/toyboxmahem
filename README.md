@@ -56,7 +56,9 @@ Pick a class in **Loadout**:
 
 You carry one weapon, one ability and one gadget. Your weapon, gadget, wood and brick sit in four slots (bottom right): switch with **1-4**, the **mouse wheel** or **F** (gadget). With the gadget out, hold fire to aim and let go to throw.
 
-**Materials:** break walls, furniture and fences with a frag grenade, an explosive mine or the Toy Pickaxe (a Medium melee weapon that breaks a wall in two hits) to collect wood (soft things) and brick (hard walls). Building with them is coming in the next update.
+**Materials:** break walls, furniture and fences with a frag grenade, an explosive mine or the Toy Pickaxe (a Medium melee weapon that breaks a wall in two hits) to collect wood (soft things) and brick (hard walls). Spend them building.
+
+**Building:** with wood (slot 3) or brick (slot 4) out, pick a piece with **Z** wall, **X** floor, **C** stairs or **V** roof (each key also gets your wood out), and click to build where you're looking. Hold the click to keep building as you move and turn. Each piece costs 10. Pieces snap to a grid, start weak and fill up as they build: wood is quick (150 health in a second), brick is slower but tougher (300 health). Anything can shoot or blow them down (bots don't build yet, but their shots still break your walls).
 
 **Gadgets:**
 
@@ -82,7 +84,7 @@ You carry one weapon, one ability and one gadget. Your weapon, gadget, wood and 
 | Move | W A S D | Left stick |
 | Look | Mouse | Right stick |
 | Jump | Space | A |
-| Crouch / slide | Ctrl or C | B |
+| Crouch / slide | Ctrl | B |
 | Sprint | Shift | Left stick click |
 | Fire / aim | Left click / Right click | RT / LT |
 | Reload | R | X |
@@ -90,6 +92,7 @@ You carry one weapon, one ability and one gadget. Your weapon, gadget, wood and 
 | Ability | Q | RB |
 | Switch slot: weapon / gadget / wood / brick | 1 2 3 4, mouse wheel | Y |
 | Gadget slot (with it out: hold fire to aim, let go to throw) | F | LB |
+| Build: wall / floor / stairs / roof | Z / X / C / V | D-pad ↑ / ↓ / → |
 | Scoreboard | Tab | View |
 | Pause | Esc | Menu |
 

@@ -73,6 +73,9 @@ var weapons: Array = [null, null]
 var melee_id := ""
 ## what's in your hand: 0 weapon (gun or melee), 1 gadget, 2 wood, 3 brick
 var hand := 0
+## building: the piece the build keys picked (wall / floor / stairs / roof) and the placing rate limit
+var build_kind := "wall"
+var build_ready_at := 0.0
 ## building materials, kept through respawns for the whole match
 var mats := {"wood": 0, "brick": 0}
 var slot := 0
@@ -515,7 +518,9 @@ func _try_step(start: Transform3D, horiz: Vector3, moved: float):
 	if up.y < 0.05:
 		return null
 	t.origin += up
-	var h := horiz
+	# probe at least 12 cm forward: blocked by a riser your speed drops to almost nothing, and a tiny probe
+	# never gets over the edge of the step (you'd be stuck at the bottom of every staircase)
+	var h := horiz.normalized() * maxf(horiz.length(), 0.12)
 	if body.test_move(t, h, col):
 		h = col.get_travel()
 	if Vector2(h.x, h.z).length() <= moved + 1e-3:

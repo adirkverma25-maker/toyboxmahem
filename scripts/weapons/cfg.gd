@@ -395,8 +395,8 @@ const GADGETS := {
 const MELEE := {
 	"sword": {"id": "sword", "name": "Toy Sword", "damage": 55.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.3, "knockback": 5.0, "color": "#c9d6e3"},
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
-	## Mediums only: sword damage at spear speed, two hits break a wall, every hit on a piece farms materials
-	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 55.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.7, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
+	## Mediums only: 60 a hit, 0.6 s swing, two hits break a wall, every hit on a piece farms materials
+	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 60.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
 }
 
 

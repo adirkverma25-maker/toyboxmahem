@@ -29,6 +29,7 @@ func _init(game) -> void:
 	g.combat.on_fire = _on_fire
 	g.combat.on_shield = _on_shield
 	g.combat.on_piece_claim = _on_piece_claim
+	g.combat.on_build_claim = _on_build_claim
 	g.combat.on_gadget = _on_gadget
 	g.combat.on_heal_claim = _on_heal_claim
 
@@ -81,6 +82,15 @@ func _on_gadget(shooter: Actor, gid: String, origin: Vector3, dir: Vector3) -> v
 
 
 ## Our own attack hit a wall or prop: the host decides what it does.
+func _on_build_claim(id: int, dmg: float) -> void:
+	net.send_game({"g": "gbdmg", "id": id, "dmg": snappedf(minf(dmg, 400.0), 0.1)})
+
+
+## Ask the host to build a piece (we've already paid for it).
+func request_build(key: Array, mat: String) -> void:
+	net.send_game({"g": "gbuild", "k": key, "m": mat})
+
+
 func _on_piece_claim(id: int, dmg: float, kind: String) -> void:
 	stats.pieces = stats.get("pieces", 0) + 1
 	net.send_game({"g": "gpiece", "id": id, "dmg": snappedf(minf(dmg, 400.0), 0.1), "kind": kind})
@@ -127,6 +137,8 @@ func _on_host_msg(m: Dictionary, _from: String) -> void:
 				g.destruction.apply_broken(m.bk)
 			if m.has("ck"):
 				g.destruction.apply_cracked(m.ck)
+			if m.has("bl"):
+				g.building.apply_list(m.bl)
 		"ev":
 			var ev: Dictionary = m.ev
 			if started():
@@ -218,6 +230,11 @@ func _on_event(ev: Dictionary) -> void:
 			g.on_match_event(e)
 		"blockdrop":
 			g.block_drop_at((ev.spots as Array).map(func(p): return Snapshot.vec(p)))
+		"build":
+			var e: Array = ev.p
+			g.building.place([str(e[1]), int(e[2]), int(e[3]), int(e[4]), int(e[5])], str(e[6]), null, int(e[0]))
+		"unbuild":
+			g.building.remove(int(ev.id))
 		"break":
 			g.destruction.apply_broken(ev.ids)
 			g.destruction.apply_cracked(ev.get("cracked", []))
@@ -275,6 +292,7 @@ func dispose() -> void:
 	c.on_fire = Callable()
 	c.on_shield = Callable()
 	c.on_piece_claim = Callable()
+	c.on_build_claim = Callable()
 	c.on_gadget = Callable()
 	c.on_heal_claim = Callable()
 	if net.on_game == Callable(self, "_on_host_msg"):
