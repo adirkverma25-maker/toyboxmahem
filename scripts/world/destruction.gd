@@ -5,9 +5,9 @@ extends Node3D
 ## prop), so a break only rebuilds that group's mesh. Ids follow build order, so host and guests agree.
 
 const CLASSES := {
-	"glass": {"hp": 8.0, "bullet": 1.0, "blast": 1.0},
-	"soft": {"hp": 220.0, "bullet": 1.0, "blast": 3.0},
-	"hard": {"hp": 700.0, "bullet": 0.0, "blast": 1.0},
+	"glass": {"hp": 8.0, "bullet": 1.0, "blast": 1.0, "pick": 1.0},
+	"soft": {"hp": 220.0, "bullet": 1.0, "blast": 3.0, "pick": 1.0},
+	"hard": {"hp": 700.0, "bullet": 0.0, "blast": 1.0, "pick": 1.0},
 }
 ## at or below this share of max HP a piece shows cracks
 const CRACKED := 0.6

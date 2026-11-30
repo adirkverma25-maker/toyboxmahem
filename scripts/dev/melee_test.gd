@@ -10,7 +10,7 @@ static func run(g) -> void:
 		if a.begins_with("--shots="):
 			shots = a.trim_prefix("--shots=")
 	await tree.create_timer(1.0).timeout
-	for kind in ["sword", "spear"]:
+	for kind in ["sword", "spear", "pickaxe"]:
 		g.start_match("normal", "training")
 		g.training_gun = kind
 		while g.match_.phase != "playing":

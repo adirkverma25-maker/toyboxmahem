@@ -69,6 +69,12 @@ var respawn_at := 0.0
 var last_damage_at := -99.0
 var spawn_protect_until := 0.0
 var weapons: Array = [null, null]
+## the melee weapon taken instead of a blaster (sword / spear / pickaxe); melee_def() falls back to the class's own
+var melee_id := ""
+## what's in your hand: 0 weapon (gun or melee), 1 gadget, 2 wood, 3 brick
+var hand := 0
+## building materials, kept through respawns for the whole match
+var mats := {"wood": 0, "brick": 0}
 var slot := 0
 var buffs := {"turbo": 0.0, "infinite": 0.0, "power": 0.0}
 var kills := 0
@@ -188,7 +194,7 @@ func revive_health() -> float:
 
 ## This toy's melee weapon (Cfg.MELEE): a sword for Lights, a spear for Mediums.
 func melee_def() -> Dictionary:
-	return Cfg.MELEE[Cfg.CLASSES[cls].melee]
+	return Cfg.MELEE[melee_id if Cfg.MELEE.has(melee_id) and (Cfg.CLASSES[cls].melees as Array).has(melee_id) else Cfg.CLASSES[cls].melee]
 
 
 func is_glitched() -> bool:
@@ -415,6 +421,7 @@ func damage_in_last(seconds: float, now: float) -> float:
 
 func spawn(at: Vector3, y: float, now: float) -> void:
 	alive = true
+	hand = 0
 	revive_t = 0
 	reviver = null
 	cloaked = false

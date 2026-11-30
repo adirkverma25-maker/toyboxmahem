@@ -130,7 +130,7 @@ static func pack_actor(a: Actor, now: float) -> Array:
 	p[CLOAKED] = _b(a.cloaked)
 	p[MELEE_T] = r2(a.melee_t)
 	p[CLS] = 1 if a.cls == "medium" else 0
-	p[MELEE_HELD] = _b(a.melee_held)
+	p[MELEE_HELD] = (Cfg.MELEE.keys().find(a.melee_def().id) + 1) if a.melee_held else 0  # 0 = none, else 1 + MELEE index
 	p[GLITCH] = _left(a.glitched_until, now)
 	p[FLASH] = _left(a.flashed_until, now)
 	p[BURN] = _left(a.burning_until, now)
@@ -175,6 +175,8 @@ static func unpack_actor_into(p: Array, a: Actor, now: float) -> void:
 		a.cls = "medium" if p[CLS] > 0 else "light"
 	if p.size() > MELEE_HELD:
 		a.melee_held = p[MELEE_HELD] > 0
+		if a.melee_held and int(p[MELEE_HELD]) - 1 < Cfg.MELEE.size():
+			a.melee_id = Cfg.MELEE.keys()[int(p[MELEE_HELD]) - 1]
 	if p[GRAPPLE] > 0:
 		var anchor := Vector3(p[GX], p[GY], p[GZ])
 		if a.grapple != null:

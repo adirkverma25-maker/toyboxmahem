@@ -86,9 +86,41 @@ func switch_to(s: int, now: float) -> void:
 	deps.audio.weapon_switch()
 
 
+## Put slot h in your hand: 0 weapon, 1 gadget, 2 wood, 3 brick.
+func set_hand(h: int, _now: float) -> void:
+	var a := actor
+	h = posmod(h, 4)
+	if h == 1 and a.gadget == "":
+		return
+	if h == a.hand:
+		return
+	if a.weapon():
+		a.weapon().cancel_reload()
+	gadget_aiming = false
+	a.hand = h
+	a.ads = 0
+	_apply_hand()
+	deps.audio.weapon_switch()
+
+
+## Show what's in hand: the gun / melee weapon, the gadget (pickaxe swings), a wood plank or a brick.
+func _apply_hand() -> void:
+	var a := actor
+	vm.hold_melee(a.melee_def().id, a.melee_held and a.hand == 0)
+	match a.hand:
+		1:
+			vm.set_item("gadget:" + a.gadget, Cfg.GADGETS[a.gadget].colors.main if Cfg.GADGETS.has(a.gadget) else "#ffffff")
+		2:
+			vm.set_item("wood")
+		3:
+			vm.set_item("brick")
+		_:
+			vm.set_item("")
+
+
 ## Called when the player respawns.
 func on_spawn() -> void:
-	vm.hold_melee(Cfg.CLASSES[actor.cls].melee, actor.melee_held)
+	_apply_hand()
 	recoil_pitch = 0
 	recoil_yaw = 0
 	trauma = 0
@@ -203,7 +235,27 @@ func update(dt: float, now: float) -> void:
 	it.sprint = input.act("sprint") or input.pad_sprint
 	it.jump = input.act_pressed("jump")
 	it.dash = false  # set below if dash is one of your two abilities and you pressed its button
-	var ads_held := input.act("aim") and a.alive and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
+	# ---------------- slots: 1-4, the wheel, F (gadget) or the controller's Y
+	if a.alive:
+		var want := -1
+		if input.act_pressed("weapon1"):
+			want = 0
+		if input.act_pressed("weapon2"):
+			want = 1
+		if input.act_pressed("slot3"):
+			want = 2
+		if input.act_pressed("slot4"):
+			want = 3
+		if input.act_pressed("gadget"):
+			want = 0 if a.hand == 1 else 1
+		var step := (1 if input.act_pressed("swap") else 0) + signi(input.wheel)
+		if step != 0:
+			want = posmod(a.hand + step, 4)
+			if want == 1 and a.gadget == "":
+				want = posmod(want + step, 4)
+		if want >= 0:
+			set_hand(want, now)
+	var ads_held := input.act("aim") and a.alive and a.hand == 0 and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
 	it.ads = ads_held
 	if ws:
 		a.ads = clampf(a.ads + (dt / ws.ads_time() if ads_held else -dt / (ws.ads_time() * 0.8)), 0, 1)
@@ -216,10 +268,20 @@ func update(dt: float, now: float) -> void:
 	# reload, unless it shares a button with revive and a downed teammate is right here
 	var reload_pressed := input.act_pressed("reload") and not (interact_prompt != "" and input.act("revive"))
 	# your one weapon: a blaster, or (if you picked it) your class's melee weapon: fire swings it
-	if a.alive and a.melee_held:
+	if a.alive and a.hand == 1:
+		# gadget in hand: aimed while fire is held, thrown / placed on release
+		a.ads = 0
+		if input.act_pressed("fire"):
+			if now >= a.gadget_ready_at and a.glitched_until <= now:
+				gadget_aiming = true
+			else:
+				denied = {"key": a.gadget, "at": now}
+	elif a.alive and a.hand >= 2:
+		a.ads = 0  # wood / brick: building lands in the next update
+	elif a.alive and a.melee_held:
 		a.ads = 0
 		if input.act_pressed("fire") and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
-			vm.melee(Cfg.CLASSES[a.cls].melee, a.melee_def().swing)
+			vm.melee(a.melee_def().id, a.melee_def().swing)
 			add_trauma(0.1)
 	elif a.alive and ws:
 		var cw := a.weapon()
@@ -281,26 +343,21 @@ func update(dt: float, now: float) -> void:
 		var adeps := {"combat": combat, "phys": deps.phys, "audio": audio}
 		if input.act_pressed("ability1") and a.abilities.size() and a.abilities[0] != "":
 			_use_ability(a.abilities[0], now, adeps)
-		# gadget: hold to aim (the arc and landing ring show), let go to throw
-		if input.act_pressed("gadget"):
-			if a.gadget != "" and now >= a.gadget_ready_at and a.glitched_until <= now:
-				gadget_aiming = true
-			elif a.gadget != "":
-				denied = {"key": a.gadget, "at": now}
 		if input.act_pressed("ability1") and a.glitched_until > now:
 			denied = {"key": a.abilities[0] if a.abilities.size() else "", "at": now}
 		# glitched: the screen shudders until it wears off
 		if a.glitched_until > now:
-			add_trauma(0.035)
+			add_trauma(0.09)
 			if not was_glitched:
 				deps.audio.zap(a.chest_pos())
 				if deps.has("announce"):
 					deps.announce.call("GLITCHED", "No abilities or gadgets for a few seconds")
 		was_glitched = a.glitched_until > now
-		if gadget_aiming and not input.act("gadget"):
+		if gadget_aiming and not input.act("fire"):
 			gadget_aiming = false
 			if Abilities.try_gadget(a, now, adeps):
 				add_trauma(0.05)
+				set_hand(0, now)  # thrown / placed: back to your weapon
 	if not a.alive:
 		gadget_aiming = false
 	revive_held = a.alive and input.act("revive")

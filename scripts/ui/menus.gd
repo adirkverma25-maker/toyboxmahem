@@ -27,8 +27,8 @@ var back := "main"
 var difficulty := "normal"
 var selected_weapon := "plasti9"
 ## names for the gadgets (the gadget update adds them to the game)
-const GADGET_NAMES := {"glitchJug": "Glitch Jug", "stairs": "Pop-up Stairs", "fragGrenade": "Frag Grenade", "pyroGrenade": "Pyro Grenade",
-	"turret": "Turret", "healthInfuser": "Health Infuser", "breachDrill": "Breach Drill", "explosiveMine": "Explosive Mine", "pyroMine": "Pyro Mine"}
+const GADGET_NAMES := {"glitchJug": "Glitch Jug", "portal": "Portal", "launchPad": "Launch Pad", "fragGrenade": "Frag Grenade", "pyroGrenade": "Pyro Grenade",
+	"turret": "Turret", "healthInfuser": "Health Infuser", "explosiveMine": "Explosive Mine", "pyroMine": "Pyro Mine"}
 var mode := "ffa"
 var map_id := "bedroom"
 var abil_slot := 0
@@ -615,14 +615,14 @@ func collection(back_to: String) -> void:
 	var crow := UI.grid(2, 10, 10)
 	for c in Cfg.CLASS_ORDER:
 		var cd: Dictionary = Cfg.CLASSES[c]
-		var sub := "%d health, %s" % [cd.health, "faster: Dash or Spring Hook, grenades, Toy Sword" if c == "light" else "slower and tougher: Mesh Shield or Cloak, mines, Toy Spear"]
+		var sub := "%d health, %s" % [cd.health, "faster: Dash or Spring Hook, grenades, Toy Sword" if c == "light" else "slower and tougher: Mesh Shield or Cloak, mines, Toy Spear or Pickaxe"]
 		crow.add_child(UI.choice(cd.name.to_upper(), sub, c == cls, func():
 			Loadout.set_cls(c)
 			selected_weapon = Loadout.gun()
 			abil_slot = 0
 			collection(back_to), "CLASS", 22))
 	v.add_child(crow)
-	if not Cfg.CLASSES[cls].guns.has(selected_weapon) and selected_weapon != Cfg.CLASSES[cls].melee:
+	if not Cfg.CLASSES[cls].guns.has(selected_weapon) and not (Cfg.CLASSES[cls].melees as Array).has(selected_weapon):
 		selected_weapon = Loadout.gun()
 	# ability: pick one
 	var ab := Loadout.abilities()
@@ -687,24 +687,24 @@ func collection(back_to: String) -> void:
 		wl.add_child(b)
 	# ...or the class's melee weapon instead of a blaster
 	wl.add_child(UI.label("MELEE (instead of a blaster)", UI.BODY, 12, Color(UI.PAPER, 0.75)))
-	var mel: String = Cfg.CLASSES[cls].melee
-	var mst := UI.sb(Color(1, 1, 1, 0.18) if selected_weapon == mel else Color(1, 1, 1, 0.07), 14, 0, Color.TRANSPARENT, Vector4(12, 9, 12, 6))
-	mst.border_width_left = 8
-	mst.border_color = U.col(Cfg.MELEE[mel].color)
-	var mb := Button.new()
-	mb.text = Cfg.MELEE[mel].name.to_upper()
-	mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	mb.add_theme_font_override("font", UI.DISPLAY)
-	mb.add_theme_font_size_override("font_size", 19)
-	for st in ["normal", "hover", "pressed"]:
-		mb.add_theme_stylebox_override(st, mst)
-	mb.add_theme_stylebox_override("focus", UI._focus_ring(14))
-	mb.add_theme_color_override("font_color", UI.SUN if selected_weapon == mel else UI.PAPER)
-	mb.add_theme_color_override("font_hover_color", UI.SUN)
-	UI._wire(mb, func():
-		selected_weapon = mel
-		collection(back_to))
-	wl.add_child(mb)
+	for mel in Cfg.CLASSES[cls].melees:
+		var mst := UI.sb(Color(1, 1, 1, 0.18) if selected_weapon == mel else Color(1, 1, 1, 0.07), 14, 0, Color.TRANSPARENT, Vector4(12, 9, 12, 6))
+		mst.border_width_left = 8
+		mst.border_color = U.col(Cfg.MELEE[mel].color)
+		var mb := Button.new()
+		mb.text = Cfg.MELEE[mel].name.to_upper()
+		mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		mb.add_theme_font_override("font", UI.DISPLAY)
+		mb.add_theme_font_size_override("font_size", 19)
+		for st in ["normal", "hover", "pressed"]:
+			mb.add_theme_stylebox_override(st, mst)
+		mb.add_theme_stylebox_override("focus", UI._focus_ring(14))
+		mb.add_theme_color_override("font_color", UI.SUN if selected_weapon == mel else UI.PAPER)
+		mb.add_theme_color_override("font_hover_color", UI.SUN)
+		UI._wire(mb, func():
+			selected_weapon = mel
+			collection(back_to))
+		wl.add_child(mb)
 	colls.add_child(wl)
 	var view := UI.blister(Vector4(16, 12, 16, 16))
 	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL

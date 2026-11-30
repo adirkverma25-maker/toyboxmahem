@@ -20,26 +20,50 @@ static func run(g) -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			shots = arg.trim_prefix("--shots=")
+	# hand slots: 2 / F picks the gadget, fire held aims, release throws and goes back to the weapon; 3, 4 and the wheel
+	pa.gadget = "fragGrenade"
+	pa.gadget_ready_at = 0
+	pa.teleport(Vector3(0, 0.3, 14))
+	pa.yaw = 0
+	pa.pitch = 0.1
+	var tap := func(act: String) -> void:
+		var k: String = Binds.kb[act][0]
+		g.input._pressed[k] = true
+		g.input._down[k] = true
+	await tree.process_frame
+	tap.call("weapon2")
+	await tree.process_frame
+	var on_gadget: bool = pa.hand == 1
+	var fk: String = Binds.kb["fire"][0]
+	g.input._pressed[fk] = true
+	for i in 20:
+		g.input._down[fk] = true
+		await tree.process_frame
+	var aimed: bool = g.player.gadget_aiming
 	if shots != "":
-		# hold the gadget key: the throw arc and landing ring show
-		pa.gadget = "fragGrenade"
-		pa.gadget_ready_at = 0
-		pa.teleport(Vector3(0, 0.3, 14))
-		pa.yaw = 0
-		pa.pitch = 0.1
-		var key: String = Binds.kb["gadget"][0]
-		g.input._down[key] = true
-		g.input._pressed[key] = true
-		for i in 20:
-			g.input._down[key] = true
-			await tree.process_frame
 		g._shot(shots.path_join("grenade_aim.png"))
-		g.input._down.erase(key)
-		for i in 5:
-			await tree.process_frame
-		print("[gadget] aimed throw: arc shown, then thrown on release: %s" % (pa.gadget_ready_at > g.time))
+	g.input._down.erase(fk)
+	for i in 5:
+		await tree.process_frame
+	var thrown: bool = pa.gadget_ready_at > g.time and pa.hand == 0
+	tap.call("slot3")
+	await tree.process_frame
+	var wood: bool = pa.hand == 2
+	g.input.wheel = 1
+	await tree.process_frame
+	var brick: bool = pa.hand == 3
+	if shots != "":
+		g._shot(shots.path_join("slots_brick.png"))
+	tap.call("gadget")
+	await tree.process_frame
+	var f_gadget: bool = pa.hand == 1
+	tap.call("gadget")
+	await tree.process_frame
+	print("[gadget] slots: 2 -> gadget %s, fire aims %s, release throws + back to weapon %s, 3 -> wood %s, wheel -> brick %s, F -> gadget %s, F again -> weapon %s" % [on_gadget, aimed, thrown, wood, brick, f_gadget, pa.hand == 0])
+	if not (on_gadget and aimed and thrown and wood and brick and f_gadget and pa.hand == 0):
+		bad += 1
 	for gid in Cfg.GADGETS:
-		if not Cfg.GADGETS[gid].has("projectile") or gid == "breachDrill":
+		if not Cfg.GADGETS[gid].has("projectile"):
 			continue  # placed gadgets, the infuser and the drill are checked below
 		pa.teleport(Vector3(0, 0.3, 10))
 		pa.yaw = 0
@@ -79,7 +103,9 @@ static func run(g) -> void:
 		g.combat.explode(c + Vector3(0, 0, 0), Vector3.UP, shell, null)
 		var after_one: bool = D.is_broken(panel)
 		g.combat.explode(c, Vector3.UP, shell, null)
-		print("[gadget] frag vs wall: broken after one %s, after two %s" % [after_one, D.is_broken(panel)])
+		print("[gadget] frag vs wall: broken after one %s, after two %s; thrower's wood %d brick %d" % [after_one, D.is_broken(panel), pa.mats.wood, pa.mats.brick])
+		if pa.mats.wood + pa.mats.brick <= 0:
+			bad += 1
 		if not after_one:  # one frag blows a hole in the wall it hits
 			bad += 1
 	# turret: set it down facing a dummy; count only its own bullets (old fire patches are cleared first)
@@ -94,11 +120,11 @@ static func run(g) -> void:
 	g.events.on("damage", func(e): if e.weapon == "turret": tur[0] += e.amount)
 	g.combat.throw_gadget(pa, "turret", pa.eye_pos(), Vector3(0, 0, -1))
 	var tt0: float = g.time
-	while g.time - tt0 < 2.5:
+	while g.time - tt0 < 4.0:
 		dummy.teleport(Vector3(14, 0.3, 3))
 		dummy.health = maxf(dummy.health, 50)
 		await tree.process_frame
-	print("[gadget] turret: its bullets did %.0f in 2.5 s" % tur[0])
+	print("[gadget] turret: its bullets did %.0f in 4 s" % tur[0])
 	if tur[0] <= 0:
 		bad += 1
 	# launch pad: step on it and fly
@@ -115,64 +141,72 @@ static func run(g) -> void:
 		await tree.process_frame
 		flew = maxf(flew, dummy.pos.y - pad_at.y)
 	print("[gadget] launch pad: flew %.1f m up" % flew)
-	if flew < 3.0:
+	if flew < 7.0:
 		bad += 1
-	# stairs: there's a step to stand on in front of you
+	# portal: mark a spot, open the portal, walk a toy in: it comes out at the mark
 	pa.teleport(Vector3(-8, 0.3, 12))
 	pa.yaw = 0
+	pa.pitch = 0
 	await tree.process_frame
-	g.combat.throw_gadget(pa, "stairs", pa.eye_pos(), Vector3(0, 0, -1))
+	g.combat.throw_gadget(pa, "portal", pa.eye_pos(), (Vector3(-8, 0.3, -4) - pa.eye_pos()).normalized())
 	await tree.process_frame
+	g.combat.throw_gadget(pa, "portal", pa.eye_pos(), Vector3(0, 0, -1))
 	await tree.process_frame
-	var top: Dictionary = g.phys.raycast(Vector3(-8, 6, 12 - 1.0 - 0.55 * 5.5), Vector3.DOWN, 6, true)
-	print("[gadget] stairs: top step at %.2f m" % (top.point.y if not top.is_empty() else -1.0))
-	if top.is_empty() or top.point.y < 2.5:
+	var por: Dictionary = {}
+	for d in g.combat._deployed:
+		if d.kind == "portal" and d.owner == pa:
+			por = d
+	if por.is_empty():
+		print("[gadget] portal: didn't open")
 		bad += 1
+	else:
+		dummy.teleport(por.pos + Vector3(0, 0.05, 0))
+		for i in 10:
+			await tree.process_frame
+		var off: float = dummy.pos.distance_to(por.to)
+		print("[gadget] portal: walked in, came out %.1f m from the mark (%.0f m away)" % [off, (por.pos as Vector3).distance_to(por.to)])
+		if off > 1.5:
+			bad += 1
 	# health infuser heals you
 	pa.health = 40
 	g.combat.throw_gadget(pa, "healthInfuser", pa.eye_pos(), Vector3(0, 0, -1))
 	print("[gadget] health infuser: 40 -> %.0f" % pa.health)
 	if pa.health <= 40:
 		bad += 1
-	# breach drill into a full-height hard wall panel: it blows it out and flashes a toy on the far side
+	# pickaxe (Medium melee weapon): two swings break a hard wall panel and farm brick
 	var Dd: Destruction = g.destruction
-	var fired := false
+	var dug := false
+	pa.cls = "medium"
 	for p in Dd.pieces:
-		if fired:
+		if dug:
 			break
 		if p.cls != "hard" or p.broken or p.mn.y > 0.5 or (p.mx - p.mn).y < 1.5 or (p.mx - p.mn).x < 0.8 or (p.mx - p.mn).z > 0.6:
 			continue
 		var wc: Vector3 = (p.mn + p.mx) / 2
 		for side in [1.0, -1.0]:
-			var from := wc + Vector3(0, 0, 3.0 * side)
-			var h: Dictionary = g.phys.raycast(from, Vector3(0, 0, -side), 3.5)
-			if h.is_empty() or Dd.piece_of(h.collider) != p.id:
-				continue
-			# a toy standing 2.5 m behind the wall, with clear floor under it
-			var behind := Vector3(wc.x, p.mn.y + 0.05, wc.z - 2.5 * side)
-			var fl: Dictionary = g.phys.raycast(behind + Vector3(0, 1.0, 0), Vector3.DOWN, 1.3, true)
+			var stand := Vector3(wc.x, p.mn.y + 0.05, wc.z + 1.4 * side)
+			var fl: Dictionary = g.phys.raycast(stand + Vector3(0, 1.0, 0), Vector3.DOWN, 1.3, true)
 			if fl.is_empty():
 				continue
-			fired = true
-			dummy.health = dummy.max_health
-			dummy.flashed_until = 0
-			dummy.yaw = 0
-			for i in 10:  # the toy is already standing behind the wall when the drill is fired
-				dummy.teleport(Vector3(behind.x, fl.point.y + 0.05, behind.z))
-				await tree.process_frame
-			g.combat.throw_gadget(pa, "breachDrill", from, Vector3(0, 0, -side))
-			var t0: float = g.time
-			var flashed := false
-			while g.time - t0 < 2.6:
-				dummy.teleport(Vector3(behind.x, fl.point.y + 0.05, behind.z))
-				await tree.process_frame
-				flashed = flashed or dummy.flashed_until > g.time
-			print("[gadget] breach drill: wall broken %s, toy behind it flashed %s" % [Dd.is_broken(p.id), flashed])
-			if not Dd.is_broken(p.id) or not flashed:
+			pa.teleport(Vector3(stand.x, fl.point.y + 0.05, stand.z))
+			pa.yaw = 0.0 if side > 0 else PI
+			pa.pitch = 0
+			dummy.teleport(Vector3(30, 0.3, 30))
+			await tree.process_frame
+			var h: Dictionary = g.phys.raycast(pa.eye_pos(), pa.forward(), 3.2)
+			if h.is_empty() or Dd.piece_of(h.collider) != p.id:
+				continue
+			dug = true
+			var b0: int = pa.mats.brick
+			g.combat.melee(pa, Cfg.MELEE.pickaxe)
+			var after_one: bool = Dd.is_broken(p.id)
+			g.combat.melee(pa, Cfg.MELEE.pickaxe)
+			print("[gadget] pickaxe: wall broken after one %s, after two %s, brick +%d" % [after_one, Dd.is_broken(p.id), pa.mats.brick - b0])
+			if after_one or not Dd.is_broken(p.id) or pa.mats.brick <= b0:
 				bad += 1
 			break
-	if not fired:
-		print("[gadget] breach drill: no clear shot at a wall panel")
+	if not dug:
+		print("[gadget] pickaxe: no wall to swing at")
 		bad += 1
 	print("[gadget] %d failures" % bad)
 	tree.quit(bad)

@@ -12,6 +12,13 @@ const VIEW_KEYS := {
 		[0.66, Vector3(-0.7, -1.45, 0.9), Vector3(-0.3, -0.36, -0.44)],  # follow-through
 		[1.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)],
 	],
+	"pickaxe": [
+		[0.0, Vector3(0.3, -0.3, -0.4), Vector3(0.24, -0.24, -0.42)],
+		[0.3, Vector3(1.2, 0.2, -0.3), Vector3(0.28, 0.02, -0.32)],  # raised up over the shoulder
+		[0.55, Vector3(-0.6, -0.1, -0.2), Vector3(0.06, -0.3, -0.6)],  # chop down and forward
+		[0.7, Vector3(-0.7, -0.1, -0.2), Vector3(0.05, -0.32, -0.58)],
+		[1.0, Vector3(0.3, -0.3, -0.4), Vector3(0.24, -0.24, -0.42)],
+	],
 	"spear": [
 		[0.0, Vector3(0.12, -0.05, -0.1), Vector3(0.2, -0.24, -0.35)],
 		[0.3, Vector3(0.2, 0.06, -0.15), Vector3(0.24, -0.18, -0.08)],  # wind-up: drawn back, tip raised
@@ -23,6 +30,7 @@ const VIEW_KEYS := {
 ## third-person keyframes: [time, arm direction in torso space (+Z forward), forearm bend]
 const ARM_KEYS := {
 	"sword": [[0.0, Vector3(-0.1, -0.2, 1), -0.2], [0.22, Vector3(0.6, 0.9, -0.1), -1.2], [0.5, Vector3(-0.8, -0.3, 0.9), -0.1], [0.66, Vector3(-0.9, -0.5, 0.6), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.2]],
+	"pickaxe": [[0.0, Vector3(-0.1, -0.2, 1), -0.3], [0.3, Vector3(0.1, 1.0, 0.2), -1.2], [0.55, Vector3(-0.1, -0.6, 0.8), -0.1], [0.7, Vector3(-0.1, -0.6, 0.8), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.3]],
 	"spear": [[0.0, Vector3(-0.1, -0.1, 1), -0.4], [0.3, Vector3(0.1, 0.1, 0.4), -1.3], [0.48, Vector3(-0.05, 0.05, 1), 0.0], [0.62, Vector3(-0.05, 0.05, 1), 0.0], [1.0, Vector3(-0.1, -0.1, 1), -0.4]],
 }
 
@@ -31,7 +39,17 @@ static func build(kind: String, with_hand := false) -> Node3D:
 	var root := Node3D.new()
 	root.name = "melee_" + kind
 	var down := Basis(Vector3.RIGHT, PI / 2)  # cylinders run along Y; turn them to run along Z
-	if kind == "spear":
+	if kind == "pickaxe":
+		var handle := Mats.plastic("#8d5a2b", {"rough": 0.6})
+		var steel := Mats.metal("#c9d6e3", 0.3)
+		var grip := Mats.plastic("#ffd23f", {"rough": 0.5})
+		root.add_child(Geo.cylinder(0.02, 0.022, 0.62, 10).mesh_instance(handle, Vector3(0, 0, -0.22), down, false))
+		root.add_child(Geo.cylinder(0.026, 0.026, 0.14, 10).mesh_instance(grip, Vector3(0, 0, 0.04), down, false))
+		# the head: a curved pick on one side, a flat blade on the other
+		root.add_child(Geo.rounded_box(0.05, 0.06, 0.07, 2, 0.01).mesh_instance(steel, Vector3(0, 0, -0.53), Basis(), false))
+		root.add_child(Geo.cone(0.03, 0.22, 6).mesh_instance(steel, Vector3(0, 0.13, -0.55), Basis(Vector3.RIGHT, 0.25), false))
+		root.add_child(Geo.rounded_box(0.06, 0.12, 0.02, 2, 0.006).mesh_instance(steel, Vector3(0, -0.09, -0.54), Basis(), false))
+	elif kind == "spear":
 		var shaft := Mats.plastic("#b5793c", {"rough": 0.55})
 		var tip := Mats.plastic("#dfe7ef", {"rough": 0.25, "clearcoat": 0.6})
 		var band := Mats.plastic("#e63946", {"rough": 0.35})

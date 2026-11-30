@@ -369,7 +369,9 @@ func _hit_piece(world: Dictionary, dmg: float) -> void:
 
 ## Damage a piece the way the current shot's authority allows: replays only show chips, a guest's own hits are
 ## claimed (the host decides), everything else is applied here.
-func _piece_hit(id: int, dmg: float, kind: String, point: Vector3, normal: Vector3) -> void:
+func _piece_hit(id: int, dmg: float, kind: String, point: Vector3, normal: Vector3, by: Actor = null) -> void:
+	if by and _auth != "visual" and Cfg.MAT_GAIN.has(kind):
+		_award_mats(by, id, kind)
 	match _auth:
 		"visual":
 			destruction.hit_fx(id, point, normal)
@@ -645,8 +647,9 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 	if bricks:
 		bricks.blast(center, ex.radius, 3.2)
 	if destruction:
+		var farmer: Actor = p.shooter if float(ex.get("pieceDamage", 0.0)) > 0 else null
 		for e in destruction.blast_hits(center, ex.radius, ex.get("pieceDamage", ex.maxDamage * BLAST_STRUCT) * p.power):
-			_piece_hit(e.id, e.dmg, "blast", e.point, e.normal)
+			_piece_hit(e.id, e.dmg, "blast", e.point, e.normal, farmer)
 	var shooter: Actor = p.shooter
 	for a in actors.call():
 		if not a.alive or a == direct:
@@ -659,7 +662,7 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 			continue
 		if not phys.los(center, h, true):
 			continue
-		var f := maxf(0, 1 - maxf(0, dist - 0.4) / ex.radius)
+		var f := 1.0 if ex.get("flat", false) else maxf(0, 1 - maxf(0, dist - 0.4) / ex.radius)
 		var wall := barriers.between(center, h, shooter)
 		if not wall.is_empty():
 			barriers.damage(wall.b, ex.maxDamage * f * p.power * 0.5)
@@ -676,9 +679,6 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 	events.emit("explosion", {"pos": center, "radius": ex.radius})
 	if ex.has("flash"):
 		_flash_from(center, ex.flash.radius, shooter, "flashbang", true)
-	if ex.has("flashThrough"):
-		# the breach drill: the blast goes through the wall and flashes whoever is on the other side
-		_flash_from(point - normal * 1.2, ex.flashThrough.radius, shooter, "drillFlash", false)
 	if ex.has("fire"):
 		var f: Dictionary = ex.fire
 		var ground := phys.raycast(center, Vector3.DOWN, 3.0, true)
@@ -763,13 +763,16 @@ func heal_burst(healer: Actor, auth := "full") -> void:
 ## Place a stairs / turret gadget a step in front of where it was thrown from.
 func _deploy(owner: Actor, gid: String, origin: Vector3, dir: Vector3, auth: String) -> void:
 	var cfg: Dictionary = Cfg.GADGETS[gid]
+	if cfg.deploy == "portal":
+		_deploy_portal(owner, cfg, origin, dir, auth)
+		return
 	# one of each per toy: the old one folds away
 	for d in _deployed.duplicate():
 		if d.owner == owner and d.kind == cfg.deploy:
 			_undeploy(d)
 	var flat := Vector3(dir.x, 0, dir.z)
 	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
-	var at := origin + flat * (1.0 if cfg.deploy == "stairs" else 1.6)
+	var at := origin + flat * 1.6
 	var ground := phys.raycast(at + Vector3(0, 0.5, 0), Vector3.DOWN, 6.0, true)
 	if not ground.is_empty():
 		at = ground.point
@@ -793,20 +796,6 @@ func _deploy(owner: Actor, gid: String, origin: Vector3, dir: Vector3, auth: Str
 		body.queue_free()
 		d.body = null
 		d.cool = {}
-	elif cfg.deploy == "stairs":
-		var a := Mats.plastic(cfg.colors.main, {"rough": 0.4})
-		var b := Mats.plastic(cfg.colors.accent, {"rough": 0.4})
-		for i in int(cfg.steps):
-			var h: float = cfg.rise * (i + 1)
-			var z: float = -cfg.run * (i + 0.5)
-			var size := Vector3(cfg.width, h, cfg.run)
-			node.add_child(Geo.rounded_box(size.x, size.y, size.z, 2, 0.04).mesh_instance(a if i % 2 == 0 else b, Vector3(0, h / 2, z), Basis(), true))
-			var cs := CollisionShape3D.new()
-			var sh := BoxShape3D.new()
-			sh.size = size
-			cs.shape = sh
-			cs.position = Vector3(0, h / 2, z)
-			body.add_child(cs)
 	else:
 		var dark := Mats.plastic(cfg.colors.main, {"rough": 0.4})
 		var gold := Mats.plastic(cfg.colors.accent, {"rough": 0.3})
@@ -829,6 +818,8 @@ func _deploy(owner: Actor, gid: String, origin: Vector3, dir: Vector3, auth: Str
 
 func _undeploy(d: Dictionary) -> void:
 	_deployed.erase(d)
+	if d.has("exit") and _deployed.has(d.exit):
+		_undeploy(d.exit)
 	fx.reassemble(d.pos + Vector3(0, -0.5, 0), ["#ffd23f", "#3a86ff"])
 	(d.node as Node).queue_free()
 
@@ -841,6 +832,12 @@ func _update_deployed(_dt: float) -> void:
 			continue
 		if d.kind == "pad":
 			_update_pad(d)
+			continue
+		if d.kind == "portal":
+			_update_portal(d)
+			continue
+		if d.kind == "pmark" or d.kind == "pexit":
+			(d.node as Node3D).rotation.y += _dt * 1.5
 			continue
 		if d.kind != "turret" or now < d.next_shot:
 			continue
@@ -904,6 +901,93 @@ func _update_burns(_dt: float) -> void:
 		if x.left > 0 and t.alive:
 			keep.append(x)
 	_burns = keep
+
+
+## Wood or brick for whoever hit this piece (pickaxe swing or a frag / explosive mine blast).
+func _award_mats(by: Actor, id: int, kind: String) -> void:
+	if id < 0 or id >= destruction.pieces.size():
+		return
+	var pc: Dictionary = destruction.pieces[id]
+	if pc.broken or pc.cls == "glass":
+		return
+	var m := "brick" if pc.cls == "hard" else "wood"
+	by.mats[m] = mini(int(Cfg.MATS[m].cap), int(by.mats[m]) + int(Cfg.MAT_GAIN[kind]))
+
+
+func has_portal_mark(owner: Actor) -> bool:
+	for d in _deployed:
+		if d.owner == owner and d.kind == "pmark":
+			return true
+	return false
+
+
+## Portal: the first use drops a mark where you aim; the second opens a portal in front of you that sends anyone
+## who walks in to the mark.
+func _deploy_portal(owner: Actor, cfg: Dictionary, origin: Vector3, dir: Vector3, auth: String) -> void:
+	var mark = null
+	for d in _deployed:
+		if d.owner == owner and d.kind == "pmark":
+			mark = d
+	var glow := Mats.glow(cfg.colors.glow, 2.2)
+	if mark == null:
+		var h := phys.raycast(origin, dir, cfg.markRange, true)
+		var at: Vector3 = origin + dir * float(cfg.markRange) if h.is_empty() else h.point
+		if not h.is_empty() and h.normal.y < 0.5:
+			at += h.normal * 0.6  # aimed at a wall: stand just in front of it
+		var g := phys.raycast(at + Vector3(0, 0.3, 0), Vector3.DOWN, 40.0, true)
+		if not g.is_empty():
+			at = g.point
+		var node := Node3D.new()
+		node.position = at
+		add_child(node)
+		node.add_child(Geo.torus(0.75, 0.06, 8, 32).mesh_instance(glow, Vector3(0, 0.08, 0), Basis(Vector3.RIGHT, PI / 2), false))
+		var beam := Mats.translucent(cfg.colors.glow, 0.35, cfg.colors.glow, 1.5)
+		node.add_child(Geo.cylinder(0.05, 0.05, 6.0, 8).mesh_instance(beam, Vector3(0, 3.0, 0), Basis(), false))
+		_deployed.append({"kind": "pmark", "owner": owner, "auth": auth, "until": now + cfg.markLife, "node": node, "pos": at, "yaw": 0.0, "next_shot": 0.0, "head": null, "body": null})
+		audio.zap(at)
+		return
+	for d in _deployed.duplicate():
+		if d.owner == owner and d.kind == "portal":
+			_undeploy(d)
+	var flat := Vector3(dir.x, 0, dir.z)
+	flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
+	var at := origin + flat * 1.8
+	var ground := phys.raycast(at + Vector3(0, 0.5, 0), Vector3.DOWN, 6.0, true)
+	if not ground.is_empty():
+		at = ground.point
+	var yaw := atan2(-flat.x, -flat.z)
+	var node := Node3D.new()
+	node.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	add_child(node)
+	node.add_child(Geo.torus(0.95, 0.09, 10, 36).mesh_instance(glow, Vector3(0, 1.05, 0), Basis(), false))
+	var disc := Mats.translucent(cfg.colors.accent, 0.45, cfg.colors.glow, 1.6)
+	disc.cull_mode = BaseMaterial3D.CULL_DISABLED
+	node.add_child(Geo.circle(0.9, 32).mesh_instance(disc, Vector3(0, 1.05, 0), Basis(), false))
+	mark.kind = "pexit"
+	mark.until = now + cfg.life
+	_deployed.append({"kind": "portal", "owner": owner, "auth": auth, "until": now + cfg.life, "node": node, "pos": at, "yaw": yaw,
+		"to": mark.pos, "exit": mark, "cool": {}, "next_shot": 0.0, "head": null, "body": null})
+	audio.zap(at)
+
+
+func _update_portal(d: Dictionary) -> void:
+	var pos: Vector3 = d.pos
+	var to: Vector3 = d.to
+	(d.node as Node3D).get_child(1).rotation.z += 0.05
+	for a in actors.call():
+		if not a.alive or a.zip != null:
+			continue
+		var dy: float = a.pos.y - pos.y
+		if dy < -0.4 or dy > 1.0 or Vector2(a.pos.x - pos.x, a.pos.z - pos.z).length() > 0.8:
+			continue
+		if now < d.cool.get(a, -1.0):
+			continue
+		d.cool[a] = now + 1.5
+		a.teleport(to + Vector3(0, 0.1, 0))
+		audio.zap(pos)
+		audio.zap(to)
+		for x in [pos, to]:
+			fx.glow.emit(x + Vector3(0, 1, 0), Vector3(0, 2, 0), U.col(Cfg.GADGETS.portal.colors.glow), 1.2, 0.35)
 
 
 ## Launch Pad: anyone stepping on it flies up and keeps (a bit more of) their run speed.
@@ -995,8 +1079,8 @@ func _stick_arrow(point: Vector3, d: Vector3, color: String) -> void:
 ## Melee: swing the class's toy weapon. Everyone whose body is inside the zone in front gets hit (a big,
 ## forgiving zone: within reach plus their body radius, inside the arc, a wide band up and down).
 ## Walls and props in the way take a chip too. Returns the toys that got hit.
-func melee(attacker: Actor) -> Array:
-	var md := attacker.melee_def()
+func melee(attacker: Actor, def := {}) -> Array:
+	var md: Dictionary = def if not def.is_empty() else attacker.melee_def()
 	var eye := attacker.eye_pos()
 	var fwd := attacker.forward()
 	var flat_f := Vector3(fwd.x, 0, fwd.z).normalized()
@@ -1044,6 +1128,13 @@ func melee(attacker: Actor) -> Array:
 		var shield := barriers.trace(eye, fwd, md.range, attacker)
 		if not shield.is_empty():
 			_hit_barrier(shield.b, eye + fwd * shield.t, md.damage)
+		elif md.has("pieceDamage") and destruction:
+			var ph := phys.raycast(eye, fwd, md.range)
+			var pid := destruction.piece_of(ph.collider) if not ph.is_empty() else -1
+			if pid >= 0:
+				_piece_hit(pid, md.pieceDamage * power, "pick", ph.point, ph.normal, attacker)
+			elif not ph.is_empty():
+				fx.impact(ph.point, ph.normal, ph.mat, {})
 		else:
 			_hit_piece(phys.raycast(eye, fwd, md.range), md.damage * power)
 	_auth = "full"
@@ -1081,8 +1172,8 @@ func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vec
 		target.glitched_until = now + float(Cfg.GADGETS.glitchJug.explosion.glitch)
 	if weapon == "sizzler" and not _burn_tick and attacker and attacker != target:
 		_start_burn(target, attacker, point)
-	if weapon == "flashbang" or weapon == "drillFlash":
-		var fl: Dictionary = Cfg.GADGETS.flashbang.explosion.flash if weapon == "flashbang" else Cfg.GADGETS.breachDrill.explosion.flashThrough
+	if weapon == "flashbang":
+		var fl: Dictionary = Cfg.GADGETS.flashbang.explosion.flash
 		target.flash_len = float(fl.time)
 		target.flashed_until = maxf(target.flashed_until, now + float(fl.time))
 	target.recent_damage.append([now, amount])

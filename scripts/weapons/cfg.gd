@@ -19,8 +19,8 @@ const WEAPONS := {
 	},
 	"foamFury": {
 		"id": "foamFury", "name": "FOAM FURY", "category": "Automatic foam dart rifle", "slotHint": 1,
-		"blurb": "Reliable 750 RPM dart rifle. Learn the up-right-left climb and it lasers.",
-		"damage": 16, "headMult": 1.5, "pellets": 1, "magSize": 36, "reserve": 144, "rpm": 750, "auto": true,
+		"blurb": "Reliable 600 RPM dart rifle. Learn the up-right-left climb and it lasers.",
+		"damage": 16, "headMult": 1.5, "pellets": 1, "magSize": 36, "reserve": 144, "rpm": 600, "auto": true,
 		"reloadTime": 2.0, "effectiveRange": 35, "falloffEnd": 70, "minDamageMult": 0.65,
 		"adsZoom": 1.3, "adsTime": 0.2, "adsMoveMult": 0.7,
 		"projectile": {"kind": "projectile", "visual": "dart", "speed": 130, "gravity": 0.8, "radius": 0.06, "life": 1.2},
@@ -139,8 +139,8 @@ const WEAPONS := {
 	},
 	"plungerBow": {
 		"id": "plungerBow", "name": "PLUNGER LONGBOW", "category": "Charge bow", "slotHint": 1,
-		"blurb": "Hold to draw, release to fire a suction-cup arrow. A tap barely tickles; a full 1-second draw does 80, and 128 to the head. No spread: the arrow goes exactly where you aim.",
-		"damage": 80, "headMult": 1.6, "pellets": 1, "magSize": 12, "reserve": 24, "rpm": 75, "auto": false,
+		"blurb": "Hold to draw, release to fire a suction-cup arrow. A tap barely tickles; a full 1-second draw does 110, and 176 to the head. No spread: the arrow goes exactly where you aim.",
+		"damage": 110, "headMult": 1.6, "pellets": 1, "magSize": 12, "reserve": 24, "rpm": 75, "auto": false,
 		"reloadTime": 2.2, "effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
 		"adsZoom": 1.6, "adsTime": 0.25, "adsMoveMult": 0.7,
 		"projectile": {"kind": "projectile", "visual": "arrow", "speed": 260, "gravity": 2.5, "radius": 0.08, "life": 6},
@@ -305,18 +305,26 @@ const MOVE := {
 ## Light: quick and fragile, movement tricks. Medium: tougher and slower, no Dash or Spring Hook, no grenades.
 const CLASSES := {
 	"light": {
-		"name": "Light", "health": 100.0, "speed": 1.1, "melee": "sword",
-		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "starlightZapper", "plasti9", "tumbleweed"],
+		"name": "Light", "health": 100.0, "speed": 1.1, "melee": "sword", "melees": ["sword"],
+		"guns": ["foamFury", "rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "starlightZapper", "plasti9", "tumbleweed"],
 		"abilities": ["dash", "grapple"],
-		"gadgets": ["glitchJug", "stairs", "fragGrenade", "pyroGrenade", "flashbang", "launchPad"],
+		"gadgets": ["glitchJug", "portal", "fragGrenade", "pyroGrenade", "flashbang", "launchPad"],
 	},
 	"medium": {
-		"name": "Medium", "health": 150.0, "speed": 0.9, "melee": "spear",
-		"guns": ["foamFury", "brickbreaker", "popcornPopper", "crayonCannon", "jackBlaster", "walloper", "sizzler", "slingshot"],
+		"name": "Medium", "health": 150.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "pickaxe"],
+		"guns": ["brickbreaker", "popcornPopper", "crayonCannon", "jackBlaster", "walloper", "sizzler", "slingshot"],
 		"abilities": ["shield", "cloak"],
-		"gadgets": ["turret", "healthInfuser", "breachDrill", "explosiveMine", "pyroMine"],
+		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroMine"],
 	},
 }
+## Building materials: farmed with frags / explosive mines and the pickaxe (wood from soft pieces, brick from hard
+## ones, glass gives nothing), carried in hand slots 3 and 4. MAT_GAIN = per piece hit.
+const MATS := {
+	"wood": {"name": "Wood", "cap": 500, "color": "#b5793c"},
+	"brick": {"name": "Brick", "cap": 500, "color": "#c0533a"},
+}
+const MAT_GAIN := {"pick": 25, "blast": 20}
+
 const CLASS_ORDER := ["light", "medium"]
 
 ## Gadgets (the gadget key). Thrown along your aim with the projectile system, so they explode, sync online and
@@ -343,11 +351,11 @@ const GADGETS := {
 		"mine": {"arm": 0.8, "trigger": 2.4, "life": 60.0, "max": 2},
 		"explosion": {"radius": 3.8, "maxDamage": 120.0, "selfDamageMult": 0.5, "pieceDamage": 850.0},
 		"colors": {"main": "#3d405b", "accent": "#ff4d6d", "glow": "#ffb347", "tracer": "#3d405b"}},
-	"glitchJug": {"id": "glitchJug", "gadget": true, "name": "Glitch Jug", "short": "Glitch", "cooldown": 20.0,
-		"blurb": "Shatters into static: enemies caught in it take a little damage, can't use abilities or gadgets for 5 seconds, and their screen shakes.",
-		"damage": 10.0, "headMult": 1.0, "pellets": 1,
+	"glitchJug": {"id": "glitchJug", "gadget": true, "name": "Glitch Jug", "short": "Glitch", "cooldown": 12.0,
+		"blurb": "Shatters into static: every enemy caught in it loses 25 health, can't use abilities or gadgets for 5 seconds, and their screen shakes hard.",
+		"damage": 0.0, "headMult": 1.0, "pellets": 1,
 		"projectile": {"kind": "projectile", "visual": "grenade", "speed": 21.0, "gravity": 18.0, "radius": 0.14, "life": 2.4},
-		"explosion": {"radius": 4.5, "maxDamage": 25.0, "selfDamageMult": 0.0, "pieceDamage": 0.0, "glitch": 5.0},
+		"explosion": {"radius": 4.5, "maxDamage": 25.0, "flat": true, "selfDamageMult": 0.0, "pieceDamage": 0.0, "glitch": 5.0},
 		"colors": {"main": "#7b2cbf", "accent": "#4cc9f0", "glow": "#b388ff", "tracer": "#7b2cbf"}},
 	"flashbang": {"id": "flashbang", "gadget": true, "name": "Flashbang", "short": "Flash", "cooldown": 16.0,
 		"blurb": "A blinding pop: enemies who can see it go white for up to 3 seconds (worse the closer they are).",
@@ -355,14 +363,14 @@ const GADGETS := {
 		"projectile": {"kind": "projectile", "visual": "grenade", "speed": 21.0, "gravity": 18.0, "radius": 0.14, "life": 1.6},
 		"explosion": {"radius": 1.0, "maxDamage": 0.0, "selfDamageMult": 0.0, "pieceDamage": 0.0, "flash": {"radius": 10.0, "time": 3.0}},
 		"colors": {"main": "#f8f9fa", "accent": "#ffd23f", "glow": "#ffffff", "tracer": "#f8f9fa"}},
+	"portal": {"id": "portal", "gadget": true, "name": "Portal", "short": "Portal", "cooldown": 25.0,
+		"blurb": "First use marks the spot you're aiming at (up to 60 m away). Use it again to open a portal in front of you: anyone who walks in comes out at the mark. It stays open 15 seconds.",
+		"deploy": "portal", "life": 15.0, "markLife": 120.0, "markRange": 60.0,
+		"colors": {"main": "#7b2cbf", "accent": "#4cc9f0", "glow": "#b388ff", "tracer": "#7b2cbf"}},
 	"launchPad": {"id": "launchPad", "gadget": true, "name": "Launch Pad", "short": "Pad", "cooldown": 20.0,
-		"blurb": "Slaps down a springy pad in front of you for 25 seconds. Step on it to fly up about 4 metres and keep your speed. Anyone can use it.",
-		"deploy": "pad", "life": 25.0, "boost": 13.5, "carry": 1.25,
+		"blurb": "Slaps down a springy pad in front of you for 25 seconds. Step on it to fly about 9 metres up and keep your speed. Anyone can use it.",
+		"deploy": "pad", "life": 25.0, "boost": 20.0, "carry": 1.25,
 		"colors": {"main": "#2b2d42", "accent": "#06d6a0", "glow": "#9dffcb", "tracer": "#06d6a0"}},
-	"stairs": {"id": "stairs", "gadget": true, "name": "Pop-up Stairs", "short": "Stairs", "cooldown": 22.0,
-		"blurb": "Unfolds a staircase in front of you, about a storey high. Lasts 30 seconds.",
-		"deploy": "stairs", "life": 30.0, "steps": 6, "rise": 0.55, "run": 0.55, "width": 1.6,
-		"colors": {"main": "#ffd23f", "accent": "#3a86ff", "glow": "#ffd23f", "tracer": "#ffd23f"}},
 	"turret": {"id": "turret", "gadget": true, "name": "Turret", "short": "Turret", "cooldown": 30.0,
 		"blurb": "Sets down a little turret that shoots enemies it can see within 28 m for 15 seconds: one shot a second, 10 a hit.",
 		"deploy": "turret", "life": 15.0, "range": 28.0, "interval": 1.0, "spreadDeg": 2.0,
@@ -373,12 +381,6 @@ const GADGETS := {
 		"blurb": "Pumps 60 health into you and every teammate within 7 m.",
 		"heal": 60.0, "radius": 7.0,
 		"colors": {"main": "#2dc653", "accent": "#ffffff", "glow": "#7dff6b", "tracer": "#2dc653"}},
-	"breachDrill": {"id": "breachDrill", "gadget": true, "dart": true, "name": "Breach Drill", "short": "Drill", "cooldown": 20.0,
-		"blurb": "Fires straight like a dart. Wherever it hits it blasts a big hole through the wall and flashes anyone on the other side.",
-		"damage": 0.0, "headMult": 1.0, "pellets": 1,
-		"projectile": {"kind": "projectile", "visual": "drill", "speed": 75, "gravity": 1.0, "radius": 0.08, "life": 1.6},
-		"explosion": {"radius": 3.0, "maxDamage": 60.0, "selfDamageMult": 0.5, "pieceDamage": 2200.0, "flashThrough": {"radius": 8.0, "time": 2.0}},
-		"colors": {"main": "#ff7b00", "accent": "#3d405b", "glow": "#ffb347", "tracer": "#ff7b00"}},
 	"pyroMine": {"id": "pyroMine", "gadget": true, "name": "Pyro Mine", "short": "Fire Mine", "cooldown": 16.0,
 		"blurb": "A mine that bursts into fire when an enemy comes close. Two at a time.",
 		"damage": 0.0, "headMult": 1.0, "pellets": 1,
@@ -393,13 +395,15 @@ const GADGETS := {
 const MELEE := {
 	"sword": {"id": "sword", "name": "Toy Sword", "damage": 55.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.3, "knockback": 5.0, "color": "#c9d6e3"},
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
+	## Mediums only: sword damage at spear speed, two hits break a wall, every hit on a piece farms materials
+	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 55.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.7, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
 }
 
 
 ## Which class a blaster belongs to.
 static func class_of_gun(wid: String) -> String:
 	for c in CLASS_ORDER:
-		if CLASSES[c].guns.has(wid) or CLASSES[c].melee == wid:
+		if CLASSES[c].guns.has(wid) or (CLASSES[c].melees as Array).has(wid):
 			return c
 	return "light"
 

@@ -28,7 +28,10 @@ static func try_gadget(a: Actor, now: float, deps: Dictionary) -> bool:
 	if not a.alive or a.gadget == "" or not Cfg.GADGETS.has(a.gadget) or now < a.gadget_ready_at or a.glitched_until > now:
 		return false
 	var g: Dictionary = Cfg.GADGETS[a.gadget]
-	a.gadget_ready_at = now + g.cooldown
+	var cd: float = g.cooldown
+	if g.get("deploy", "") == "portal" and not deps.combat.has_portal_mark(a):
+		cd = 1.0  # placing the mark; the full recharge starts when the portal opens
+	a.gadget_ready_at = now + cd
 	var th := gadget_throw(a)
 	deps.combat.throw_gadget(a, a.gadget, th[0], th[1])
 	deps.audio.punch(false, _src(a))

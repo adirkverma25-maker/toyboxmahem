@@ -51,22 +51,23 @@ Walls, cover and glass can be shot and blown apart: blast your own way into a bu
 
 Pick a class in **Loadout**:
 
-- **Light:** 100 health and faster. Blasters: Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Starlight Zapper, Plasti-9, Tumbleweed (a burst pistol: three shells of three bullets, loaded by hand), or the Toy Sword instead. Ability: Wind-Up Dash or Spring Hook. Gadget: Frag Grenade, Pyro Grenade, Flashbang, Glitch Jug, Pop-up Stairs or Launch Pad.
-- **Medium:** 150 health but slower. Blasters: Foam Fury, Brickbreaker, Popcorn Popper, Crayon Cannon, Jack-in-the-Blaster, Walloper, Sizzler (a burning shotgun), Pebble Pinger (a quick slingshot), or the Toy Spear instead. Ability: Mesh Shield or Cloak. Gadget: Explosive Mine, Pyro Mine, Turret, Health Infuser or Breach Drill.
+- **Light:** 100 health and faster. Blasters: Foam Fury, Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Starlight Zapper, Plasti-9, Tumbleweed (a burst pistol: three shells of three bullets, loaded by hand), or the Toy Sword instead. Ability: Wind-Up Dash or Spring Hook. Gadget: Frag Grenade, Pyro Grenade, Flashbang, Glitch Jug, Portal or Launch Pad.
+- **Medium:** 150 health but slower. Blasters: Brickbreaker, Popcorn Popper, Crayon Cannon, Jack-in-the-Blaster, Walloper, Sizzler (a burning shotgun), Pebble Pinger (a quick slingshot), or the Toy Spear or Toy Pickaxe instead. Ability: Mesh Shield or Cloak. Gadget: Explosive Mine, Pyro Mine, Turret or Health Infuser.
 
-You carry one weapon, one ability and one gadget.
+You carry one weapon, one ability and one gadget. Your weapon, gadget, wood and brick sit in four slots (bottom right): switch with **1-4**, the **mouse wheel** or **F** (gadget). With the gadget out, hold fire to aim and let go to throw.
+
+**Materials:** break walls, furniture and fences with a frag grenade, an explosive mine or the Toy Pickaxe (a Medium melee weapon that breaks a wall in two hits) to collect wood (soft things) and brick (hard walls). Building with them is coming in the next update.
 
 **Gadgets:**
 
 - **Frag Grenade / Explosive Mine:** big blast that blows a hole in the wall it hits.
 - **Pyro Grenade / Pyro Mine:** leaves the ground burning.
 - **Flashbang:** whites out the screen of every enemy who sees it.
-- **Glitch Jug:** zaps enemies so they can't use abilities or gadgets for a few seconds, and shakes their screen.
-- **Pop-up Stairs:** a staircase to climb onto things.
-- **Launch Pad:** a springy pad that throws anyone who steps on it about 4 m up.
+- **Glitch Jug:** takes 25 health from every enemy it catches, stops their abilities and gadgets for a few seconds, and shakes their screen hard.
+- **Portal:** first use marks the spot you aim at; use it again to open a portal that takes anyone who walks in to the mark.
+- **Launch Pad:** a springy pad that throws anyone who steps on it about 9 m up.
 - **Turret:** fires bullets at enemies it can see.
 - **Health Infuser:** heals you and teammates close by.
-- **Breach Drill:** fired straight like a dart; it blasts open the wall it hits and flashes whoever is on the other side.
 
 - **Free-for-All:** everyone for themselves. First to 30 pops wins.
 - **Team Deathmatch:** 4 v 4, first team to 50.
@@ -87,7 +88,8 @@ You carry one weapon, one ability and one gadget.
 | Reload | R | X |
 | Revive teammate, grab a zipline | E | X |
 | Ability | Q | RB |
-| Gadget (hold to aim, let go to throw) | F | LB |
+| Switch slot: weapon / gadget / wood / brick | 1 2 3 4, mouse wheel | Y |
+| Gadget slot (with it out: hold fire to aim, let go to throw) | F | LB |
 | Scoreboard | Tab | View |
 | Pause | Esc | Menu |
 

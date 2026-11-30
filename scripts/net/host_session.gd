@@ -289,6 +289,7 @@ func drive(a: Actor, r: Dictionary) -> void:
 	a.fire_kick = maxf(a.fire_kick, s.fireKick)
 	a.melee_t = s.meleeT
 	a.melee_held = bool(s.get("mh", false))
+	a.melee_id = str(s.get("mk", ""))
 	if s.grapple != null:
 		var anchor := Snapshot.vec(s.grapple)
 		if a.grapple != null:

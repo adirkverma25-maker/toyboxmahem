@@ -67,7 +67,7 @@ static func set_cls(c: String) -> void:
 
 ## Everything a class can take as its one weapon: its blasters plus its melee weapon.
 static func weapons(c: String) -> Array:
-	return (Cfg.CLASSES[c].guns as Array) + [Cfg.CLASSES[c].melee]
+	return (Cfg.CLASSES[c].guns as Array) + (Cfg.CLASSES[c].melees as Array)
 
 
 ## The one weapon for a class (default: the current class): a blaster or the class's melee weapon. Locked or
@@ -76,7 +76,7 @@ static func gun(c := "") -> String:
 	if c == "":
 		c = cls()
 	var g := str(_data()[c].get("gun", ""))
-	if g == Cfg.CLASSES[c].melee:
+	if (Cfg.CLASSES[c].melees as Array).has(g):
 		return g
 	if Cfg.CLASSES[c].guns.has(g) and _prog().owns(g):
 		return g
@@ -85,7 +85,7 @@ static func gun(c := "") -> String:
 
 static func set_gun(id: String) -> void:
 	var c := cls()
-	if id != Cfg.CLASSES[c].melee and (not Cfg.CLASSES[c].guns.has(id) or not _prog().owns(id)):
+	if not (Cfg.CLASSES[c].melees as Array).has(id) and (not Cfg.CLASSES[c].guns.has(id) or not _prog().owns(id)):
 		return
 	var d := _data()
 	d[c].gun = id

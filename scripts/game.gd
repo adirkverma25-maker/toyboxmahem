@@ -1091,6 +1091,7 @@ func _respawn(a: Actor, initial := false, at = null) -> void:
 		if Cfg.MELEE.has(wid):
 			a.weapons[0] = null  # melee instead of a blaster
 			a.melee_held = true
+			a.melee_id = wid
 		else:
 			a.give_weapon(wid, 0, Loadout.scope(wid))
 			a.melee_held = false
@@ -1714,7 +1715,7 @@ func _update_rigs(dt: float) -> void:
 		rig.rotation = Vector3(0, a.yaw + PI, 0)
 		rig.update(dt, b.anim_state(time) if b else Roster.actor_anim(a, time, remotes[a].reload if remotes.has(a) else 0.0), time)
 		rig.set_shimmer(a.is_protected(time), time)
-		rig.set_melee(a.melee_t, Cfg.CLASSES[a.cls].melee, a.melee_def().swing, a.melee_held)
+		rig.set_melee(a.melee_t, a.melee_def().id, a.melee_def().swing, a.melee_held)
 		# cloaked toys: teammates see a ghost, enemies barely a shimmer (a bit more up close)
 		var me: Actor = player.actor if player else null
 		var op := 0.0

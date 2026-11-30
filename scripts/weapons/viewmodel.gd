@@ -37,6 +37,9 @@ var melee_kind := ""
 var melee_t := 0.0
 var melee_len := 0.5
 var melee_hold := false
+## a gadget / building material held instead of the weapon ("" = none)
+var item_node := Node3D.new()
+var item_kind := ""
 var cloak_mat: StandardMaterial3D
 var cloak_on := false
 var scope_hidden := false
@@ -99,6 +102,8 @@ func _init(toy_color := "#1fb5ad", cuff_color := "#ff8c1a") -> void:
 	flash.visible = false
 	melee_node.visible = false
 	add_child(melee_node)
+	item_node.visible = false
+	add_child(item_node)
 	cloak_mat = StandardMaterial3D.new()
 	cloak_mat.albedo_color = Color(U.col("#d8ecff"), 0.22)
 	cloak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -306,6 +311,7 @@ func update(dt: float, c: Dictionary) -> void:
 		sway_x = U.damp(sway_x, clampf(-c.mouseDX * 0.0009, -0.06, 0.06) * rm0, 10, dt)
 		sway_y = U.damp(sway_y, clampf(c.mouseDY * 0.0009, -0.05, 0.05) * rm0, 10, dt)
 		_update_melee(dt)
+		_update_item(dt)
 		return
 	var ws: WeaponState = c.ws
 	var parts := m.parts
@@ -395,6 +401,9 @@ func update(dt: float, c: Dictionary) -> void:
 	hrot.z -= dip * 0.4
 	if melee_hold:
 		holder.visible = false  # melee instead of a blaster: no gun in view
+	_update_item(dt)
+	if item_kind != "":
+		holder.visible = false
 	# bow: limbs, string and arrow follow the draw
 	if parts.has("nock"):
 		var draw := U.smoothstep(0, 1, c.charge)
@@ -443,6 +452,43 @@ func update(dt: float, c: Dictionary) -> void:
 	# ammo indicators
 	if ws:
 		m.update_ammo_indicator(ws.mag / ws.cfg.magSize, ws.mag)
+
+
+## Hold a gadget ("gadget:<id>"), a wood plank ("wood") or a brick ("brick") instead of the weapon; "" = none.
+func set_item(kind: String, color := "#ffffff") -> void:
+	if kind == item_kind:
+		return
+	item_kind = kind
+	for c in item_node.get_children():
+		c.queue_free()
+	item_node.visible = kind != ""
+	if kind == "":
+		return
+	var k := GunKit.new()
+	if kind == "wood":
+		var wood := Mats.plastic(Cfg.MATS.wood.color, {"rough": 0.7, "clearcoat": 0.0})
+		k.add(item_node, wood, GunKit.box(0.2, 0.045, 0.3, 0.01))
+		for i in 3:
+			k.add(item_node, GunKit.mat("dark"), GunKit.box(0.002, 0.002, 0.26, 0.0), Vector3(-0.06 + i * 0.06, 0.024, 0))
+	elif kind == "brick":
+		var brick := Mats.plastic(Cfg.MATS.brick.color, {"rough": 0.85, "clearcoat": 0.0})
+		k.add(item_node, brick, GunKit.box(0.2, 0.08, 0.1, 0.008), Vector3(0, 0, -0.05))
+		k.add(item_node, brick, GunKit.box(0.2, 0.08, 0.1, 0.008), Vector3(0.03, 0.085, 0.02))
+	else:
+		k.add(item_node, Mats.plastic(color, {"rough": 0.35}), Geo.sphere(0.07, 16, 12))
+		k.add(item_node, GunKit.mat("gunmetal"), GunKit.tube(0.025, 0.04), Vector3(0, 0.075, 0), Vector3(PI / 2, 0, 0))
+		k.add(item_node, Mats.plastic("#ffd23f", {"rough": 0.3}), Geo.torus(0.03, 0.006, 6, 14), Vector3(0.03, 0.1, 0), Vector3(0, PI / 2, 0))
+	var glove := Mats.plastic("#fff4e6", {"rough": 0.45})
+	k.add(item_node, glove, Geo.rounded_box(0.09, 0.1, 0.1, 2, 0.035), Vector3(0.02, -0.07, 0.04))
+	k.bake()
+
+
+func _update_item(dt: float) -> void:
+	if item_kind == "":
+		return
+	var bob := sin(time * 2.2) * 0.006
+	item_node.transform = Transform3D(U.euler(0.25, -0.4, 0.1).scaled(Vector3.ONE * 0.45), Vector3(0.16 + sway_x, -0.15 + bob + sway_y, -0.34))
+	item_node.rotation.y += sin(time * 0.8) * 0.02 * dt
 
 
 ## Keyframed sword / spear pose (wind-up, strike, follow-through, recover). Returns how far the blaster should
