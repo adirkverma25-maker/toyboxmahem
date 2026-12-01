@@ -67,7 +67,7 @@ You carry one weapon, one ability and one gadget. Your weapon and gadget sit in 
 - **Pyro Grenade / Pyro Mine:** leaves the ground burning.
 - **Flashbang:** whites out the screen of every enemy who sees it.
 - **Glitch Jug:** takes 25 health from every enemy it catches, halves their speed, stops their abilities and gadgets for a few seconds, and shakes their screen hard.
-- **Portal:** first use marks the spot you aim at; use it again to open a portal that takes anyone who walks in to the mark.
+- **Portal:** first use marks the spot you aim at; use it again to open a portal. It works both ways: walk into either end and you come out of the other.
 - **Launch Pad:** a springy pad that throws anyone who steps on it about 9 m up.
 - **Turret:** fires bullets at enemies it can see.
 - **Health Infuser:** heals you and teammates close by.

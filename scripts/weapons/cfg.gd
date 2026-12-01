@@ -356,7 +356,7 @@ const GADGETS := {
 		"explosion": {"radius": 1.0, "maxDamage": 0.0, "selfDamageMult": 0.0, "pieceDamage": 0.0, "flash": {"radius": 10.0, "time": 3.0}},
 		"colors": {"main": "#f8f9fa", "accent": "#ffd23f", "glow": "#ffffff", "tracer": "#f8f9fa"}},
 	"portal": {"id": "portal", "gadget": true, "name": "Portal", "short": "Portal", "cooldown": 25.0,
-		"blurb": "First use marks the spot you're aiming at (up to 60 m away). Use it again to open a portal in front of you: anyone who walks in comes out at the mark. It stays open 15 seconds.",
+		"blurb": "First use marks the spot you're aiming at (up to 60 m away). Use it again to open a portal in front of you. It works both ways: walk into either end and you come out of the other. It stays open 15 seconds.",
 		"deploy": "portal", "life": 15.0, "markLife": 120.0, "markRange": 60.0,
 		"colors": {"main": "#7b2cbf", "accent": "#4cc9f0", "glow": "#b388ff", "tracer": "#7b2cbf"}},
 	"launchPad": {"id": "launchPad", "gadget": true, "name": "Launch Pad", "short": "Pad", "cooldown": 20.0,

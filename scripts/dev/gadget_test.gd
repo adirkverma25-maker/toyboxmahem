@@ -165,6 +165,21 @@ static func run(g) -> void:
 		print("[gadget] portal: walked in, came out %.1f m from the mark (%.0f m away)" % [off, (por.pos as Vector3).distance_to(por.to)])
 		if off > 1.5:
 			bad += 1
+		# standing in the far door doesn't bounce you back; step out and walk in again: back to the portal
+		for i in 10:
+			await tree.process_frame
+		var stayed: bool = dummy.pos.distance_to(por.to) < 1.5
+		dummy.teleport(por.to + Vector3(3, 0.05, 0))
+		var ot0: float = g.time
+		while g.time - ot0 < 0.5:
+			await tree.process_frame
+		dummy.teleport(por.to + Vector3(0, 0.05, 0))
+		for i in 10:
+			await tree.process_frame
+		var back: float = dummy.pos.distance_to(por.pos)
+		print("[gadget] portal: no bounce back %s, walked into the mark end, came out %.1f m from the portal" % [stayed, back])
+		if not stayed or back > 1.5:
+			bad += 1
 	# health infuser heals you
 	pa.health = 40
 	g.combat.throw_gadget(pa, "healthInfuser", pa.eye_pos(), Vector3(0, 0, -1))

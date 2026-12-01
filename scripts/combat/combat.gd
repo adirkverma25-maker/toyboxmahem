@@ -833,8 +833,10 @@ func _update_deployed(_dt: float) -> void:
 		if d.kind == "portal":
 			_update_portal(d)
 			continue
-		if d.kind == "pmark" or d.kind == "pexit":
+		if d.kind == "pmark":
 			(d.node as Node3D).rotation.y += _dt * 1.5
+			continue
+		if d.kind == "pexit":
 			continue
 		if d.kind != "turret" or now < d.next_shot:
 			continue
@@ -949,30 +951,51 @@ func _deploy_portal(owner: Actor, cfg: Dictionary, origin: Vector3, dir: Vector3
 	var disc := Mats.translucent(cfg.colors.accent, 0.45, cfg.colors.glow, 1.6)
 	disc.cull_mode = BaseMaterial3D.CULL_DISABLED
 	node.add_child(Geo.circle(0.9, 32).mesh_instance(disc, Vector3(0, 1.05, 0), Basis(), false))
+	# the mark becomes the other door: a standing ring facing back toward the portal
+	var mnode: Node3D = mark.node
+	mnode.rotation = Vector3.ZERO
+	var back := Vector3(at.x - mark.pos.x, 0, at.z - mark.pos.z)
+	var myaw := atan2(back.x, back.z) if back.length() > 0.01 else yaw
+	var ring := Node3D.new()
+	ring.rotation.y = myaw
+	ring.add_child(Geo.torus(0.95, 0.09, 10, 36).mesh_instance(glow, Vector3(0, 1.05, 0), Basis(), false))
+	ring.add_child(Geo.circle(0.9, 32).mesh_instance(disc, Vector3(0, 1.05, 0), Basis(), false))
+	mnode.add_child(ring)
 	mark.kind = "pexit"
 	mark.until = now + cfg.life
 	_deployed.append({"kind": "portal", "owner": owner, "auth": auth, "until": now + cfg.life, "node": node, "pos": at, "yaw": yaw,
-		"to": mark.pos, "exit": mark, "cool": {}, "next_shot": 0.0, "head": null, "body": null})
+		"to": mark.pos, "exit": mark, "cool": {}, "inside": {}, "next_shot": 0.0, "head": null, "body": null})
 	audio.zap(at)
 
 
+## Portal: two doors (the one you opened and the mark). Walk into either and you come out of the other. You arrive
+## standing in the far door, which won't send you back until you've stepped out of it and walked in again.
 func _update_portal(d: Dictionary) -> void:
-	var pos: Vector3 = d.pos
-	var to: Vector3 = d.to
+	var ends := [d.pos as Vector3, d.to as Vector3]
 	(d.node as Node3D).get_child(1).rotation.z += 0.05
 	for a in actors.call():
 		if not a.alive or a.zip != null:
+			d.inside.erase(a)
 			continue
-		var dy: float = a.pos.y - pos.y
-		if dy < -0.4 or dy > 1.0 or Vector2(a.pos.x - pos.x, a.pos.z - pos.z).length() > 0.8:
+		var at_end := -1
+		for i in 2:
+			var e: Vector3 = ends[i]
+			var dy: float = a.pos.y - e.y
+			if dy >= -0.4 and dy <= 1.0 and Vector2(a.pos.x - e.x, a.pos.z - e.z).length() <= 0.8:
+				at_end = i
+		if at_end < 0:
+			d.inside.erase(a)
 			continue
-		if now < d.cool.get(a, -1.0):
+		if int(d.inside.get(a, -1)) == at_end or now < d.cool.get(a, -1.0):
 			continue
-		d.cool[a] = now + 1.5
-		a.teleport(to + Vector3(0, 0.1, 0))
-		audio.zap(pos)
-		audio.zap(to)
-		for x in [pos, to]:
+		var from: Vector3 = ends[at_end]
+		var dest: Vector3 = ends[1 - at_end]
+		d.cool[a] = now + 0.3
+		d.inside[a] = 1 - at_end
+		a.teleport(dest + Vector3(0, 0.1, 0))
+		audio.zap(from)
+		audio.zap(dest)
+		for x in [from, dest]:
 			fx.glow.emit(x + Vector3(0, 1, 0), Vector3(0, 2, 0), U.col(Cfg.GADGETS.portal.colors.glow), 1.2, 0.35)
 
 
