@@ -332,7 +332,7 @@ func _think(now: float) -> void:
 		_hurt_seen = a.last_damage_at
 		var melee_hit := Cfg.MELEE.has(a.last_damage_weapon)
 		_reaction_until = maxf(_reaction_until, now + (U.rand(0.7, 1.1) if melee_hit else U.rand(0.25, 0.5)))
-		_shaky_until = now + (2.2 if melee_hit else 1.0)
+		_shaky_until = now + 1.0
 		_aim_head = false
 		if melee_hit and state != "retreat" and randf() < 0.55 + p.caution * 0.35:
 			_start_retreat(now)
@@ -1081,7 +1081,9 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 	if now > _aim_noise_at:
 		_aim_noise_at = now + U.rand(0.18, 0.4)
 		var err: float = d.aimError * (1 + (0.5 if moving else 0.0) + clampf(t.speed / 8, 0, 1) * 0.6) * (1.6 if now < _reaction_until + 0.4 else 1.0)
-		err *= (2.4 if now < _shaky_until else 1.0) * (1.7 if t.melee_held else 1.0) * (4.0 if actor.flashed_until > now else 1.0)
+		# against a sword / spear / pickaxe the aim stays calmer: only a little wider, and less rattled by hits
+		var shaky := (1.5 if t.melee_held else 2.4) if now < _shaky_until else 1.0
+		err *= shaky * (1.2 if t.melee_held else 1.0) * (4.0 if actor.flashed_until > now else 1.0)
 		_aim_noise_target = Vector2(U.rand(-err, err), U.rand(-err, err * 0.35))
 	_aim_noise = _aim_noise.lerp(_aim_noise_target, 1 - exp(-6 * dt))
 	var to := aim_pt - eye
