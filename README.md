@@ -29,8 +29,11 @@ Works on Intel and Apple Silicon Macs (macOS 11 or newer).
 
 1. Download **ToyboxMayhem-mac.zip** from the link above and double-click it to unzip.
 2. Drag **Toybox Mayhem** into your **Applications** folder.
-3. The first time, **right-click** (or Control-click) the app and choose **Open**, then **Open** again. The game isn't signed with a paid Apple certificate, so a normal double-click is blocked.
-   - If macOS says the app is "damaged", open **Terminal** and run `xattr -cr "/Applications/Toybox Mayhem.app"`, then try again.
+3. Double-click **Toybox Mayhem**. The first time, macOS blocks it, because the game isn't signed with a paid Apple certificate:
+   - **macOS 15 (Sequoia) or newer:** click **Done**, then open **System Settings → Privacy & Security**, scroll down to *"Toybox Mayhem" was blocked* and click **Open Anyway**, then **Open Anyway** again and enter your password.
+   - **Older macOS:** **right-click** (or Control-click) the app, choose **Open**, then **Open** again.
+   - If macOS says the app is **"damaged"** or nothing above works, open **Terminal** and run `xattr -cr "/Applications/Toybox Mayhem.app"`, then double-click it again.
+4. After the first time it opens with a normal double-click.
 
 Your progress is kept in `~/Library/Application Support/Godot/app_userdata/Toybox Mayhem`.
 
@@ -54,18 +57,16 @@ Pick a class in **Loadout**:
 - **Light:** 100 health and faster. Blasters: Foam Fury, Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Starlight Zapper, Plasti-9, Tumbleweed (a burst pistol: three shells of three bullets, loaded by hand), or the Toy Sword instead. Ability: Wind-Up Dash or Spring Hook. Gadget: Frag Grenade, Pyro Grenade, Flashbang, Glitch Jug, Portal or Launch Pad.
 - **Medium:** 150 health but slower. Blasters: Brickbreaker, Popcorn Popper, Crayon Cannon, Jack-in-the-Blaster, Walloper, Sizzler (a burning shotgun), Pebble Pinger (a quick slingshot), or the Toy Spear or Toy Pickaxe instead. Ability: Mesh Shield or Cloak. Gadget: Explosive Mine, Pyro Mine, Turret or Health Infuser.
 
-You carry one weapon, one ability and one gadget. Your weapon, gadget, wood and brick sit in four slots (bottom right): switch with **1-4**, the **mouse wheel** or **F** (gadget). With the gadget out, hold fire to aim and let go to throw.
+You carry one weapon, one ability and one gadget. Your weapon and gadget sit in two slots (bottom right): switch with **1** / **2**, the **mouse wheel** or **F** (gadget). With the gadget out, hold fire to aim and let go to throw.
 
-**Materials:** break walls, furniture and fences with a frag grenade, an explosive mine or the Toy Pickaxe (a Medium melee weapon that breaks a wall in two hits) to collect wood (soft things) and brick (hard walls). Spend them building.
-
-**Building:** with wood (slot 3) or brick (slot 4) out, pick a piece with **Z** wall, **X** floor, **C** stairs or **V** roof (each key also gets your wood out), and click to build where you're looking. Hold the click to keep building as you move and turn. Each piece costs 10. Pieces snap to a grid, start weak and fill up as they build: wood is quick (150 health in a second), brick is slower but tougher (300 health). Anything can shoot or blow them down (bots don't build yet, but their shots still break your walls).
+**Toy Pickaxe** (a Medium melee weapon): 60 a hit, breaks a wall in two hits.
 
 **Gadgets:**
 
 - **Frag Grenade / Explosive Mine:** big blast that blows a hole in the wall it hits.
 - **Pyro Grenade / Pyro Mine:** leaves the ground burning.
 - **Flashbang:** whites out the screen of every enemy who sees it.
-- **Glitch Jug:** takes 25 health from every enemy it catches, stops their abilities and gadgets for a few seconds, and shakes their screen hard.
+- **Glitch Jug:** takes 25 health from every enemy it catches, halves their speed, stops their abilities and gadgets for a few seconds, and shakes their screen hard.
 - **Portal:** first use marks the spot you aim at; use it again to open a portal that takes anyone who walks in to the mark.
 - **Launch Pad:** a springy pad that throws anyone who steps on it about 9 m up.
 - **Turret:** fires bullets at enemies it can see.
@@ -84,15 +85,14 @@ You carry one weapon, one ability and one gadget. Your weapon, gadget, wood and 
 | Move | W A S D | Left stick |
 | Look | Mouse | Right stick |
 | Jump | Space | A |
-| Crouch / slide | Ctrl | B |
+| Crouch / slide | Ctrl or C | B |
 | Sprint | Shift | Left stick click |
 | Fire / aim | Left click / Right click | RT / LT |
 | Reload | R | X |
 | Revive teammate, grab a zipline | E | X |
 | Ability | Q | RB |
-| Switch slot: weapon / gadget / wood / brick | 1 2 3 4, mouse wheel | Y |
+| Switch slot: weapon / gadget | 1 2, mouse wheel | Y |
 | Gadget slot (with it out: hold fire to aim, let go to throw) | F | LB |
-| Build: wall / floor / stairs / roof | Z / X / C / V | D-pad ↑ / ↓ / → |
 | Scoreboard | Tab | View |
 | Pause | Esc | Menu |
 

@@ -46,21 +46,19 @@ static func run(g) -> void:
 	for i in 5:
 		await tree.process_frame
 	var thrown: bool = pa.gadget_ready_at > g.time and pa.hand == 0
-	tap.call("slot3")
-	await tree.process_frame
-	var wood: bool = pa.hand == 2
 	g.input.wheel = 1
 	await tree.process_frame
-	var brick: bool = pa.hand == 3
-	if shots != "":
-		g._shot(shots.path_join("slots_brick.png"))
+	var wheel_g: bool = pa.hand == 1
+	g.input.wheel = 1
+	await tree.process_frame
+	var wheel_w: bool = pa.hand == 0
 	tap.call("gadget")
 	await tree.process_frame
 	var f_gadget: bool = pa.hand == 1
 	tap.call("gadget")
 	await tree.process_frame
-	print("[gadget] slots: 2 -> gadget %s, fire aims %s, release throws + back to weapon %s, 3 -> wood %s, wheel -> brick %s, F -> gadget %s, F again -> weapon %s" % [on_gadget, aimed, thrown, wood, brick, f_gadget, pa.hand == 0])
-	if not (on_gadget and aimed and thrown and wood and brick and f_gadget and pa.hand == 0):
+	print("[gadget] slots: 2 -> gadget %s, fire aims %s, release throws + back to weapon %s, wheel -> gadget %s, wheel -> weapon %s, F -> gadget %s, F again -> weapon %s" % [on_gadget, aimed, thrown, wheel_g, wheel_w, f_gadget, pa.hand == 0])
+	if not (on_gadget and aimed and thrown and wheel_g and wheel_w and f_gadget and pa.hand == 0):
 		bad += 1
 	for gid in Cfg.GADGETS:
 		if not Cfg.GADGETS[gid].has("projectile"):
@@ -85,7 +83,9 @@ static func run(g) -> void:
 			await tree.process_frame
 		var lost: float = hp0 - dummy.health
 		print("[gadget] %s: dummy lost %.0f%s%s" % [gid, lost, " (glitched)" if dummy.glitched_until > g.time else "", " (flashed %.1f s)" % (dummy.flashed_until - g.time) if dummy.flashed_until > g.time else ""])
-		if lost <= 0 or (gid == "glitchJug" and dummy.glitched_until <= g.time) or (gid == "flashbang" and dummy.flashed_until <= g.time):
+		if gid == "glitchJug":
+			print("[gadget] glitched toy's speed x%.2f" % dummy.speed_mult(g.time))
+		if lost <= 0 or (gid == "glitchJug" and (dummy.glitched_until <= g.time or dummy.speed_mult(g.time) > 0.51)) or (gid == "flashbang" and dummy.flashed_until <= g.time):
 			bad += 1
 		dummy.flashed_until = 0
 		dummy.alive = true
@@ -103,9 +103,7 @@ static func run(g) -> void:
 		g.combat.explode(c + Vector3(0, 0, 0), Vector3.UP, shell, null)
 		var after_one: bool = D.is_broken(panel)
 		g.combat.explode(c, Vector3.UP, shell, null)
-		print("[gadget] frag vs wall: broken after one %s, after two %s; thrower's wood %d brick %d" % [after_one, D.is_broken(panel), pa.mats.wood, pa.mats.brick])
-		if pa.mats.wood + pa.mats.brick <= 0:
-			bad += 1
+		print("[gadget] frag vs wall: broken after one %s, after two %s" % [after_one, D.is_broken(panel)])
 		if not after_one:  # one frag blows a hole in the wall it hits
 			bad += 1
 	# turret: set it down facing a dummy; count only its own bullets (old fire patches are cleared first)
@@ -173,7 +171,7 @@ static func run(g) -> void:
 	print("[gadget] health infuser: 40 -> %.0f" % pa.health)
 	if pa.health <= 40:
 		bad += 1
-	# pickaxe (Medium melee weapon): two swings break a hard wall panel and farm brick
+	# pickaxe (Medium melee weapon): two swings break a hard wall panel
 	var Dd: Destruction = g.destruction
 	var dug := false
 	pa.cls = "medium"
@@ -197,12 +195,11 @@ static func run(g) -> void:
 			if h.is_empty() or Dd.piece_of(h.collider) != p.id:
 				continue
 			dug = true
-			var b0: int = pa.mats.brick
 			g.combat.melee(pa, Cfg.MELEE.pickaxe)
 			var after_one: bool = Dd.is_broken(p.id)
 			g.combat.melee(pa, Cfg.MELEE.pickaxe)
-			print("[gadget] pickaxe: wall broken after one %s, after two %s, brick +%d" % [after_one, Dd.is_broken(p.id), pa.mats.brick - b0])
-			if after_one or not Dd.is_broken(p.id) or pa.mats.brick <= b0:
+			print("[gadget] pickaxe: wall broken after one %s, after two %s" % [after_one, Dd.is_broken(p.id)])
+			if after_one or not Dd.is_broken(p.id):
 				bad += 1
 			break
 	if not dug:

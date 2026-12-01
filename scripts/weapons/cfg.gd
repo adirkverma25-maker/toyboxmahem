@@ -317,14 +317,6 @@ const CLASSES := {
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroMine"],
 	},
 }
-## Building materials: farmed with frags / explosive mines and the pickaxe (wood from soft pieces, brick from hard
-## ones, glass gives nothing), carried in hand slots 3 and 4. MAT_GAIN = per piece hit.
-const MATS := {
-	"wood": {"name": "Wood", "cap": 500, "color": "#b5793c"},
-	"brick": {"name": "Brick", "cap": 500, "color": "#c0533a"},
-}
-const MAT_GAIN := {"pick": 25, "blast": 20}
-
 const CLASS_ORDER := ["light", "medium"]
 
 ## Gadgets (the gadget key). Thrown along your aim with the projectile system, so they explode, sync online and
@@ -352,7 +344,7 @@ const GADGETS := {
 		"explosion": {"radius": 3.8, "maxDamage": 120.0, "selfDamageMult": 0.5, "pieceDamage": 850.0},
 		"colors": {"main": "#3d405b", "accent": "#ff4d6d", "glow": "#ffb347", "tracer": "#3d405b"}},
 	"glitchJug": {"id": "glitchJug", "gadget": true, "name": "Glitch Jug", "short": "Glitch", "cooldown": 12.0,
-		"blurb": "Shatters into static: every enemy caught in it loses 25 health, can't use abilities or gadgets for 5 seconds, and their screen shakes hard.",
+		"blurb": "Shatters into static: every enemy caught in it loses 25 health, moves at half speed and can't use abilities or gadgets for 5 seconds, and their screen shakes hard.",
 		"damage": 0.0, "headMult": 1.0, "pellets": 1,
 		"projectile": {"kind": "projectile", "visual": "grenade", "speed": 21.0, "gravity": 18.0, "radius": 0.14, "life": 2.4},
 		"explosion": {"radius": 4.5, "maxDamage": 25.0, "flat": true, "selfDamageMult": 0.0, "pieceDamage": 0.0, "glitch": 5.0},
@@ -395,7 +387,7 @@ const GADGETS := {
 const MELEE := {
 	"sword": {"id": "sword", "name": "Toy Sword", "damage": 55.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.3, "knockback": 5.0, "color": "#c9d6e3"},
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
-	## Mediums only: 60 a hit, 0.6 s swing, two hits break a wall, every hit on a piece farms materials
+	## Mediums only: 60 a hit, 0.6 s swing, two hits break a wall
 	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 60.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
 }
 

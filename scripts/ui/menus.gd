@@ -1010,7 +1010,7 @@ func settings_screen(back_to: String) -> void:
 	check_row.call(g, "padAimAssist", "Aim assist")
 	check_row.call(g, "padVibration", "Vibration")
 	g = group.call("Video")
-	range_row.call(g, "fov", "Field of view", 70, 110, 1, func(x: float) -> String: return "%d°" % roundi(x))
+	range_row.call(g, "fov", "Field of view", 80, 125, 1, func(x: float) -> String: return "%d°" % roundi(x))
 	var qh := UI.hbox(8)
 	var ql := UI.label("Graphics quality", UI.BODY, 15)
 	ql.size_flags_horizontal = Control.SIZE_EXPAND_FILL

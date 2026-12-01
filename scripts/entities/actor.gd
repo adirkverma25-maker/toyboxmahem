@@ -71,13 +71,8 @@ var spawn_protect_until := 0.0
 var weapons: Array = [null, null]
 ## the melee weapon taken instead of a blaster (sword / spear / pickaxe); melee_def() falls back to the class's own
 var melee_id := ""
-## what's in your hand: 0 weapon (gun or melee), 1 gadget, 2 wood, 3 brick
+## what's in your hand: 0 weapon (gun or melee), 1 gadget
 var hand := 0
-## building: the piece the build keys picked (wall / floor / stairs / roof) and the placing rate limit
-var build_kind := "wall"
-var build_ready_at := 0.0
-## building materials, kept through respawns for the whole match
-var mats := {"wood": 0, "brick": 0}
 var slot := 0
 var buffs := {"turbo": 0.0, "infinite": 0.0, "power": 0.0}
 var kills := 0
@@ -254,7 +249,8 @@ func has_buff(k: String, now: float) -> bool:
 
 
 func speed_mult(now: float) -> float:
-	return Cfg.PICKUPS.turboMult if has_buff("turbo", now) else 1.0
+	# glitched (Glitch Jug): half speed until it wears off
+	return (Cfg.PICKUPS.turboMult if has_buff("turbo", now) else 1.0) * (0.5 if glitched_until > now else 1.0)
 
 
 ## Popped but still revivable: team modes only, until the respawn timer runs out.

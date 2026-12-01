@@ -12,7 +12,9 @@ const DEFAULTS := {
 	"padSensitivity": 1.0,
 	"padAimAssist": true,
 	"padVibration": true,
-	"fov": 90.0,
+	"fov": 105.0,
+	## set once the field of view was widened (old saves kept 90, which felt zoomed in)
+	"fovWide": false,
 	"quality": "medium",
 	"masterVolume": 0.8,
 	"musicVolume": 0.45,
@@ -62,8 +64,18 @@ var ns := ""
 func _ready() -> void:
 	data = _load(SKEY, DEFAULTS)
 	stats = _load(TKEY, DEFAULT_STATS)
-	data.fov = clampf(data.fov, 70, 110)
+	_fix_fov()
 	data.map = Store.get_str(MAPKEY, data.map)
+
+
+## Field of view: a wider default (105) and range (80-125). Saves from before keep their setting, except the old 90
+## default (or narrower), which felt too zoomed in: that moves up to 105 once.
+func _fix_fov() -> void:
+	if not data.get("fovWide", false):
+		data.fovWide = true
+		if float(data.fov) <= 90.0:
+			data.fov = 105.0
+	data.fov = clampf(data.fov, 80, 125)
 
 
 func _skey() -> String:
@@ -109,7 +121,7 @@ func use_profile(id: String, seed_from_current := false) -> void:
 		for k in ["primary", "secondary", "scopes", "abilities", "class", "loadouts"]:
 			data[k] = DEFAULTS[k]
 	data.map = Store.get_str(MAPKEY, prev.get("map", "bedroom"))
-	data.fov = clampf(data.fov, 70, 110)
+	_fix_fov()
 	Store.set_json(_skey(), data)
 	stats = _load(_tkey(), DEFAULT_STATS)
 	for k in data:

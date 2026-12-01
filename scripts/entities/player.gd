@@ -41,10 +41,6 @@ var spectating: Actor = null
 var revive_held := false
 ## the gadget key is held: showing the throw arc, it's thrown on release
 var gadget_aiming := false
-## building: the piece aimed at now ([] = none), whether it can go there, and the last material slot used
-var build_key: Array = []
-var build_ok := false
-var last_mat_hand := 2
 var was_glitched := false
 ## last ability that failed because it was cooling down (HUD flashes it)
 var denied := {"key": "", "at": -9.0}
@@ -90,10 +86,10 @@ func switch_to(s: int, now: float) -> void:
 	deps.audio.weapon_switch()
 
 
-## Put slot h in your hand: 0 weapon, 1 gadget, 2 wood, 3 brick.
+## Put slot h in your hand: 0 weapon, 1 gadget.
 func set_hand(h: int, _now: float) -> void:
 	var a := actor
-	h = posmod(h, 4)
+	h = posmod(h, 2)
 	if h == 1 and a.gadget == "":
 		return
 	if h == a.hand:
@@ -107,17 +103,13 @@ func set_hand(h: int, _now: float) -> void:
 	deps.audio.weapon_switch()
 
 
-## Show what's in hand: the gun / melee weapon, the gadget (pickaxe swings), a wood plank or a brick.
+## Show what's in hand: the gun / melee weapon, or the gadget.
 func _apply_hand() -> void:
 	var a := actor
 	vm.hold_melee(a.melee_def().id, a.melee_held and a.hand == 0)
 	match a.hand:
 		1:
 			vm.set_item("gadget:" + a.gadget, Cfg.GADGETS[a.gadget].colors.main if Cfg.GADGETS.has(a.gadget) else "#ffffff")
-		2:
-			vm.set_item("wood")
-		3:
-			vm.set_item("brick")
 		_:
 			vm.set_item("")
 
@@ -239,30 +231,18 @@ func update(dt: float, now: float) -> void:
 	it.sprint = input.act("sprint") or input.pad_sprint
 	it.jump = input.act_pressed("jump")
 	it.dash = false  # set below if dash is one of your two abilities and you pressed its button
-	# ---------------- slots: 1-4, the wheel, F (gadget) or the controller's Y
+	# ---------------- slots: 1 / 2, the wheel, F (gadget) or the controller's Y
 	if a.alive:
 		var want := -1
 		if input.act_pressed("weapon1"):
 			want = 0
 		if input.act_pressed("weapon2"):
 			want = 1
-		if input.act_pressed("slot3"):
-			want = 2
-		if input.act_pressed("slot4"):
-			want = 3
 		if input.act_pressed("gadget"):
 			want = 0 if a.hand == 1 else 1
-		# Z / X / C / V: pick a piece (and get your materials out)
-		for bk in ["wall", "floor", "stairs", "roof"]:
-			if input.act_pressed("build_" + bk):
-				a.build_kind = bk
-				if a.hand < 2:
-					want = last_mat_hand
 		var step := (1 if input.act_pressed("swap") else 0) + signi(input.wheel)
-		if step != 0:
-			want = posmod(a.hand + step, 4)
-			if want == 1 and a.gadget == "":
-				want = posmod(want + step, 4)
+		if step != 0 and a.gadget != "":
+			want = posmod(a.hand + step, 2)
 		if want >= 0:
 			set_hand(want, now)
 	var ads_held := input.act("aim") and a.alive and a.hand == 0 and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
@@ -274,8 +254,6 @@ func update(dt: float, now: float) -> void:
 	# aiming cancels the controller's sprint latch
 	if ads_held:
 		input.pad_sprint = false
-	if a.hand < 2 or not a.alive:
-		build_key = []
 	# ---------------- weapons
 	# reload, unless it shares a button with revive and a downed teammate is right here
 	var reload_pressed := input.act_pressed("reload") and not (interact_prompt != "" and input.act("revive"))
@@ -288,16 +266,6 @@ func update(dt: float, now: float) -> void:
 				gadget_aiming = true
 			else:
 				denied = {"key": a.gadget, "at": now}
-	elif a.alive and a.hand >= 2:
-		# wood / brick: the piece goes where you're looking; hold fire to keep placing as you turn and move
-		a.ads = 0
-		last_mat_hand = a.hand
-		var mat := "wood" if a.hand == 2 else "brick"
-		build_key = deps.building.target(a.build_kind, a.eye_pos(), aim_dir(), a.pos)
-		build_ok = deps.build_check.call(a, build_key, mat)
-		if input.act("fire") and build_ok and deps.try_build.call(a, build_key, mat):
-			audio.reload_part("foamFury", "in")
-			add_trauma(0.03)
 	elif a.alive and a.melee_held:
 		a.ads = 0
 		if input.act_pressed("fire") and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
@@ -371,7 +339,7 @@ func update(dt: float, now: float) -> void:
 			if not was_glitched:
 				deps.audio.zap(a.chest_pos())
 				if deps.has("announce"):
-					deps.announce.call("GLITCHED", "No abilities or gadgets for a few seconds")
+					deps.announce.call("GLITCHED", "Half speed, no abilities or gadgets for a few seconds")
 		was_glitched = a.glitched_until > now
 		if gadget_aiming and not input.act("fire"):
 			gadget_aiming = false

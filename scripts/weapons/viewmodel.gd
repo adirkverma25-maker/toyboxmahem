@@ -37,7 +37,7 @@ var melee_kind := ""
 var melee_t := 0.0
 var melee_len := 0.5
 var melee_hold := false
-## a gadget / building material held instead of the weapon ("" = none)
+## a gadget held instead of the weapon ("" = none)
 var item_node := Node3D.new()
 var item_kind := ""
 var cloak_mat: StandardMaterial3D
@@ -454,7 +454,7 @@ func update(dt: float, c: Dictionary) -> void:
 		m.update_ammo_indicator(ws.mag / ws.cfg.magSize, ws.mag)
 
 
-## Hold a gadget ("gadget:<id>"), a wood plank ("wood") or a brick ("brick") instead of the weapon; "" = none.
+## Hold a gadget ("gadget:<id>") instead of the weapon; "" = none.
 func set_item(kind: String, color := "#ffffff") -> void:
 	if kind == item_kind:
 		return
@@ -465,19 +465,9 @@ func set_item(kind: String, color := "#ffffff") -> void:
 	if kind == "":
 		return
 	var k := GunKit.new()
-	if kind == "wood":
-		var wood := Mats.plastic(Cfg.MATS.wood.color, {"rough": 0.7, "clearcoat": 0.0})
-		k.add(item_node, wood, GunKit.box(0.2, 0.045, 0.3, 0.01))
-		for i in 3:
-			k.add(item_node, GunKit.mat("dark"), GunKit.box(0.002, 0.002, 0.26, 0.0), Vector3(-0.06 + i * 0.06, 0.024, 0))
-	elif kind == "brick":
-		var brick := Mats.plastic(Cfg.MATS.brick.color, {"rough": 0.85, "clearcoat": 0.0})
-		k.add(item_node, brick, GunKit.box(0.2, 0.08, 0.1, 0.008), Vector3(0, 0, -0.05))
-		k.add(item_node, brick, GunKit.box(0.2, 0.08, 0.1, 0.008), Vector3(0.03, 0.085, 0.02))
-	else:
-		k.add(item_node, Mats.plastic(color, {"rough": 0.35}), Geo.sphere(0.07, 16, 12))
-		k.add(item_node, GunKit.mat("gunmetal"), GunKit.tube(0.025, 0.04), Vector3(0, 0.075, 0), Vector3(PI / 2, 0, 0))
-		k.add(item_node, Mats.plastic("#ffd23f", {"rough": 0.3}), Geo.torus(0.03, 0.006, 6, 14), Vector3(0.03, 0.1, 0), Vector3(0, PI / 2, 0))
+	k.add(item_node, Mats.plastic(color, {"rough": 0.35}), Geo.sphere(0.07, 16, 12))
+	k.add(item_node, GunKit.mat("gunmetal"), GunKit.tube(0.025, 0.04), Vector3(0, 0.075, 0), Vector3(PI / 2, 0, 0))
+	k.add(item_node, Mats.plastic("#ffd23f", {"rough": 0.3}), Geo.torus(0.03, 0.006, 6, 14), Vector3(0.03, 0.1, 0), Vector3(0, PI / 2, 0))
 	var glove := Mats.plastic("#fff4e6", {"rough": 0.45})
 	k.add(item_node, glove, Geo.rounded_box(0.09, 0.1, 0.1, 2, 0.035), Vector3(0.02, -0.07, 0.04))
 	k.bake()
