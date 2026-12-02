@@ -24,9 +24,9 @@ const PERSONALITIES := {
 }
 
 const DIFFICULTY := {
-	"easy": {"reaction": 0.9, "aimError": 9.5, "turn": 170.0, "view": 42.0, "fov": 100.0, "recoilComp": 0.15, "fireAngle": 8.0, "burst": 0.4, "headshot": 0.0, "hearing": 22.0},
-	"normal": {"reaction": 0.55, "aimError": 5.4, "turn": 280.0, "view": 62.0, "fov": 115.0, "recoilComp": 0.4, "fireAngle": 6.0, "burst": 0.65, "headshot": 0.04, "hearing": 32.0},
-	"hard": {"reaction": 0.34, "aimError": 3.2, "turn": 440.0, "view": 85.0, "fov": 125.0, "recoilComp": 0.65, "fireAngle": 4.5, "burst": 0.9, "headshot": 0.1, "hearing": 42.0},
+	"easy": {"reaction": 0.9, "aimError": 9.5, "turn": 170.0, "view": 42.0, "fov": 100.0, "recoilComp": 0.15, "fireAngle": 8.0, "burst": 0.4, "headshot": 0.0, "hearing": 22.0, "ironLearn": 5},
+	"normal": {"reaction": 0.55, "aimError": 5.4, "turn": 280.0, "view": 62.0, "fov": 115.0, "recoilComp": 0.4, "fireAngle": 6.0, "burst": 0.65, "headshot": 0.04, "hearing": 32.0, "ironLearn": 3},
+	"hard": {"reaction": 0.34, "aimError": 3.2, "turn": 440.0, "view": 85.0, "fov": 125.0, "recoilComp": 0.65, "fireAngle": 4.5, "burst": 0.9, "headshot": 0.1, "hearing": 42.0, "ironLearn": 2},
 }
 
 
@@ -129,6 +129,14 @@ var melee_pref := false
 var _approach_at := 0.0
 var _swing_dir := 1.0
 var _next_swing_at := 0.0
+## Iron Hide: bots don't know to stop until their own shots have come back at them a few times
+var _reflect_count := 0
+var _reflect_need := 3
+var _reflect_last := -9.0
+var _reflect_from: Actor = null
+var _hold_fire_on: Actor = null
+var _hold_fire_until := 0.0
+var _iron_lessons := {}  # Heavy actor id -> times this bot learned on them (they catch on faster next time)
 
 
 func _init(a: Actor, p: Dictionary, world: Dictionary) -> void:
@@ -337,6 +345,8 @@ func _think(now: float) -> void:
 	# getting hit rattles a toy: slower to answer, shaky aim, body shots; a melee hit is scary
 	if a.last_damage_at > _hurt_seen:
 		_hurt_seen = a.last_damage_at
+		if a.last_damage_weapon == "ironHide" and a.last_attacker:
+			_learn_iron(a.last_attacker, now)
 		var melee_hit := Cfg.MELEE.has(a.last_damage_weapon)
 		_reaction_until = maxf(_reaction_until, now + (U.rand(0.7, 1.1) if melee_hit else U.rand(0.25, 0.5)))
 		_shaky_until = now + 1.0
@@ -1134,7 +1144,7 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 	# bow: keep the string drawn while we have a target, loose it once it's drawn far enough and on target
 	if ws.cfg.has("charge"):
 		var seen := _target_visible or now - _target_seen_at < 1.2
-		if not seen or not t.alive or t.is_protected(now) or t.hide_until > now or (a.cloaked and _sneaking and dist > 8):
+		if not seen or not t.alive or t.is_protected(now) or _holding_fire(t, now) or (a.cloaked and _sneaking and dist > 8):
 			ws.cancel_draw()
 			return
 		if now < _reaction_until:
@@ -1148,7 +1158,7 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 		_trigger_held = not (ready and _target_visible and off < d.fireAngle + 0.6)
 		return
 	# a glinting Iron Hide sends every shot back: hold fire (and don't shoot while hiding ourselves)
-	if not _target_visible or now < _reaction_until or t.is_protected(now) or not t.alive or t.hide_until > now or a.hide_until > now:
+	if not _target_visible or now < _reaction_until or t.is_protected(now) or not t.alive or _holding_fire(t, now) or a.hide_until > now:
 		return
 	# sneaking under cloak: don't give ourselves away until it's worth it
 	if a.cloaked and _sneaking and dist > 9 and state != "engage":
@@ -1211,6 +1221,31 @@ func fire(now: float) -> int:
 		if muzzle.distance_to(_listener()) < 80:
 			w.audio.gunshot(ws.id, muzzle, false)
 	return res
+
+
+# ------------------------------------------------------------------ Iron Hide
+## Our own hit just came back off a Heavy's Iron Hide. After a few of those (fewer on hard, and fewer each time
+## we've been caught by that Heavy before) we stop shooting it until its Iron Hide runs out.
+func _learn_iron(h: Actor, now: float) -> void:
+	if h != _reflect_from or now - _reflect_last > 6.0:
+		_reflect_from = h
+		_reflect_count = 0
+		var lessons: int = _iron_lessons.get(h.id, 0)
+		_reflect_need = maxi(1, int(diff().ironLearn) + randi_range(-1, 1) - lessons)
+	if now - _reflect_last > 0.25:  # a shotgun blast or a burst is one lesson
+		_reflect_count += 1
+	_reflect_last = now
+	if _reflect_count >= _reflect_need and h.hide_until > now:
+		_hold_fire_on = h
+		_hold_fire_until = h.hide_until
+		_iron_lessons[h.id] = int(_iron_lessons.get(h.id, 0)) + 1
+		_reflect_count = 0
+		_trigger_held = false
+
+
+## Learned not to shoot this Heavy (for as long as its Iron Hide lasts).
+func _holding_fire(t: Actor, now: float) -> bool:
+	return t == _hold_fire_on and now < _hold_fire_until and t.hide_until > now
 
 
 # ------------------------------------------------------------------ melee
@@ -1356,7 +1391,7 @@ func _aim_melee(dt: float, now: float, t: Actor) -> void:
 	var max_turn := deg_to_rad(d.turn) * dt
 	a.yaw += clampf(U.angle_wrap(want_yaw - a.yaw), -max_turn, max_turn)
 	a.pitch = clampf(a.pitch + clampf(want_pitch - a.pitch, -max_turn, max_turn), -1.4, 1.4)
-	if not _target_visible or not t.alive or t.is_protected(now) or now < _reaction_until or t.hide_until > now or a.hide_until > now:
+	if not _target_visible or not t.alive or t.is_protected(now) or now < _reaction_until or _holding_fire(t, now) or a.hide_until > now:
 		return
 	var md := a.melee_def()
 	var dist := eye.distance_to(t.chest_pos())

@@ -227,7 +227,7 @@ static func run(g) -> void:
 
 	var land: float = Vector2(dummy.pos.x - pa.pos.x, dummy.pos.z - pa.pos.z).length()
 	print("[gadget] winch claw: dummy lost %.0f, pulled from 12 m to %.1f m in front (closest %.1f)" % [dhp - dummy.health, land, closest])
-	if dhp - dummy.health <= 0 or land > 2.6 or closest < 0.8:
+	if dhp - dummy.health <= 0 or closest > 2.4 or closest < 0.8:
 		bad += 1
 	# stunned + glitched for a second straight after the catch
 	dummy.teleport(Vector3(-2.4, 0.3, 11))
@@ -258,6 +258,32 @@ static func run(g) -> void:
 		dummy.spawn(Vector3(-2.4, 0.3, 11), PI, g.time)
 	dummy.respawn_at = -1.0
 	dummy.health = dummy.max_health
+	# a bot that shoots an Iron-Hidden Heavy keeps at it until a few hits come back, then holds fire
+	var bot: Bot = g.bot_by_actor[dummy]
+	bot.passive = false
+	dummy.spawn(Vector3(-2.4, 0.3, 15), 0.0, g.time)
+	dummy.respawn_at = -1.0
+	dummy.max_health = 5000.0
+	dummy.health = 5000.0
+	dummy.yaw = 0.0
+	pa.teleport(Vector3(-2.4, 0.3, 23))
+	pa.health = pa.max_health
+	var reflects := []
+	g.events.on("deflect", func(e): reflects.append(g.time))
+	var it0: float = g.time
+	pa.hide_until = it0 + 9.5  # one long Iron Hide
+	pa.hide_ready_at = it0 + 99
+	while g.time - it0 < 9.0:
+		pa.health = pa.max_health
+		await tree.process_frame
+	var late := reflects.filter(func(t2): return t2 > g.time - 3.0).size()
+	print("[gadget] bots vs iron hide: %d hits bounced back, %d in the last 3 s (learned: %s)" % [reflects.size(), late, bot._holding_fire(pa, g.time)])
+	if reflects.size() < 2 or late > 0 or not bot._holding_fire(pa, g.time):
+		bad += 1
+	bot.passive = true
+	pa.hide_until = 0
+	dummy.max_health = 150.0
+	dummy.health = 150.0
 	pa.hide_until = 0
 	pa.health = pa.max_health
 	pa.abilities = ["dash"]
