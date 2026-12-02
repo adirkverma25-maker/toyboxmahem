@@ -268,7 +268,7 @@ func update(dt: float, now: float) -> void:
 				denied = {"key": a.gadget, "at": now}
 	elif a.alive and a.melee_held:
 		a.ads = 0
-		if input.act_pressed("fire") and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
+		if input.act_pressed("fire") and a.stunned_until <= now and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
 			vm.melee(a.melee_def().id, a.melee_def().swing)
 			add_trauma(0.1)
 	elif a.alive and ws:
@@ -281,7 +281,8 @@ func update(dt: float, now: float) -> void:
 		if input.act_pressed("inspect"):
 			vm.inspect()
 		var infinite := a.has_buff("infinite", now)
-		var res := cw.pull_trigger(now, input.act_pressed("fire"), input.act("fire"), infinite)
+		var can_fire := a.stunned_until <= now and a.hide_until <= now  # winched / under Iron Hide: hands off
+		var res := cw.pull_trigger(now, input.act_pressed("fire") and can_fire, input.act("fire") and can_fire, infinite)
 		if cw.drawing() and not was_drawing:
 			audio.bow_draw()
 		was_drawing = cw.drawing()
@@ -396,11 +397,9 @@ func _use_ability(id: String, now: float, adeps: Dictionary) -> void:
 				add_trauma(0.08)
 			else:
 				deny.call("winch")
-		"rush":
-			if Abilities.try_rush(a, now, adeps):
-				add_trauma(0.15)
-			else:
-				deny.call("rush")
+		"hide":
+			if not Abilities.try_hide(a, now, adeps):
+				deny.call("hide")
 		_:
 			if not Abilities.try_shield(a, now, adeps):
 				deny.call("shield")

@@ -52,7 +52,10 @@ const GLITCH := 40
 const FLASH := 41
 ## seconds of Sizzler burn left
 const BURN := 42
-const LENGTH := 43
+## Heavy: Iron Hide left, Winch Claw stun left (2.0, protocol 122)
+const HIDE := 43
+const STUN := 44
+const LENGTH := 45
 
 ## fields that blend smoothly between snapshots; everything else steps to the newer value
 const LERP := [X, Y, Z, PITCH, CROUCH, ADS, SPEED]
@@ -134,6 +137,8 @@ static func pack_actor(a: Actor, now: float) -> Array:
 	p[GLITCH] = _left(a.glitched_until, now)
 	p[FLASH] = _left(a.flashed_until, now)
 	p[BURN] = _left(a.burning_until, now)
+	p[HIDE] = _left(a.hide_until, now)
+	p[STUN] = _left(a.stunned_until, now)
 	p[RESPAWN] = NO_RESPAWN if a.respawn_at < 0 else r2(a.respawn_at - now)
 	p[REVIVE_T] = r2(a.revive_t)
 	p[TURBO] = _left(a.buffs.turbo, now)
@@ -214,6 +219,11 @@ static func unpack_status_into(p: Array, a: Actor, now: float) -> void:
 		a.flashed_until = now + fl if fl > 0 else 0.0
 	if p.size() > BURN:
 		a.burning_until = now + float(p[BURN]) if p[BURN] > 0 else 0.0
+	if p.size() > STUN:
+		a.hide_until = now + float(p[HIDE]) if p[HIDE] > 0 else 0.0
+		if p[STUN] > 0 and a.stunned_until <= now:
+			a.stun_start = now
+		a.stunned_until = now + float(p[STUN]) if p[STUN] > 0 else 0.0
 	a.buffs.power = now + float(p[POWER]) if p[POWER] > 0 else 0.0
 
 

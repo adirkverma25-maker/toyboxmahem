@@ -39,7 +39,7 @@ func _run() -> void:
 		and L.guns == ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed"]
 		and M.guns == ["brickbreaker", "popcornPopper", "jackBlaster", "slingshot", "starlightZapper"]
 		and H.guns == ["foamFury", "walloper", "crayonCannon", "sizzler"]
-		and L.abilities == ["dash", "grapple"] and M.abilities == ["shield", "cloak"] and H.abilities == ["winch", "rush"]
+		and L.abilities == ["dash", "grapple"] and M.abilities == ["shield", "cloak"] and H.abilities == ["winch", "hide"]
 		and L.gadgets == ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad"]
 		and M.gadgets == ["turret", "healthInfuser", "explosiveMine", "pyroGrenade"]
 		and H.gadgets == ["pyroMine", "glitchMine", "stickyBomb", "barricade"]

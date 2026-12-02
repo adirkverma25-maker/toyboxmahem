@@ -38,7 +38,7 @@ static func pick_bot_abilities(p: Dictionary, cls := "light") -> Array:
 		"cloak": 0.3 + p.caution * 0.5 + p.aggression * 0.3,
 		"shield": 0.2 + p.caution * 1.0,
 		"winch": 0.5 + p.aggression * 0.6,
-		"rush": 0.4 + p.aggression * 0.5 + p.dashUse * 0.3,
+		"hide": 0.4 + p.caution * 0.6,
 	}
 	var out := []
 	for n in 1:
@@ -561,9 +561,9 @@ func _use_abilities(now: float) -> void:
 		if a.has("winch") and now >= a.winch_ready_at and now >= _reaction_until and dist > 5 and dist < Cfg.ABILITIES.winch.range - 1 and facing > 0.97 and randf() < 0.06 + p.aggression * 0.06:
 			var aim := (t.chest_pos() - a.eye_pos()).normalized()
 			Abilities.try_winch(a, now, deps, aim)
-		# Wrecking Rush: charge someone close in front, or straight through a wall at them
-		if a.has("rush") and now >= a.rush_ready_at and dist > 3 and dist < 10 and facing > 0.92 and absf(t.pos.y - a.pos.y) < 1.5 and randf() < 0.04 + p.aggression * 0.05:
-			Abilities.try_rush(a, now, deps)
+		# Iron Hide: when the bullets start landing
+		if a.has("hide") and now >= a.hide_ready_at and a.damage_in_last(1.5, now) > 25 and randf() < 0.25:
+			Abilities.try_hide(a, now, deps)
 		if now >= _ability_check_at:
 			_ability_check_at = now + 0.5
 			var pinned := a.damage_in_last(2, now) > 22 or (ws != null and ws.reloading)
@@ -869,6 +869,9 @@ func update(dt: float, now: float) -> void:
 	it.wish = Vector3.ZERO
 	if not a.alive:
 		return
+	if a.stunned_until > now:
+		_trigger_held = false  # winched: frozen for a moment
+		return
 	_think_at -= dt
 	if _think_at <= 0:
 		_think_at = U.rand(0.12, 0.2)
@@ -1131,7 +1134,7 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 	# bow: keep the string drawn while we have a target, loose it once it's drawn far enough and on target
 	if ws.cfg.has("charge"):
 		var seen := _target_visible or now - _target_seen_at < 1.2
-		if not seen or not t.alive or t.is_protected(now) or (a.cloaked and _sneaking and dist > 8):
+		if not seen or not t.alive or t.is_protected(now) or t.hide_until > now or (a.cloaked and _sneaking and dist > 8):
 			ws.cancel_draw()
 			return
 		if now < _reaction_until:
@@ -1144,7 +1147,8 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 		var ready := ws.charge_at(now) >= want_charge - 0.02
 		_trigger_held = not (ready and _target_visible and off < d.fireAngle + 0.6)
 		return
-	if not _target_visible or now < _reaction_until or t.is_protected(now) or not t.alive:
+	# a glinting Iron Hide sends every shot back: hold fire (and don't shoot while hiding ourselves)
+	if not _target_visible or now < _reaction_until or t.is_protected(now) or not t.alive or t.hide_until > now or a.hide_until > now:
 		return
 	# sneaking under cloak: don't give ourselves away until it's worth it
 	if a.cloaked and _sneaking and dist > 9 and state != "engage":
@@ -1352,7 +1356,7 @@ func _aim_melee(dt: float, now: float, t: Actor) -> void:
 	var max_turn := deg_to_rad(d.turn) * dt
 	a.yaw += clampf(U.angle_wrap(want_yaw - a.yaw), -max_turn, max_turn)
 	a.pitch = clampf(a.pitch + clampf(want_pitch - a.pitch, -max_turn, max_turn), -1.4, 1.4)
-	if not _target_visible or not t.alive or t.is_protected(now) or now < _reaction_until:
+	if not _target_visible or not t.alive or t.is_protected(now) or now < _reaction_until or t.hide_until > now or a.hide_until > now:
 		return
 	var md := a.melee_def()
 	var dist := eye.distance_to(t.chest_pos())

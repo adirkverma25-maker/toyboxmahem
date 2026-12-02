@@ -40,6 +40,7 @@ func _init(game, mode: String, bots: int) -> void:
 	g.events.on("kill", _ev_kill)
 	g.events.on("pickup", _ev_pickup)
 	g.combat.on_remote_kick = _remote_kick
+	g.combat.on_remote_reel = _remote_reel
 	g.combat.on_fire = _on_fire
 	g.combat.on_shield = _on_shield
 	g.combat.on_gadget = _on_gadget
@@ -150,6 +151,15 @@ func _ev_kill(k: Dictionary) -> void:
 func _ev_pickup(p: Dictionary) -> void:
 	if live():
 		send_ev({"e": "pickup", "seat": seat(p.actor), "kind": p.kind, "label": p.label})
+
+
+## Winch Claw caught a guest's toy: they reel themselves in (and are stunned) in their game.
+func _remote_reel(a: Actor, to: Vector3, stun: float) -> bool:
+	var r = g.remotes.get(a)
+	if r == null or r.net_id == "":
+		return false
+	send_ev({"e": "reel", "seat": r.seat, "to": Snapshot.v3(to), "stun": Snapshot.r2(stun)}, r.net_id)
+	return true
 
 
 ## Knockback for a toy moved by a guest's game: send it to them.
@@ -286,6 +296,7 @@ func drive(a: Actor, r: Dictionary) -> void:
 	a.sliding = s.sliding
 	a.dashing = s.dashing
 	a.cloaked = s.cloaked
+	a.hide_until = g.time + float(s.get("hide", 0.0)) if float(s.get("hide", 0.0)) > 0 else 0.0
 	a.fire_kick = maxf(a.fire_kick, s.fireKick)
 	a.melee_t = s.meleeT
 	a.melee_held = bool(s.get("mh", false))
@@ -375,6 +386,7 @@ func dispose() -> void:
 	g.events.off("kill", _ev_kill)
 	g.events.off("pickup", _ev_pickup)
 	g.combat.on_remote_kick = Callable()
+	g.combat.on_remote_reel = Callable()
 	g.combat.on_fire = Callable()
 	g.combat.on_shield = Callable()
 	g.combat.on_gadget = Callable()

@@ -68,6 +68,9 @@ static func run(g) -> void:
 		pa.pitch = -0.15
 		dummy.teleport(Vector3(0, 0.3, 4))
 		dummy.yaw = PI  # facing the thrower
+		if not dummy.alive:
+			dummy.spawn(Vector3(0, 0.3, 4), PI, g.time)
+		dummy.respawn_at = -1.0
 		dummy.health = dummy.max_health
 		dummy.shield = 0
 		dummy.spawn_protect_until = 0
@@ -90,7 +93,9 @@ static func run(g) -> void:
 			bad += 1
 		dummy.flashed_until = 0
 		dummy.glitched_until = 0
-		dummy.alive = true
+		if not dummy.alive:
+			dummy.spawn(Vector3(0, 0.3, 4), PI, g.time)  # a real respawn (collider back on)
+		dummy.respawn_at = -1.0
 	# two frags on a hard wall panel
 	var D: Destruction = g.destruction
 	var panel := -1
@@ -207,7 +212,7 @@ static func run(g) -> void:
 	pa.teleport(Vector3(-2.4, 0.3, 23))
 	pa.yaw = 0
 	pa.pitch = 0
-	dummy.teleport(Vector3(-2.4, 0.3, 11))
+	dummy.spawn(Vector3(-2.4, 0.3, 11), 0.0, g.time)  # a real respawn: earlier tests popped it (collider off)
 	dummy.health = dummy.max_health
 	dummy.spawn_protect_until = 0
 	await tree.process_frame
@@ -219,26 +224,42 @@ static func run(g) -> void:
 	while g.time - wt0 < 1.2:
 		await tree.process_frame
 		closest = minf(closest, Vector2(dummy.pos.x - pa.pos.x, dummy.pos.z - pa.pos.z).length())
-	print("[gadget] winch claw: dummy lost %.0f, pulled from 12 m to %.1f m" % [dhp - dummy.health, closest])
-	if dhp - dummy.health <= 0 or closest > 4.0:
+
+	var land: float = Vector2(dummy.pos.x - pa.pos.x, dummy.pos.z - pa.pos.z).length()
+	print("[gadget] winch claw: dummy lost %.0f, pulled from 12 m to %.1f m in front (closest %.1f)" % [dhp - dummy.health, land, closest])
+	if dhp - dummy.health <= 0 or land > 2.6 or closest < 0.8:
 		bad += 1
-	# Wrecking Rush: charge a toy 5 m ahead
-	pa.abilities = ["rush"]
-	pa.rush_ready_at = 0
-	pa.teleport(Vector3(-2.4, 0.3, 23))
-	pa.yaw = 0
-	dummy.teleport(Vector3(-2.4, 0.3, 18))
-	dummy.health = dummy.max_health
+	# stunned + glitched for a second straight after the catch
+	dummy.teleport(Vector3(-2.4, 0.3, 11))
+	pa.winch_ready_at = 0
 	await tree.process_frame
-	dhp = dummy.health
-	Abilities.try_rush(pa, g.time, adeps)
-	var rt0: float = g.time
-	var moved0: Vector3 = pa.pos
-	while g.time - rt0 < 1.2:
-		await tree.process_frame
-	print("[gadget] wrecking rush: went %.1f m, dummy lost %.0f" % [pa.pos.distance_to(moved0), dhp - dummy.health])
-	if dhp - dummy.health < 30 or pa.pos.distance_to(moved0) < 6:
+	Abilities.try_winch(pa, g.time, adeps, (dummy.chest_pos() - pa.eye_pos()).normalized())
+	var stun_ok: bool = dummy.stunned_until > g.time + 0.8 and dummy.glitched_until > g.time + 0.8
+	await tree.create_timer(1.3).timeout
+	print("[gadget] winch claw: stunned + glitched for a second %s, free again after %s" % [stun_ok, dummy.stunned_until <= g.time])
+	if not stun_ok or dummy.stunned_until > g.time:
 		bad += 1
+	# Iron Hide: a 153 headshot on the Heavy comes straight back at the shooter
+	pa.abilities = ["hide"]
+	pa.hide_ready_at = 0
+	pa.health = pa.max_health
+	pa.shield = 0
+	pa.spawn_protect_until = 0
+	dummy.health = dummy.max_health
+	dummy.shield = 0
+	dummy.spawn_protect_until = 0
+	Abilities.try_hide(pa, g.time, adeps)
+	g.combat.apply_damage(pa, dummy, 153.0, true, pa.head_pos(), "thunderspring", Vector3(0, 0, 1))
+	var can_shoot: bool = Abilities.try_melee(pa, g.time, adeps)
+	print("[gadget] iron hide: heavy lost %.0f, the shooter was popped %s, heavy can swing %s" % [pa.max_health - pa.health, not dummy.alive, can_shoot])
+	if pa.health < pa.max_health or dummy.alive or can_shoot:
+		bad += 1
+	if not dummy.alive:
+		dummy.spawn(Vector3(-2.4, 0.3, 11), PI, g.time)
+	dummy.respawn_at = -1.0
+	dummy.health = dummy.max_health
+	pa.hide_until = 0
+	pa.health = pa.max_health
 	pa.abilities = ["dash"]
 	# health infuser heals you
 	pa.health = 40

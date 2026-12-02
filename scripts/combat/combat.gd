@@ -50,6 +50,8 @@ var local_mover: Actor = null
 var on_claim := Callable()
 ## host: (a, v: Vector3, min_vy) -> bool, knockback for a toy moved by a guest's game
 var on_remote_kick := Callable()
+## host: (actor, to, stun) -> true when that toy is a guest's (sent to them to reel in)
+var on_remote_reel := Callable()
 ## online: (shooter, ws, origin, dir, muzzle, spread) for every real (not replayed) trigger pull
 var on_fire := Callable()
 ## online: (a, yaw) when a Mesh Shield goes up (see Abilities.try_shield)
@@ -1187,6 +1189,16 @@ func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vec
 	if target.is_protected(now):
 		fx.hit_spark(point, "#bdeeff", true, false)
 		return
+	if target.hide_until > now and attacker and attacker != target and weapon != "ironHide":
+		# Iron Hide: it all comes back at them
+		fx.hit_spark(point, "#e0e6ee", true, true)
+		fx.glow.emit(point, Vector3.ZERO, Color("#ffffff"), 0.5, 0.15)
+		audio.impact("metal", point, 1.2)
+		events.emit("deflect", {"target": target, "attacker": attacker, "amount": amount})
+		apply_damage(attacker, target, amount, head, attacker.chest_pos(), "ironHide", -dir)
+		return
+	if weapon == "winch" and attacker:
+		_reel(target, attacker, dir)
 	var shield_dmg := minf(target.shield, amount)
 	target.shield -= shield_dmg
 	var health_dmg := minf(target.health, amount - shield_dmg)
@@ -1314,51 +1326,28 @@ func winch(attacker: Actor, dir: Vector3) -> Actor:
 		return null
 	_auth = local_auth
 	var point: Vector3 = eye + dir * hit.t
+	# the hit reels them in (see _reel); a guest's claw goes to the host as a claim and is reeled there
 	apply_damage(caught, attacker, cfg.damage, false, point, "winch", dir)
-	# throw them in a low arc to just in front of us
-	var fwd := Vector3(dir.x, 0, dir.z).normalized()
-	var dest := attacker.pos + fwd * (float(cfg.stop) + 1.4)  # they skid the last bit
-	var flat := Vector3(dest.x - caught.pos.x, 0, dest.z - caught.pos.z)
-	var dist := flat.length()
-	var t := clampf(dist / float(cfg.speed), 0.18, 0.7)
-	var g: float = Cfg.MOVE.gravity
-	var vy := maxf(3.0, (dest.y - caught.pos.y + 0.5 * g * t * t) / t)
-	var v := flat / t
-	# cancel what they had, then the pull
-	_kick(caught, v.x - caught.vel.x, vy - caught.vel.y, v.z - caught.vel.z, vy)
 	fx.hit_spark(point, "#c0c0c0", false, true)
 	_auth = "full"
 	_flush_claims()
 	return caught
 
 
-## Wrecking Rush, every frame while it runs: walls and props in front break, enemies in front are bowled over
-## (once each per rush).
-func rush_tick(a: Actor) -> void:
-	var cfg: Dictionary = Cfg.ABILITIES.rush
-	var fwd := a.rush_dir
-	var front := a.pos + Vector3(0, 1.0, 0) + fwd * 0.9
-	_auth = local_auth
-	if destruction and now >= a.rush_smash_at:
-		a.rush_smash_at = now + 0.08
-		for e in destruction.blast_hits(front, 1.3, float(cfg.pieceDamage)):
-			_piece_hit(e.id, e.dmg, "blast", e.point, e.normal)
-	for o in actors.call():
-		if not o.alive or not a.is_enemy(o) or a.rush_hit.has(o.id):
-			continue
-		var to: Vector3 = o.pos - a.pos
-		if absf(to.y) > 1.6:
-			continue
-		var flat := Vector3(to.x, 0, to.z)
-		if flat.length() > 1.9 or (flat.length() > 0.3 and flat.normalized().dot(fwd) < 0.3):
-			continue
-		a.rush_hit[o.id] = true
-		apply_damage(o, a, cfg.damage, false, o.chest_pos(), "rush", fwd)
-		_kick(o, fwd.x * cfg.knockback, 4.0, fwd.z * cfg.knockback, 4.0)
-		fx.hit_spark(o.chest_pos(), "#ffd23f", false, true)
-		audio.punch(true, o.chest_pos())
-	_auth = "full"
-	_flush_claims()
+## A Winch Claw catch (with full authority): reel the toy in a straight line to a spot just in front of the
+## Heavy, then it's stunned + glitched for a moment. A guest's own toy is reeled by its game (host sends it).
+func _reel(target: Actor, attacker: Actor, dir: Vector3) -> void:
+	var cfg: Dictionary = Cfg.ABILITIES.winch
+	var fwd := Vector3(dir.x, 0, dir.z)
+	fwd = fwd.normalized() if fwd.length() > 0.01 else attacker.forward()
+	var to := attacker.pos + fwd * float(cfg.stop)
+	var st: float = cfg.stun
+	target.stunned_until = now + st
+	target.stun_start = now
+	target.glitched_until = maxf(target.glitched_until, now + st)
+	if on_remote_reel.is_valid() and on_remote_reel.call(target, to, st):
+		return
+	target.start_reel(to, now)
 
 
 func _update_chains(dt: float) -> void:

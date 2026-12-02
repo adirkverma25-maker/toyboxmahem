@@ -1495,8 +1495,6 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 			intent.crouch_pressed = false
 		var was_dashing: bool = a.dashing
 		a.move(intent, dt, now, move_events)
-		if a.rush_t > 0:
-			combat.rush_tick(a)
 		if was_dashing and not a.dashing and dash_from.has(a):
 			fx.spring_trail(dash_from[a], a.pos, "#ffd23f" if a.is_player else a.def.accent)
 		a.tick(dt, now)
@@ -1585,8 +1583,6 @@ func _guest_tick(dt: float, real_dt: float, blocked: bool) -> void:
 			intent.crouch_pressed = false
 		var was_dashing := pa.dashing
 		pa.move(intent, dt, now, move_events)
-		if pa.rush_t > 0:
-			combat.rush_tick(pa)
 		if was_dashing and not pa.dashing and dash_from.has(pa):
 			fx.spring_trail(dash_from[pa], pa.pos, "#ffd23f")
 		pa.tick(dt, now)
@@ -1739,7 +1735,7 @@ func _update_rigs(dt: float) -> void:
 		rig.position = a.pos
 		rig.rotation = Vector3(0, a.yaw + PI, 0)
 		rig.update(dt, b.anim_state(time) if b else Roster.actor_anim(a, time, remotes[a].reload if remotes.has(a) else 0.0), time)
-		rig.set_shimmer(a.is_protected(time), time)
+		rig.set_shimmer(a.is_protected(time) or a.hide_until > time, time)
 		rig.set_melee(a.melee_t, a.melee_def().id, a.melee_def().swing, a.melee_held)
 		# cloaked toys: teammates see a ghost, enemies barely a shimmer (a bit more up close)
 		var me: Actor = player.actor if player else null

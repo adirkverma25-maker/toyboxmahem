@@ -53,13 +53,16 @@ var slide_ready_at := 0.0
 var _slide_buffer_at := -10.0
 var _slide_dir := Vector3.ZERO
 var dashing := false
-## Heavy: Wrecking Rush running (seconds left), its direction, who it already bowled over; Winch Claw cooldown
-var rush_t := 0.0
-var rush_dir := Vector3.FORWARD
-var rush_hit := {}
-var rush_smash_at := 0.0
-var rush_ready_at := 0.0
+## Heavy: Iron Hide (less damage until hide_until) and the Winch Claw's cooldown
+var hide_until := 0.0
+var hide_ready_at := 0.0
 var winch_ready_at := 0.0
+## caught by a Winch Claw: no moving, shooting, abilities or gadgets until then (stopped dead once landed)
+var stunned_until := 0.0
+var stun_start := -9.0
+## being reeled in by a Winch Claw toward reel_to (until reel_until)
+var reel_to := Vector3.ZERO
+var reel_until := 0.0
 var dash_t := 0.0
 var dash_ready_at := 0.0
 var _dash_dir := Vector3.ZERO
@@ -320,7 +323,6 @@ func launch(v: Vector3) -> void:
 	grapple = null
 	_mantle = null
 	dashing = false
-	rush_t = 0.0
 	sliding = false
 	vel = v
 	grounded = false
@@ -336,7 +338,6 @@ func start_zip(line: int, ca: Vector3, cb: Vector3, t: float, dir: int, margin: 
 	grapple = null
 	_mantle = null
 	dashing = false
-	rush_t = 0.0
 	sliding = false
 	launched = false
 	zip = {"line": line, "a": ca, "b": cb, "d": (cb - ca) / len, "len": len, "t": t, "t0": margin / len, "t1": 1 - margin / len,
@@ -382,13 +383,23 @@ func _zip_step(intent: Intent, dt: float, now: float, ev: Dictionary) -> void:
 		jumped = true
 
 
+## Winch Claw: dragged in a straight line to `to` (it ends there, or after a second if something's in the way).
+func start_reel(to: Vector3, now: float) -> void:
+	end_zip()
+	grapple = null
+	launched = false
+	dashing = false
+	sliding = false
+	reel_to = to
+	reel_until = now + 1.0
+
+
 func start_grapple(anchor: Vector3, now: float) -> void:
 	end_zip()
 	launched = false
 	grapple = {"anchor": anchor, "start": now, "check_at": now + 0.3, "check_dist": INF, "climbing": false}
 	grapple_ready_at = now + Cfg.ABILITIES.grapple.cooldown
 	dashing = false
-	rush_t = 0.0
 	sliding = false
 	grounded = false
 
@@ -453,7 +464,9 @@ func spawn(at: Vector3, y: float, now: float) -> void:
 	pitch = 0
 	sliding = false
 	dashing = false
-	rush_t = 0.0
+	stunned_until = 0.0
+	hide_until = 0.0
+	reel_until = 0.0
 	crouching = false
 	crouch_t = 0
 	_set_half_height(Cfg.MOVE.standHalfHeight)
@@ -548,6 +561,26 @@ func _try_step(start: Transform3D, horiz: Vector3, moved: float):
 func move(intent: Intent, dt: float, now: float, ev: Dictionary = {}) -> void:
 	if not alive or disposed:
 		return
+	if stunned_until > now:
+		intent = Intent.new()  # stunned: nothing you press does anything
+	if reel_until > now:
+		var rt := reel_to - pos
+		var rd := Vector2(rt.x, rt.z).length()
+		if rd < 0.3:
+			reel_until = 0.0
+			vel = Vector3.ZERO
+		else:
+			# along the ground toward them (lifted if they stand higher; gravity if lower: never into the floor)
+			var flat := Vector3(rt.x, maxf(rt.y, 0.0), rt.z)
+			var fl := flat.length()
+			vel = flat / maxf(fl, 1e-3) * minf(float(Cfg.ABILITIES.winch.speed), fl / maxf(dt, 1e-3))
+			if rt.y < -0.2 and not grounded:
+				vel.y = minf(vel.y, 0.0) - Cfg.MOVE.gravity * dt * 3.0
+			pos += cc_move(vel * dt, rt.y < 0.2)
+			if reel_until <= now + 0.02:
+				vel = Vector3.ZERO
+			speed = Vector2(vel.x, vel.z).length()
+			return
 	var hspeed := Vector2(vel.x, vel.z).length()
 	var sm := speed_mult(now)
 	var M: Dictionary = Cfg.MOVE
@@ -647,17 +680,10 @@ func move(intent: Intent, dt: float, now: float, ev: Dictionary = {}) -> void:
 
 	if grapple != null:
 		pass  # velocity already set by the hook
-	elif rush_t > 0:
-		rush_t -= dt
-		var rs: float = Cfg.ABILITIES.rush.speed * sm
-		# a little steering
-		if intent.wish.length_squared() > 0.01:
-			rush_dir = rush_dir.lerp(Vector3(intent.wish.x, 0, intent.wish.z).normalized(), 1.2 * dt).normalized()
-		vel.x = rush_dir.x * rs
-		vel.z = rush_dir.z * rs
-		if rush_t <= 0:
-			vel.x *= 0.4
-			vel.z *= 0.4
+	elif stunned_until > now and grounded:
+		# winched: stood in front of the Heavy, stopped dead
+		vel.x = 0.0
+		vel.z = 0.0
 	elif dashing:
 		dash_t -= dt
 		var sp: float = M.dashSpeed * sm

@@ -25,7 +25,7 @@ static func gadget_throw(a: Actor) -> Array:
 
 ## Throw / place the gadget along your aim. Returns false while it's recharging.
 static func try_gadget(a: Actor, now: float, deps: Dictionary) -> bool:
-	if not a.alive or a.gadget == "" or not Cfg.GADGETS.has(a.gadget) or now < a.gadget_ready_at or a.glitched_until > now:
+	if not a.alive or a.gadget == "" or not Cfg.GADGETS.has(a.gadget) or now < a.gadget_ready_at or a.glitched_until > now or a.hide_until > now:
 		return false
 	var g: Dictionary = Cfg.GADGETS[a.gadget]
 	var cd: float = g.cooldown
@@ -40,7 +40,7 @@ static func try_gadget(a: Actor, now: float, deps: Dictionary) -> bool:
 
 ## Melee swing (sword / spear). Returns false while the last swing is still going.
 static func try_melee(a: Actor, now: float, deps: Dictionary) -> bool:
-	if not a.alive or now < a.melee_ready_at or a.grapple != null or a.zip != null:
+	if not a.alive or now < a.melee_ready_at or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:
 		return false
 	var md := a.melee_def()
 	a.melee_ready_at = now + md.swing
@@ -98,20 +98,14 @@ static func try_winch(a: Actor, now: float, deps: Dictionary, dir: Vector3) -> b
 	return true
 
 
-## Wrecking Rush (Heavy): charge the way you face.
-static func try_rush(a: Actor, now: float, deps: Dictionary) -> bool:
-	if not a.alive or not a.has("rush") or now < a.rush_ready_at or a.grapple != null or a.zip != null or a.rush_t > 0:
+## Iron Hide (Heavy): a few seconds of bouncing every hit back at its sender (and no attacking yourself).
+static func try_hide(a: Actor, now: float, deps: Dictionary) -> bool:
+	if not a.alive or not a.has("hide") or now < a.hide_ready_at:
 		return false
-	var cfg: Dictionary = Cfg.ABILITIES.rush
-	a.rush_ready_at = now + float(cfg.cooldown)
-	a.rush_t = float(cfg.duration)
-	a.rush_dir = Vector3(-sin(a.yaw), 0, -cos(a.yaw))
-	a.rush_hit = {}
-	a.rush_smash_at = 0.0
-	a.dashing = false
-	a.sliding = false
-	a.reveal_at = now
-	deps.audio.dash(_src(a))
+	var cfg: Dictionary = Cfg.ABILITIES.hide
+	a.hide_ready_at = now + float(cfg.cooldown)
+	a.hide_until = now + float(cfg.duration)
+	deps.audio.shield_up(_src(a))
 	return true
 
 

@@ -202,6 +202,14 @@ func _on_event(ev: Dictionary) -> void:
 			if int(ev.seat) == me and Pickups.refill_ammo(a) and not label.contains("ammo"):
 				label += " + ammo"
 			g.events.emit("pickup", {"actor": a, "kind": ev.kind, "label": label})
+		"reel":
+			var pr: Actor = g.player.actor if g.player else null
+			if pr == null or int(ev.seat) != me:
+				return
+			pr.stunned_until = g.time + float(ev.stun)
+			pr.stun_start = g.time
+			pr.glitched_until = maxf(pr.glitched_until, g.time + float(ev.stun))
+			pr.start_reel(Snapshot.vec(ev.to), g.time)
 		"impulse":
 			var pa: Actor = g.player.actor if g.player else null
 			if pa == null or int(ev.seat) != me:
@@ -260,7 +268,7 @@ func _own_state():
 		"life": life, "x": Snapshot.r2(a.pos.x), "y": Snapshot.r2(a.pos.y), "z": Snapshot.r2(a.pos.z), "yaw": Snapshot.r3(a.yaw), "pitch": Snapshot.r3(a.pitch),
 		"vy": Snapshot.r2(a.vel.y), "speed": Snapshot.r2(a.speed), "grounded": a.grounded, "alive": a.alive, "slot": a.slot,
 		"weapon": ws.id if ws else "", "reload": Snapshot.r2(maxf(0.01, ws.reload_progress())) if ws and ws.reloading else 0,
-		"ads": Snapshot.r2(a.ads), "crouch": Snapshot.r2(a.crouch_t), "sliding": a.sliding, "dashing": a.dashing, "cloaked": a.cloaked,
+		"ads": Snapshot.r2(a.ads), "crouch": Snapshot.r2(a.crouch_t), "sliding": a.sliding, "dashing": a.dashing, "cloaked": a.cloaked, "hide": Snapshot.r2(maxf(0.0, a.hide_until - g.time)),
 		"fireKick": Snapshot.r2(a.fire_kick), "revive": pl.revive_held, "grapple": Snapshot.v3(a.grapple.anchor) if a.grapple != null else null,
 		"meleeT": Snapshot.r2(a.melee_t), "cls": a.cls, "mh": a.melee_held, "mk": a.melee_id,
 	}

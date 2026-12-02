@@ -56,7 +56,7 @@ Pick a class in **Loadout**:
 
 - **Light:** 100 health and fast. Blasters: Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Plasti-9, Tumbleweed (a burst pistol: three shells of three bullets, loaded by hand), or the Toy Sword instead. Ability: Wind-Up Dash or Spring Hook. Gadget: Frag Grenade, Flashbang, Glitch Jug, Portal or Launch Pad.
 - **Medium:** 150 health. Blasters: Brickbreaker, Popcorn Popper, Jack-in-the-Blaster, Pebble Pinger (a quick slingshot), Starlight Zapper, or the Toy Spear instead. Ability: Mesh Shield or Cloak. Gadget: Explosive Mine, Pyro Grenade, Turret or Health Infuser.
-- **Heavy:** 220 health, big and slow. Blasters: Foam Fury, Walloper, Crayon Cannon, Sizzler (a burning shotgun), or the Toy Pickaxe instead. Ability: Winch Claw (a chain that hooks an enemy up to 20 m away and yanks them right up to you) or Wrecking Rush (charge through walls, bowling over anyone in the way). Gadget: Pyro Mine, Glitch Mine, Sticky Bomb or Barricade.
+- **Heavy:** 220 health, big and slow. Blasters: Foam Fury, Walloper, Crayon Cannon, Sizzler (a burning shotgun), or the Toy Pickaxe instead. Ability: Winch Claw (a chain that hooks an enemy up to 20 m away, drags them right in front of you and stuns them for a second) or Iron Hide (for 5 seconds every bullet, blast or swing that hits you bounces back and does its full damage to whoever sent it; you can't attack meanwhile). Gadget: Pyro Mine, Glitch Mine, Sticky Bomb or Barricade.
 
 You carry one weapon, one ability and one gadget. Your weapon and gadget sit in two slots (bottom right): switch with **1** / **2**, the **mouse wheel** or **F** (gadget). With the gadget out, hold fire to aim and let go to throw.
 
