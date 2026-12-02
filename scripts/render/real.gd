@@ -29,12 +29,20 @@ static func _hq() -> bool:
 
 ## A real material. opts: tint (colour, multiplies; with grey=true the scan takes exactly that hue), grey (use the
 ## greyscale albedo), scale (metres per repeat, default 4), rough (multiplier, default 1), normal (strength, default 1),
-## metal (0..1), sharp (triplanar blend sharpness)
+## metal (0..1), sharp (triplanar blend sharpness), vc (static batching: every tint of this scan shares one mesh,
+## the tint moves to vertex colours like Mats.plastic), chunk (debris colour when it breaks, default the tint)
 static func mat(id: String, opts := {}) -> StandardMaterial3D:
 	var key := id + "|" + str(opts) + "|" + str(_hq())
 	if _mats.has(key):
 		return _mats[key]
 	var m := StandardMaterial3D.new()
+	if opts.get("vc", false):
+		var o2: Dictionary = opts.duplicate()
+		o2.erase("tint")
+		o2.erase("chunk")
+		m.set_meta("vc_key", "real|" + id + "|" + str(o2) + "|" + str(_hq()))
+	if opts.has("chunk"):
+		m.set_meta("chunk", U.col(opts.chunk))
 	var grey: bool = opts.get("grey", false)
 	m.albedo_texture = tex(id, "grey" if grey else "diff")
 	m.albedo_color = U.col(opts.get("tint", "#ffffff"))
@@ -85,3 +93,82 @@ static func surface(base: StandardMaterial3D, id: String, scale := 2.0, strength
 	if rough >= 0:
 		base.roughness = rough
 	return base
+
+
+static var _ground_shader: Shader
+
+## The ground of a tabletop map: `paint` is the drawn board (colours, road markings, patterns) and `splat` the same
+## layout drawn in pure channels: red / green / blue pixels take real scan layers[0] / [1] / [2]
+## ({id, scale (m per repeat), tint}), black pixels keep the paint. Both cover `rect` (x0, z0, width, depth) in world
+## space. Low quality: the paint alone. The mesh must lie flat in world space (normal +y, no node rotation).
+static func ground(paint: Texture2D, splat: Texture2D, layers: Array, rect: Rect2, paint_rough := 0.85) -> Material:
+	if not _hq():
+		return Mats.textured(paint, paint_rough)
+	if _ground_shader == null:
+		_ground_shader = Shader.new()
+		_ground_shader.code = """
+shader_type spatial;
+uniform sampler2D paint : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D splat : filter_linear, repeat_disable;
+uniform sampler2D a0 : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D a1 : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D a2 : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D n0 : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D n1 : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D n2 : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D r0 : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D r1 : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D r2 : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 tint0 : source_color = vec3(1.0);
+uniform vec3 tint1 : source_color = vec3(1.0);
+uniform vec3 tint2 : source_color = vec3(1.0);
+uniform vec3 scales = vec3(4.0);
+uniform vec4 board = vec4(-34.0, -34.0, 68.0, 68.0);
+uniform float paint_rough = 0.85;
+varying vec3 wpos;
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	NORMAL = vec3(0.0, 1.0, 0.0);
+	TANGENT = vec3(1.0, 0.0, 0.0);
+	BINORMAL = vec3(0.0, 0.0, -1.0);
+}
+
+void fragment() {
+	vec2 ub = (wpos.xz - board.xy) / board.zw;
+	vec3 pc = texture(paint, ub).rgb;
+	vec3 w = texture(splat, ub).rgb;
+	float s = w.r + w.g + w.b;
+	if (s > 1.0) { w /= s; s = 1.0; }
+	vec2 u0 = wpos.xz / scales.x;
+	vec2 u1 = wpos.xz / scales.y;
+	vec2 u2 = wpos.xz / scales.z;
+	ALBEDO = pc * (1.0 - s) + texture(a0, u0).rgb * tint0 * w.r + texture(a1, u1).rgb * tint1 * w.g + texture(a2, u2).rgb * tint2 * w.b;
+	ROUGHNESS = paint_rough * (1.0 - s) + texture(r0, u0).r * w.r + texture(r1, u1).r * w.g + texture(r2, u2).r * w.b;
+	NORMAL_MAP = vec3(0.5, 0.5, 1.0) * (1.0 - s) + texture(n0, u0).rgb * w.r + texture(n1, u1).rgb * w.g + texture(n2, u2).rgb * w.b;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = _ground_shader
+	m.set_shader_parameter("paint", paint)
+	m.set_shader_parameter("splat", splat)
+	m.set_shader_parameter("board", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
+	m.set_shader_parameter("paint_rough", paint_rough)
+	var sc := Vector3.ONE * 4.0
+	for i in 3:
+		var l: Dictionary = layers[i]
+		m.set_shader_parameter("a%d" % i, tex(l.id, "diff"))
+		m.set_shader_parameter("n%d" % i, tex(l.id, "nor"))
+		m.set_shader_parameter("r%d" % i, tex(l.id, "rough"))
+		m.set_shader_parameter("tint%d" % i, U.col(l.get("tint", "#ffffff")))
+		sc[i] = float(l.get("scale", 4.0))
+	m.set_shader_parameter("scales", sc)
+	return m
+
+
+## A flat ground mesh over `rect` at height y, laid out in world space (what ground() expects).
+static func ground_mesh(rect: Rect2, y: float, mat: Material) -> MeshInstance3D:
+	var g := Geo.plane(rect.size.x, rect.size.y, 8, 8).rotate_basis(Basis(Vector3.RIGHT, -PI / 2))
+	var mi := g.mesh_instance(mat, Vector3(rect.position.x + rect.size.x / 2, y, rect.position.y + rect.size.y / 2), Basis(), false)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi

@@ -19,12 +19,17 @@ func blocks(b: Dictionary, shooter) -> bool:
 	return true
 
 
-func deploy(owner: Actor, pos: Vector3, yaw: float, color: String, now: float) -> Dictionary:
-	# one shield per toy
+## opts (the Heavy's Barricade): kind, width, height, hp, duration, keep (stays up after its owner is popped)
+func deploy(owner: Actor, pos: Vector3, yaw: float, color: String, now: float, opts := {}) -> Dictionary:
+	var kind: String = opts.get("kind", "shield")
+	# one of each kind per toy
 	for b in list:
-		if b.owner == owner and b.dying <= 0:
+		if b.owner == owner and b.dying <= 0 and b.kind == kind:
 			b.dying = 0.3
-	var cfg: Dictionary = Cfg.ABILITIES.shield
+	var cfg: Dictionary = Cfg.ABILITIES.shield.duplicate()
+	for k in ["width", "height", "hp", "duration"]:
+		if opts.has(k):
+			cfg[k] = opts[k]
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
 	mat.set_shader_parameter("uColor", U.col(color))
@@ -43,7 +48,8 @@ func deploy(owner: Actor, pos: Vector3, yaw: float, color: String, now: float) -
 		"right": Vector3(cos(yaw), 0, -sin(yaw)), "up": Vector3.UP, "yaw": yaw,
 		"halfW": cfg.width / 2.0, "halfH": cfg.height / 2.0,
 		"hp": float(cfg.hp), "expireAt": now + cfg.duration, "born": now, "mesh": mesh, "mat": mat, "color": color,
-		"flash": 0.0, "dying": 0.0,
+		"flash": 0.0, "dying": 0.0, "kind": kind, "W": float(cfg.width), "H": float(cfg.height), "maxHp": float(cfg.hp),
+		"keep": opts.get("keep", false),
 	}
 	list.append(b)
 	return b
@@ -91,16 +97,16 @@ func damage(b: Dictionary, amount: float) -> void:
 
 
 func update(dt: float, now: float) -> void:
-	var H: float = Cfg.ABILITIES.shield.height
-	var W: float = Cfg.ABILITIES.shield.width
 	for i in range(list.size() - 1, -1, -1):
 		var b: Dictionary = list[i]
+		var H: float = b.H
+		var W: float = b.W
 		var m: ShaderMaterial = b.mat
 		m.set_shader_parameter("uTime", now)
 		b.flash = maxf(0, b.flash - dt * 5)
 		m.set_shader_parameter("uFlash", b.flash)
-		m.set_shader_parameter("uHealth", maxf(0, b.hp / Cfg.ABILITIES.shield.hp))
-		if b.dying <= 0 and (now >= b.expireAt or not b.owner.alive):
+		m.set_shader_parameter("uHealth", maxf(0, b.hp / b.maxHp))
+		if b.dying <= 0 and (now >= b.expireAt or (not b.owner.alive and not b.keep)):
 			b.dying = 0.35
 		var sy := H
 		if b.dying > 0:

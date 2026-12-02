@@ -129,7 +129,7 @@ static func pack_actor(a: Actor, now: float) -> Array:
 	p[SLIDING] = _b(a.sliding)
 	p[CLOAKED] = _b(a.cloaked)
 	p[MELEE_T] = r2(a.melee_t)
-	p[CLS] = 1 if a.cls == "medium" else 0
+	p[CLS] = maxi(0, Cfg.CLASS_ORDER.find(a.cls))
 	p[MELEE_HELD] = (Cfg.MELEE.keys().find(a.melee_def().id) + 1) if a.melee_held else 0  # 0 = none, else 1 + MELEE index
 	p[GLITCH] = _left(a.glitched_until, now)
 	p[FLASH] = _left(a.flashed_until, now)
@@ -172,7 +172,9 @@ static func unpack_actor_into(p: Array, a: Actor, now: float) -> void:
 	a.cloaked = p[CLOAKED] > 0
 	a.melee_t = p[MELEE_T]
 	if p.size() > CLS:
-		a.cls = "medium" if p[CLS] > 0 else "light"
+		a.cls = Cfg.CLASS_ORDER[clampi(int(p[CLS]), 0, Cfg.CLASS_ORDER.size() - 1)]
+		a.max_health = Cfg.CLASSES[a.cls].health
+		a.class_speed = Cfg.CLASSES[a.cls].speed
 	if p.size() > MELEE_HELD:
 		a.melee_held = p[MELEE_HELD] > 0
 		if a.melee_held and int(p[MELEE_HELD]) - 1 < Cfg.MELEE.size():

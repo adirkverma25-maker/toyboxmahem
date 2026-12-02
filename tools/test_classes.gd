@@ -34,18 +34,33 @@ func _run() -> void:
 	add_child(phys)
 	var L: Dictionary = Cfg.CLASSES.light
 	var M: Dictionary = Cfg.CLASSES.medium
-	check(Cfg.CLASS_ORDER == ["light", "medium"]
-		and L.guns == ["foamFury", "rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "starlightZapper", "plasti9", "tumbleweed"]
-		and M.guns == ["brickbreaker", "popcornPopper", "crayonCannon", "jackBlaster", "walloper", "sizzler", "slingshot"]
-		and L.abilities == ["dash", "grapple"] and M.abilities == ["shield", "cloak"]
-		and L.gadgets == ["glitchJug", "portal", "fragGrenade", "pyroGrenade", "flashbang", "launchPad"]
-		and M.gadgets == ["turret", "healthInfuser", "explosiveMine", "pyroMine"] and L.melees == ["sword"] and M.melees == ["spear", "pickaxe"]
-		and L.health == 100.0 and M.health == 150.0 and L.speed == 1.1 and M.speed == 0.9, "class_tables_match_spec")
-	check(not L.abilities.has("cloak") and not M.abilities.has("dash") and not M.abilities.has("grapple") and not M.gadgets.has("fragGrenade") and not M.gadgets.has("pyroGrenade"), "medium_never_moves_or_throws")
+	var H: Dictionary = Cfg.CLASSES.heavy
+	check(Cfg.CLASS_ORDER == ["light", "medium", "heavy"]
+		and L.guns == ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed"]
+		and M.guns == ["brickbreaker", "popcornPopper", "jackBlaster", "slingshot", "starlightZapper"]
+		and H.guns == ["foamFury", "walloper", "crayonCannon", "sizzler"]
+		and L.abilities == ["dash", "grapple"] and M.abilities == ["shield", "cloak"] and H.abilities == ["winch", "rush"]
+		and L.gadgets == ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad"]
+		and M.gadgets == ["turret", "healthInfuser", "explosiveMine", "pyroGrenade"]
+		and H.gadgets == ["pyroMine", "glitchMine", "stickyBomb", "barricade"]
+		and L.melees == ["sword"] and M.melees == ["spear"] and H.melees == ["pickaxe"]
+		and L.health == 100.0 and M.health == 150.0 and H.health == 220.0 and L.speed == 1.1 and M.speed == 0.9 and H.speed == 0.8, "class_tables_match_spec")
+	check(not L.abilities.has("cloak") and not M.abilities.has("dash") and not M.abilities.has("grapple") and not M.gadgets.has("fragGrenade") and not L.gadgets.has("pyroGrenade") and not H.abilities.has("dash"), "classes_keep_their_own_tools")
 	var one := true
 	for wid in Cfg.WEAPON_ORDER:
-		one = one and int(L.guns.has(wid)) + int(M.guns.has(wid)) == 1
-	check(one and Cfg.class_of_gun("walloper") == "medium" and Cfg.class_of_gun("foamFury") == "light" and Cfg.class_of_gun("plasti9") == "light" and Cfg.class_of_gun("pickaxe") == "medium", "every_gun_in_exactly_one_class")
+		one = one and int(L.guns.has(wid)) + int(M.guns.has(wid)) + int(H.guns.has(wid)) == 1
+	for g in Cfg.GADGETS:
+		one = one and int(L.gadgets.has(g)) + int(M.gadgets.has(g)) + int(H.gadgets.has(g)) == 1
+	check(one and Cfg.class_of_gun("walloper") == "heavy" and Cfg.class_of_gun("foamFury") == "heavy" and Cfg.class_of_gun("starlightZapper") == "medium" and Cfg.class_of_gun("plasti9") == "light" and Cfg.class_of_gun("pickaxe") == "heavy", "every_gun_and_gadget_in_exactly_one_class")
+	# 1.12 save: a Medium with the Walloper and a Pyro Mine, a Light with Foam Fury and a Pyro Grenade
+	var keep_l := str(Settings.get_v("loadouts"))
+	var keep_c := str(Settings.get_v("class"))
+	Settings.data.loadouts = JSON.stringify({"light": {"gun": "foamFury", "abilities": ["dash"], "gadget": "pyroGrenade"}, "medium": {"gun": "walloper", "abilities": ["cloak"], "gadget": "pyroMine"}})
+	Settings.data.class = "medium"
+	var d := Loadout._data()
+	check(d.has("heavy") and d.heavy.gun == "walloper" and d.heavy.gadget == "pyroMine" and d.medium.gun == "jackBlaster" and d.medium.gadget == "pyroGrenade" and d.light.gun == "plasti9" and d.light.gadget == "fragGrenade" and str(Settings.get_v("class")) == "heavy", "old_loadouts_follow_their_weapons")
+	Settings.data.loadouts = keep_l
+	Settings.data.class = keep_c
 
 	var a := _actor()
 	a.set_class("medium")

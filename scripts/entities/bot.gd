@@ -37,6 +37,8 @@ static func pick_bot_abilities(p: Dictionary, cls := "light") -> Array:
 		"grapple": 0.5 + p.jumpiness * 0.5,
 		"cloak": 0.3 + p.caution * 0.5 + p.aggression * 0.3,
 		"shield": 0.2 + p.caution * 1.0,
+		"winch": 0.5 + p.aggression * 0.6,
+		"rush": 0.4 + p.aggression * 0.5 + p.dashUse * 0.3,
 	}
 	var out := []
 	for n in 1:
@@ -122,6 +124,11 @@ var _sneaking := false
 var _fleeing := false
 var _revive_target: Actor = null
 var passive := false  # training dummy: moves like normal but never shoots
+## this bot fights with its class's melee weapon (game.gd decides once per match)
+var melee_pref := false
+var _approach_at := 0.0
+var _swing_dir := 1.0
+var _next_swing_at := 0.0
 
 
 func _init(a: Actor, p: Dictionary, world: Dictionary) -> void:
@@ -334,22 +341,26 @@ func _think(now: float) -> void:
 		_reaction_until = maxf(_reaction_until, now + (U.rand(0.7, 1.1) if melee_hit else U.rand(0.25, 0.5)))
 		_shaky_until = now + 1.0
 		_aim_head = false
-		if melee_hit and state != "retreat" and randf() < 0.55 + p.caution * 0.35:
+		if melee_hit and state != "retreat" and not a.melee_held and randf() < 0.55 + p.caution * 0.35:
 			_start_retreat(now)
 			return
 	# a toy charging in with a sword or spear makes careful toys back off
-	if target and _target_visible and target.melee_held and state != "retreat" and target.pos.distance_to(a.pos) < 5.5 and randf() < 0.08 + p.caution * 0.15:
+	if target and _target_visible and target.melee_held and not a.melee_held and state != "retreat" and target.pos.distance_to(a.pos) < 5.5 and randf() < 0.08 + p.caution * 0.15:
 		_start_retreat(now)
 		return
 	var ws := a.weapon()
 	var hp_frac := (a.health + a.shield) / a.max_health
 	# wary: run once health starts dropping (earlier for careful toys), or after a sudden burst of damage
 	var retreat_at: float = 0.35 + p.caution * 0.3
+	if a.melee_held:
+		retreat_at = 0.22 + p.caution * 0.15  # committed: a sword toy that turns back mid-charge just gets shot
 	var burst := a.damage_in_last(3, now)
 	var scared := hp_frac < retreat_at or (burst > 35 and a.health < a.max_health * 0.75)
 	# Mediums play it safe: back to cover below 40% health
-	if cls == "medium" and a.health < a.max_health * 0.4:
+	if cls == "medium" and a.health < a.max_health * (0.28 if a.melee_held else 0.4):
 		scared = true
+	if cls == "heavy":
+		scared = hp_frac < 0.25 + p.caution * 0.1  # Heavies stay in the fight longer
 	# weapon choice by distance
 	if target and _target_visible:
 		_choose_weapon(target.pos.distance_to(a.pos), now)
@@ -422,7 +433,7 @@ func _think(now: float) -> void:
 		_set_state("patrol", now)
 	# pickups: health when hurt, otherwise occasionally power-ups
 	# objective holders only detour for pickups when they are actually hurt
-	var stay_on_obj: bool = obj != null and role == "holder" and hp_frac >= 0.6 and ws != null and (ws.is_energy() or ws.reserve > 0)
+	var stay_on_obj: bool = obj != null and role == "holder" and hp_frac >= 0.6 and (a.melee_held or (ws != null and (ws.is_energy() or ws.reserve > 0)))
 	if not stay_on_obj and (state == "patrol" or (state == "search" and hp_frac < 0.5)):
 		var pk = _pick_pickup(hp_frac)
 		if pk != null:
@@ -538,10 +549,21 @@ func _use_abilities(now: float) -> void:
 			elif gc.get("deploy", "") == "turret":
 				if dist > 8 and dist < 26:
 					Abilities.try_gadget(a, now, deps)
+			elif gc.get("deploy", "") == "barricade":
+				# wall up when they're shooting at us from range, or to hold the objective
+				if dist > 8 and (a.damage_in_last(2, now) > 15 or role == "holder") and facing > 0.7:
+					Abilities.try_gadget(a, now, deps)
 			elif gc.has("deploy"):
 				pass  # stairs / launch pads: bots don't plan climbs
 			elif dist > 7 and dist < 24 and facing > 0.9:
 				Abilities.try_gadget(a, now, deps)
+		# Winch Claw: drag a toy that's out of reach (or up on a ledge) right in front of us
+		if a.has("winch") and now >= a.winch_ready_at and now >= _reaction_until and dist > 5 and dist < Cfg.ABILITIES.winch.range - 1 and facing > 0.97 and randf() < 0.06 + p.aggression * 0.06:
+			var aim := (t.chest_pos() - a.eye_pos()).normalized()
+			Abilities.try_winch(a, now, deps, aim)
+		# Wrecking Rush: charge someone close in front, or straight through a wall at them
+		if a.has("rush") and now >= a.rush_ready_at and dist > 3 and dist < 10 and facing > 0.92 and absf(t.pos.y - a.pos.y) < 1.5 and randf() < 0.04 + p.aggression * 0.05:
+			Abilities.try_rush(a, now, deps)
 		if now >= _ability_check_at:
 			_ability_check_at = now + 0.5
 			var pinned := a.damage_in_last(2, now) > 22 or (ws != null and ws.reloading)
@@ -637,6 +659,10 @@ func set_class(c: String) -> void:
 	if cls == "light":
 		p.aggression = clampf(p.aggression + 0.25, 0, 1)
 		p.caution = clampf(p.caution - 0.25, 0, 1)
+	elif cls == "heavy":
+		# Heavies push in and soak damage
+		p.aggression = clampf(p.aggression + 0.1, 0, 1)
+		p.caution = clampf(p.caution - 0.1, 0, 1)
 	else:
 		p.caution = clampf(p.caution + 0.25, 0, 1)
 		p.aggression = clampf(p.aggression - 0.2, 0, 1)
@@ -958,7 +984,11 @@ func update(dt: float, now: float) -> void:
 				it.dash = true
 				_want_dash = false
 		"engage":
-			if tgt:
+			if tgt and a.melee_held:
+				var r := _melee_move(now, tgt)
+				moving = r[0]
+				dir = r[1]
+			elif tgt:
 				var dist := tgt.pos.distance_to(a.pos)
 				var ws := a.weapon()
 				var br: Array = ws.cfg.botRange if ws else [5, 30]
@@ -967,6 +997,8 @@ func update(dt: float, now: float) -> void:
 				var ideal: float = lo + (hi - lo) * (0.55 - p.aggression * 0.4)
 				if cls == "medium":
 					ideal = clampf(ideal, minf(10.0, hi), 22.0)  # fight from mid range
+				elif cls == "heavy":
+					ideal *= 0.9
 				else:
 					ideal *= 0.8  # Lights crowd their target
 				var to_t := Vector3(tgt.pos.x - a.pos.x, 0, tgt.pos.z - a.pos.z).normalized()
@@ -1062,6 +1094,9 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 	var d := diff()
 	var ws := a.weapon()
 	_trigger_held = false
+	if t != null and a.melee_held:
+		_aim_melee(dt, now, t)
+		return
 	if t == null or ws == null:
 		return
 	# aim point: chest or head, with lead for projectile weapons
@@ -1133,6 +1168,18 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 ## Fire step (after aim) – returns shots fired this frame.
 func fire(now: float) -> int:
 	var a := actor
+	if a.melee_held and a.alive and not passive:
+		if _trigger_held and now >= _next_swing_at and now >= a.melee_ready_at:
+			# toys aren't perfect duellists: a pause between swings, and some swings go wide
+			var d := diff()
+			_next_swing_at = now + float(a.melee_def().swing) + U.rand(0.25, 0.6) * (0.5 + d.aimError / 10.0)
+			var whiff := randf() < clampf(0.15 + d.aimError * 0.035, 0.15, 0.5)
+			var yaw0 := a.yaw
+			if whiff:
+				a.yaw += deg_to_rad((float(a.melee_def().arcDeg) * 0.5 + 25.0) * (1.0 if randf() < 0.5 else -1.0))
+			Abilities.try_melee(a, now, _ability_deps())
+			a.yaw = yaw0
+		return 0
 	var ws := a.weapon()
 	if ws == null or not a.alive or passive:
 		return 0
@@ -1160,6 +1207,157 @@ func fire(now: float) -> int:
 		if muzzle.distance_to(_listener()) < 80:
 			w.audio.gunshot(ws.id, muzzle, false)
 	return res
+
+
+# ------------------------------------------------------------------ melee
+## Melee toys: close the distance without eating every bullet on the way. Far off, they route to a spot beside or
+## behind the target (out of its view when they can find one) and hop from cover to cover while it looks their
+## way; inside about 9 m with a clear run they sprint in weaving (Lights dash, Mediums raise the shield); in reach
+## they circle-strafe round the target and swing. Returns [moving, wish dir].
+func _melee_move(now: float, tgt: Actor) -> Array:
+	var a := actor
+	var p := personality
+	var md := a.melee_def()
+	var reach: float = md.range
+	var flat := Vector3(tgt.pos.x - a.pos.x, 0, tgt.pos.z - a.pos.z)
+	var dist := flat.length()
+	var dy := tgt.pos.y - a.pos.y
+	var to_t := flat / maxf(dist, 0.01)
+	var side := Vector3(-to_t.z, 0, to_t.x)
+	var it := intent
+	if now > _strafe_change_at:
+		_swing_dir = -1.0 if randf() < 0.5 else 1.0
+		_strafe_change_at = now + U.rand(0.6, 1.6)
+	# in reach: orbit at swing range so their aim has to keep turning, hop now and then
+	if dist < reach * 0.95 and absf(dy) < 1.6:
+		_has_goal = false
+		var keep := 0.45 if dist > reach * 0.6 else -0.35
+		if now > _jump_at:
+			_jump_at = now + U.rand(0.8, 2.2)
+			it.jump = randf() < 0.25 + p.jumpiness * 0.3
+		return [true, _safe_dir(side * _swing_dir + to_t * keep)]
+	# close with a clear run: rush in weaving, and use the gap closer
+	var clear: bool = _target_visible and dist < 9.5 and absf(dy) < 1.4 and w.phys.los(a.pos + Vector3(0, 0.7, 0), tgt.pos + Vector3(0, 0.7, 0), true)
+	if clear:
+		_has_goal = false
+		it.sprint = true
+		var weave := sin(now * 5.0 + a.id) * (0.55 if dist > 4 else 0.25)
+		if a.has("dash") and dist > 3.5 and dist < 8.5 and now >= a.dash_ready_at and randf() < 0.08:
+			it.dash = true
+		if a.has("shield") and dist > 4 and now >= a.shield_ready_at and a.damage_in_last(1.5, now) > 10 and randf() < 0.3:
+			Abilities.try_shield(a, now, _ability_deps(), atan2(-to_t.x, -to_t.z))
+		return [true, _safe_dir(to_t + side * weave)]
+	# they're watching us across open ground: duck to cover that gets us closer
+	var watched: bool = _target_visible and dist > 9 and tgt.forward().dot((a.pos - tgt.pos).normalized()) > 0.85
+	if watched and now > _approach_at and randf() < 0.6:
+		_approach_at = now + U.rand(1.0, 1.8)
+		var c = _cover_toward(tgt)
+		if c != null:
+			_set_goal(c)
+	elif not _has_goal or now > _approach_at:
+		_approach_at = now + U.rand(1.2, 2.0)
+		_set_goal(_melee_approach_point(tgt))
+	var r := _follow_path()
+	it.sprint = true
+	if not r[0]:
+		_has_goal = false
+		# nothing to follow this moment: walk straight at them
+		return [true, _safe_dir(to_t)]
+	# hook up to a target above us
+	if a.has("grapple") and dy > 3 and dist < 26 and now >= a.grapple_ready_at and randf() < 0.05:
+		_grapple_toward(tgt.pos, now)
+	return r
+
+
+## Don't run off a high ledge while orbiting or charging.
+func _safe_dir(d: Vector3) -> Vector3:
+	var a := actor
+	if d.length_squared() < 1e-4:
+		return d
+	var probe := a.pos + d.normalized() * 1.2
+	probe.y = a.pos.y + 0.5
+	var drop: float = w.phys.ray_dist(probe, Vector3.DOWN, 3, true)
+	if drop > 1.6:
+		_swing_dir *= -1
+		return Vector3(-d.x, 0, -d.z) * 0.3 + Vector3(-d.z, 0, d.x) * _swing_dir
+	return d
+
+
+## Where to come at a target from: a nav spot next to it, preferring its back and sides and spots it can't see;
+## the shorter the walk the better.
+func _melee_approach_point(tgt: Actor) -> Vector3:
+	var a := actor
+	var nav: NavGraph = w.nav
+	var f := Vector3(-sin(tgt.yaw), 0, -cos(tgt.yaw))
+	var eye := tgt.eye_pos()
+	var best := tgt.pos
+	var best_score := INF
+	for k in 8:
+		var ang := float(k) / 8 * TAU
+		var off := Vector3(cos(ang), 0, sin(ang))
+		var id: int = nav.nearest(tgt.pos + off * 2.2, false, 3)
+		if id < 0:
+			continue
+		var np: Vector3 = nav.nodes[id].pos
+		if absf(np.y - tgt.pos.y) > 1.5:
+			continue
+		var score := np.distance_to(a.pos) + 6.0 * maxf(0.0, f.dot(off))
+		if not w.phys.los(eye, np + Vector3(0, 1.0, 0)):
+			score -= 4.0
+		if score < best_score:
+			best_score = score
+			best = np
+	return best
+
+
+## A cover spot (hidden from the target) that is closer to it than we are.
+func _cover_toward(tgt: Actor):
+	var nav: NavGraph = w.nav
+	var a := actor
+	var here := a.pos.distance_to(tgt.pos)
+	var eye := tgt.eye_pos()
+	var best = null
+	var best_score := INF
+	var ids: Array = nav.near(a.pos, 12)
+	ids.shuffle()
+	var checks := 0
+	for id in ids:
+		var np: Vector3 = nav.nodes[id].pos
+		if absf(np.y - a.pos.y) > 3:
+			continue
+		var dt2 := np.distance_to(tgt.pos)
+		if dt2 > here - 2.5:
+			continue
+		checks += 1
+		if checks > 20:
+			break
+		if w.phys.los(eye, np + Vector3(0, 1.1, 0)):
+			continue
+		var score := dt2 + np.distance_to(a.pos) * 0.5
+		if score < best_score:
+			best_score = score
+			best = np
+	return best
+
+
+## Look at the target's chest (steadier than gun aim) and swing once they are in reach and in front.
+func _aim_melee(dt: float, now: float, t: Actor) -> void:
+	var a := actor
+	var d := diff()
+	var aim_pt := t.chest_pos() if _target_visible else _last_known + Vector3(0, 1.1, 0)
+	var eye := a.eye_pos()
+	var to := aim_pt - eye
+	var want_yaw := atan2(-to.x, -to.z)
+	var want_pitch := atan2(to.y, Vector2(to.x, to.z).length())
+	var max_turn := deg_to_rad(d.turn) * dt
+	a.yaw += clampf(U.angle_wrap(want_yaw - a.yaw), -max_turn, max_turn)
+	a.pitch = clampf(a.pitch + clampf(want_pitch - a.pitch, -max_turn, max_turn), -1.4, 1.4)
+	if not _target_visible or not t.alive or t.is_protected(now) or now < _reaction_until:
+		return
+	var md := a.melee_def()
+	var dist := eye.distance_to(t.chest_pos())
+	var off := rad_to_deg(absf(U.angle_wrap(want_yaw - a.yaw)))
+	_trigger_held = dist < float(md.range) + 0.3 and off < float(md.arcDeg) * 0.4
 
 
 func anim_state(now: float) -> Dictionary:

@@ -391,6 +391,16 @@ func _use_ability(id: String, now: float, adeps: Dictionary) -> void:
 		"cloak":
 			if not Abilities.try_cloak(a, now, adeps):
 				deny.call("cloak")
+		"winch":
+			if Abilities.try_winch(a, now, adeps, aim_dir()):
+				add_trauma(0.08)
+			else:
+				deny.call("winch")
+		"rush":
+			if Abilities.try_rush(a, now, adeps):
+				add_trauma(0.15)
+			else:
+				deny.call("rush")
 		_:
 			if not Abilities.try_shield(a, now, adeps):
 				deny.call("shield")

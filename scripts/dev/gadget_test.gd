@@ -75,7 +75,7 @@ static func run(g) -> void:
 		await tree.process_frame
 		var hp0: float = dummy.health
 		g.combat.throw_gadget(pa, gid, pa.eye_pos(), (Vector3(0, -0.12, -1)).normalized())
-		for i in 90:
+		for i in (170 if Cfg.GADGETS[gid].has("drill") else 90):
 			if Cfg.GADGETS[gid].has("mine") and i > 60:
 				dummy.teleport(Vector3(0, 0.3, 6.5))
 			else:
@@ -83,11 +83,13 @@ static func run(g) -> void:
 			await tree.process_frame
 		var lost: float = hp0 - dummy.health
 		print("[gadget] %s: dummy lost %.0f%s%s" % [gid, lost, " (glitched)" if dummy.glitched_until > g.time else "", " (flashed %.1f s)" % (dummy.flashed_until - g.time) if dummy.flashed_until > g.time else ""])
-		if gid == "glitchJug":
+		var glitchy: bool = Cfg.GADGETS[gid].explosion.has("glitch")
+		if glitchy:
 			print("[gadget] glitched toy's speed x%.2f" % dummy.speed_mult(g.time))
-		if lost <= 0 or (gid == "glitchJug" and (dummy.glitched_until <= g.time or dummy.speed_mult(g.time) > 0.51)) or (gid == "flashbang" and dummy.flashed_until <= g.time):
+		if lost <= 0 or (glitchy and (dummy.glitched_until <= g.time or dummy.speed_mult(g.time) > 0.51)) or (gid == "flashbang" and dummy.flashed_until <= g.time):
 			bad += 1
 		dummy.flashed_until = 0
+		dummy.glitched_until = 0
 		dummy.alive = true
 	# two frags on a hard wall panel
 	var D: Destruction = g.destruction
@@ -180,6 +182,64 @@ static func run(g) -> void:
 		print("[gadget] portal: no bounce back %s, walked into the mark end, came out %.1f m from the portal" % [stayed, back])
 		if not stayed or back > 1.5:
 			bad += 1
+	# barricade: a wide wall that stops an enemy's darts
+	pa.teleport(Vector3(-2, 0.3, 12))
+	pa.yaw = 0
+	pa.pitch = 0
+	await tree.process_frame
+	g.combat.throw_gadget(pa, "barricade", pa.eye_pos(), Vector3(0, 0, -1))
+	var bar: Dictionary = {}
+	for b in g.combat.barriers.list:
+		if b.owner == pa and b.kind == "barricade":
+			bar = b
+	var blocked := false
+	if not bar.is_empty():
+		var from: Vector3 = (bar.center as Vector3) + Vector3(0, 0, -6)
+		blocked = not g.combat.barriers.trace(from, Vector3(0, 0, 1), 8.0, dummy).is_empty()
+	print("[gadget] barricade: up %s, %.1f m wide, %.0f hp, blocks an enemy shot %s" % [not bar.is_empty(), bar.get("W", 0.0), bar.get("hp", 0.0), blocked])
+	if bar.is_empty() or not blocked or bar.W < 3.0:
+		bad += 1
+	g.combat.barriers.clear()
+	# Winch Claw: hook a toy 12 m away, it lands right in front of you
+	pa.cls = "heavy"
+	pa.abilities = ["winch"]
+	pa.winch_ready_at = 0
+	pa.teleport(Vector3(-2.4, 0.3, 23))
+	pa.yaw = 0
+	pa.pitch = 0
+	dummy.teleport(Vector3(-2.4, 0.3, 11))
+	dummy.health = dummy.max_health
+	dummy.spawn_protect_until = 0
+	await tree.process_frame
+	var dhp: float = dummy.health
+	var adeps := {"combat": g.combat, "phys": g.phys, "audio": g.audio}
+	Abilities.try_winch(pa, g.time, adeps, (dummy.chest_pos() - pa.eye_pos()).normalized())
+	var wt0: float = g.time
+	var closest := 99.0
+	while g.time - wt0 < 1.2:
+		await tree.process_frame
+		closest = minf(closest, Vector2(dummy.pos.x - pa.pos.x, dummy.pos.z - pa.pos.z).length())
+	print("[gadget] winch claw: dummy lost %.0f, pulled from 12 m to %.1f m" % [dhp - dummy.health, closest])
+	if dhp - dummy.health <= 0 or closest > 4.0:
+		bad += 1
+	# Wrecking Rush: charge a toy 5 m ahead
+	pa.abilities = ["rush"]
+	pa.rush_ready_at = 0
+	pa.teleport(Vector3(-2.4, 0.3, 23))
+	pa.yaw = 0
+	dummy.teleport(Vector3(-2.4, 0.3, 18))
+	dummy.health = dummy.max_health
+	await tree.process_frame
+	dhp = dummy.health
+	Abilities.try_rush(pa, g.time, adeps)
+	var rt0: float = g.time
+	var moved0: Vector3 = pa.pos
+	while g.time - rt0 < 1.2:
+		await tree.process_frame
+	print("[gadget] wrecking rush: went %.1f m, dummy lost %.0f" % [pa.pos.distance_to(moved0), dhp - dummy.health])
+	if dhp - dummy.health < 30 or pa.pos.distance_to(moved0) < 6:
+		bad += 1
+	pa.abilities = ["dash"]
 	# health infuser heals you
 	pa.health = 40
 	g.combat.throw_gadget(pa, "healthInfuser", pa.eye_pos(), Vector3(0, 0, -1))
@@ -189,7 +249,7 @@ static func run(g) -> void:
 	# pickaxe (Medium melee weapon): two swings break a hard wall panel
 	var Dd: Destruction = g.destruction
 	var dug := false
-	pa.cls = "medium"
+	pa.cls = "heavy"
 	for p in Dd.pieces:
 		if dug:
 			break

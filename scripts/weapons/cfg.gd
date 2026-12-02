@@ -306,18 +306,25 @@ const MOVE := {
 const CLASSES := {
 	"light": {
 		"name": "Light", "health": 100.0, "speed": 1.1, "melee": "sword", "melees": ["sword"],
-		"guns": ["foamFury", "rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "starlightZapper", "plasti9", "tumbleweed"],
+		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed"],
 		"abilities": ["dash", "grapple"],
-		"gadgets": ["glitchJug", "portal", "fragGrenade", "pyroGrenade", "flashbang", "launchPad"],
+		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad"],
 	},
 	"medium": {
-		"name": "Medium", "health": 150.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "pickaxe"],
-		"guns": ["brickbreaker", "popcornPopper", "crayonCannon", "jackBlaster", "walloper", "sizzler", "slingshot"],
+		"name": "Medium", "health": 150.0, "speed": 0.9, "melee": "spear", "melees": ["spear"],
+		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "slingshot", "starlightZapper"],
 		"abilities": ["shield", "cloak"],
-		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroMine"],
+		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade"],
+	},
+	## 2.0: the big, slow wrecker
+	"heavy": {
+		"name": "Heavy", "health": 220.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
+		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler"],
+		"abilities": ["winch", "rush"],
+		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade"],
 	},
 }
-const CLASS_ORDER := ["light", "medium"]
+const CLASS_ORDER := ["light", "medium", "heavy"]
 
 ## Gadgets (the gadget key). Thrown along your aim with the projectile system, so they explode, sync online and
 ## break walls like any explosive. "mine": sticks where it lands and goes off when an enemy comes close.
@@ -373,6 +380,24 @@ const GADGETS := {
 		"blurb": "Pumps 60 health into you and every teammate within 7 m.",
 		"heal": 60.0, "radius": 7.0,
 		"colors": {"main": "#2dc653", "accent": "#ffffff", "glow": "#7dff6b", "tracer": "#2dc653"}},
+	"glitchMine": {"id": "glitchMine", "gadget": true, "name": "Glitch Mine", "short": "Glitch Mine", "cooldown": 16.0,
+		"blurb": "A mine that bursts into static when an enemy comes close: 15 damage, half speed and no abilities or gadgets for 6 seconds, and a shaking screen. Two at a time.",
+		"damage": 0.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "mine", "speed": 9.0, "gravity": 18.0, "radius": 0.16, "life": 4.0},
+		"mine": {"arm": 0.8, "trigger": 2.6, "life": 60.0, "max": 2},
+		"explosion": {"radius": 3.8, "maxDamage": 15.0, "flat": true, "selfDamageMult": 0.0, "pieceDamage": 0.0, "glitch": 6.0},
+		"colors": {"main": "#5a189a", "accent": "#4cc9f0", "glow": "#b388ff", "tracer": "#5a189a"}},
+	"stickyBomb": {"id": "stickyBomb", "gadget": true, "name": "Sticky Bomb", "short": "Sticky", "cooldown": 16.0,
+		"blurb": "Sticks to the wall or floor it hits, beeps, and blows 2 seconds later: a big blast that tears through walls.",
+		"damage": 0.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "mine", "speed": 19.0, "gravity": 16.0, "radius": 0.16, "life": 3.0},
+		"drill": {"delay": 2.0, "sparks": false},
+		"explosion": {"radius": 4.2, "maxDamage": 115.0, "selfDamageMult": 0.5, "pieceDamage": 1000.0},
+		"colors": {"main": "#e85d04", "accent": "#1d1d1f", "glow": "#ffb347", "tracer": "#e85d04"}},
+	"barricade": {"id": "barricade", "gadget": true, "name": "Barricade", "short": "Barricade", "cooldown": 24.0,
+		"blurb": "Stands up a big hex-wire wall in front of you for 20 seconds: 3.6 m wide, soaks 500 enemy damage. You and your team shoot straight through it.",
+		"deploy": "barricade", "life": 20.0, "width": 3.6, "height": 2.5, "hp": 500.0,
+		"colors": {"main": "#495057", "accent": "#ffd23f", "glow": "#ffd23f", "tracer": "#495057"}},
 	"pyroMine": {"id": "pyroMine", "gadget": true, "name": "Pyro Mine", "short": "Fire Mine", "cooldown": 16.0,
 		"blurb": "A mine that bursts into fire when an enemy comes close. Two at a time.",
 		"damage": 0.0, "headMult": 1.0, "pellets": 1,
@@ -387,7 +412,7 @@ const GADGETS := {
 const MELEE := {
 	"sword": {"id": "sword", "name": "Toy Sword", "damage": 55.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.3, "knockback": 5.0, "color": "#c9d6e3"},
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
-	## Mediums only: 60 a hit, 0.6 s swing, two hits break a wall
+	## Heavies only: 60 a hit, 0.6 s swing, two hits break a wall
 	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 60.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
 }
 
@@ -430,5 +455,11 @@ const ABILITIES := {
 	"grapple": {"name": "Spring Hook", "key": "F", "cooldown": 7.0, "missCooldown": 1.0, "range": 48.0, "speed": 27.0, "maxTime": 2.4},
 	"cloak": {"name": "Cloak", "key": "Z", "maxActive": 15.0, "baseCooldown": 5.0, "revealDistance": 2.5},
 	"shield": {"name": "Mesh Shield", "key": "X", "cooldown": 15.0, "duration": 7.0, "hp": 260.0, "width": 2.8, "height": 2.2},
+	## Heavy: throws a chain claw along your aim; an enemy it catches (within `range`) takes `damage` and is yanked
+	## to about `stop` metres in front of you. A miss only costs `missCooldown`.
+	"winch": {"name": "Winch Claw", "key": "Q", "cooldown": 12.0, "missCooldown": 2.5, "range": 20.0, "damage": 10.0, "stop": 2.4, "speed": 24.0},
+	## Heavy: charge forward for `duration` s, ploughing through walls and props (`pieceDamage` to every piece in
+	## the way) and bowling over enemies in front (`damage`, thrown back).
+	"rush": {"name": "Wrecking Rush", "key": "Q", "cooldown": 10.0, "duration": 0.9, "speed": 14.0, "damage": 35.0, "pieceDamage": 500.0, "knockback": 9.0},
 }
-const ABILITY_ORDER := ["dash", "grapple", "cloak", "shield"]
+const ABILITY_ORDER := ["dash", "grapple", "cloak", "shield", "winch", "rush"]

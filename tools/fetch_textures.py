@@ -4,7 +4,8 @@
     python tools/fetch_textures.py wood_floor ... # just these
 
 Sets marked "grey" also get a greyscale albedo normalised to a light mid-tone (<id>_grey.jpg) so the game can tint
-one scan to any colour. Already-downloaded files are skipped. Poly Haven assets are CC0 (public domain).
+one scan to any colour. Already-downloaded files are skipped; .import files are written for
+new images (then run `godot --headless --path . --import`). Poly Haven assets are CC0 (public domain).
 """
 import io
 import json
@@ -34,6 +35,18 @@ SETS = {
     "knitted_fleece": True,
     "rock_04": False,
     "metal_plate": True,
+    # toy city
+    "asphalt_02": False,
+    "concrete_pavers": False,
+    "leafy_grass": False,
+    "plastered_wall": True,
+    "tarred_gravel": False,
+    # restored reels (model Rome)
+    "marble_01": False,
+    "large_sandstone_blocks_01": False,
+    "clay_roof_tiles_02": False,
+    "cobblestone_floor_01": False,
+    "coast_sand_01": False,
 }
 
 
@@ -71,8 +84,38 @@ def fetch(tid: str, grey: bool) -> None:
             print("  %s grey" % tid)
 
 
+IMPORT = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/normal_map=%d
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+process/fix_alpha_border=true
+detect_3d/compress_to=0
+"""
+
+
+def write_imports(tid: str) -> None:
+    """VRAM-compressed, mipmapped import settings (normal-map mode for _nor); `godot --import` finishes them."""
+    out = os.path.join(ROOT, tid)
+    for f in os.listdir(out):
+        if f.endswith(".jpg") and not os.path.exists(os.path.join(out, f + ".import")):
+            with open(os.path.join(out, f + ".import"), "w", newline="\n") as fh:
+                fh.write(IMPORT % (1 if f.endswith("_nor.jpg") else 2))
+
+
 if __name__ == "__main__":
     ids = sys.argv[1:] or list(SETS)
     for t in ids:
         print(t)
         fetch(t, SETS.get(t, False))
+        write_imports(t)
+    print("now run: godot --headless --path . --import")

@@ -189,6 +189,8 @@ func fx_hooks(debris: Debris, fx: Effects, audio: AudioEngine) -> void:
 
 
 static func _color_of(mat: Material) -> Color:
+	if mat.has_meta("chunk"):
+		return mat.get_meta("chunk")
 	if mat is BaseMaterial3D:
 		return (mat as BaseMaterial3D).albedo_color
 	return Color(0.8, 0.8, 0.8)

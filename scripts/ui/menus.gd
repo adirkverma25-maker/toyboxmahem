@@ -13,6 +13,8 @@ const ABILITY_INFO := {
 	"grapple": {"short": "Hook", "desc": "Pull yourself to a spot up to 48 m away, up and over ledges. 7 s cooldown."},
 	"cloak": {"short": "Cloak", "desc": "Invisible beyond 2.5 m for up to 15 s. Press again to drop it. Firing drops it."},
 	"shield": {"short": "Shield", "desc": "Wall that stops 260 enemy damage for 7 s. 15 s cooldown."},
+	"winch": {"short": "Winch", "desc": "Chain claw up to 20 m: an enemy it catches takes 10 and is yanked right up to you. 12 s cooldown (2.5 s on a miss)."},
+	"rush": {"short": "Rush", "desc": "Charge forward, smashing through walls and bowling over enemies in the way (35 each). 10 s cooldown."},
 }
 const MODE_TAGS := {"ffa": "15 toys, everyone for themselves", "tdm": "4 vs 4", "takeover": "4 vs 4, moving objective", "conquest": "3 vs 3 vs 3, six sectors"}
 
@@ -609,13 +611,18 @@ func collection(back_to: String) -> void:
 	wallet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tr.add_child(wallet)
 	v.add_child(tr)
-	v.add_child(UI.para("Pick a class, then one ability, one gadget and one weapon: a blaster or your class's melee weapon (Lights: Toy Sword, Mediums: Toy Spear)." + (" Changes apply the next time you respawn." if back_to == "pause" else "")))
+	v.add_child(UI.para("Pick a class, then one ability, one gadget and one weapon: a blaster or your class's melee weapon (Lights: Toy Sword, Mediums: Toy Spear, Heavies: Toy Pickaxe)." + (" Changes apply the next time you respawn." if back_to == "pause" else "")))
 	# class
 	var cls := Loadout.cls()
-	var crow := UI.grid(2, 10, 10)
+	var crow := UI.grid(3, 10, 10)
+	var class_sub := {
+		"light": "fast: Dash or Spring Hook, grenades, Toy Sword",
+		"medium": "all-round: Mesh Shield or Cloak, turret, heals, Toy Spear",
+		"heavy": "big and slow: Winch Claw or Wrecking Rush, mines, Barricade, Toy Pickaxe",
+	}
 	for c in Cfg.CLASS_ORDER:
 		var cd: Dictionary = Cfg.CLASSES[c]
-		var sub := "%d health, %s" % [cd.health, "faster: Dash or Spring Hook, grenades, Toy Sword" if c == "light" else "slower and tougher: Mesh Shield or Cloak, mines, Toy Spear or Pickaxe"]
+		var sub := "%d health, %s" % [cd.health, class_sub.get(c, "")]
 		crow.add_child(UI.choice(cd.name.to_upper(), sub, c == cls, func():
 			Loadout.set_cls(c)
 			selected_weapon = Loadout.gun()

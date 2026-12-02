@@ -87,6 +87,34 @@ static func try_grapple(a: Actor, dir: Vector3, now: float, deps: Dictionary):
 	return anchor
 
 
+## Winch Claw (Heavy): chain along `dir`; a caught enemy is yanked in front of you. A miss is a short cooldown.
+static func try_winch(a: Actor, now: float, deps: Dictionary, dir: Vector3) -> bool:
+	if not a.alive or not a.has("winch") or now < a.winch_ready_at or a.grapple != null or a.zip != null:
+		return false
+	var cfg: Dictionary = Cfg.ABILITIES.winch
+	var caught = deps.combat.winch(a, dir)
+	a.winch_ready_at = now + (float(cfg.cooldown) if caught else float(cfg.missCooldown))
+	deps.audio.grapple(_src(a), caught != null)
+	return true
+
+
+## Wrecking Rush (Heavy): charge the way you face.
+static func try_rush(a: Actor, now: float, deps: Dictionary) -> bool:
+	if not a.alive or not a.has("rush") or now < a.rush_ready_at or a.grapple != null or a.zip != null or a.rush_t > 0:
+		return false
+	var cfg: Dictionary = Cfg.ABILITIES.rush
+	a.rush_ready_at = now + float(cfg.cooldown)
+	a.rush_t = float(cfg.duration)
+	a.rush_dir = Vector3(-sin(a.yaw), 0, -cos(a.yaw))
+	a.rush_hit = {}
+	a.rush_smash_at = 0.0
+	a.dashing = false
+	a.sliding = false
+	a.reveal_at = now
+	deps.audio.dash(_src(a))
+	return true
+
+
 ## Cloak toggle.
 static func try_cloak(a: Actor, now: float, deps: Dictionary) -> bool:
 	if not a.alive or (not a.has("cloak") and not a.cloaked):

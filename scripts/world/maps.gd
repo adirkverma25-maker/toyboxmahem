@@ -1,24 +1,24 @@
 class_name Maps
 ## The three maps: builder, background life, jump pads + ziplines, objective spots, sky.
 
-const MAP_ORDER := ["bedroom", "backyard", "toycity"]
+const MAP_ORDER := ["bedroom", "rome", "toycity"]
 
 
 static func get_map(id: String) -> Dictionary:
 	match id:
-		"backyard":
+		"rome":
 			return {
-				"id": "backyard", "name": "Sandbox Showdown",
-				"blurb": "A sunny backyard: sand castle in the middle, picnic table, back porch, kiddie pool, flower garden, dump truck, and a play tower with a slide.",
-				"loading": "Mowing the lawn",
-				"build": ArenaBackyard.build,
-				"ambient": func(_arena, _phys, _fx, _audio): return YardAmbient.new(),
-				"pads": ArenaBackyard.PADS, "zips": ArenaBackyard.ZIPS,
-				"hillSites": ArenaBackyard.HILL_SITES.duplicate(true), "sectors": ArenaBackyard.sectors(), "homes": ArenaBackyard.HOMES.duplicate(),
-				"highY": 6.4, "blockDrops": false,
-				"sky": {"background": "#8fd0ff", "fog": ["#bfe6ff", 120.0, 420.0], "env": 0.5, "exposure": 0.8, "hemi": ["#cfe9ff", "#6f9b52", 0.85]},
-				"menuCam": {"r": 22.0, "h": 12.0},
-				"ffaIntro": "Seven toys start up high: on the picnic table, the porch and the play tower.",
+				"id": "rome", "name": "Restored Reels",
+				"blurb": "New. A film studio's tabletop model of ancient Rome: a temple over the forum, a Colosseum you can fight inside, an aqueduct, tall insulae, the baths and a basilica, linked by jump pads and ziplines.",
+				"loading": "Restoring the reels",
+				"build": ArenaRome.build,
+				"ambient": func(_arena, _phys, _fx, audio): return RomeAmbient.new(audio),
+				"pads": ArenaRome.PADS, "zips": ArenaRome.ZIPS,
+				"hillSites": ArenaRome.HILL_SITES.duplicate(true), "sectors": ArenaRome.sectors(), "homes": ArenaRome.HOMES.duplicate(),
+				"highY": 8.0, "blockDrops": false,
+				"sky": {"background": "#3a3530", "fog": ["#4a433b", 120.0, 320.0], "env": 0.5, "exposure": 0.95, "hemi": ["#fff0d8", "#8a6f52", 0.9]},
+				"menuCam": {"r": 34.0, "h": 30.0},
+				"ffaIntro": "Seven toys start up high: on the insulae, the baths and the basilica. Jump pads and ziplines get you up there.",
 			}
 		"toycity":
 			return {
@@ -72,4 +72,6 @@ static func _bedroom_sectors() -> Array:
 ## The map chosen in the menu (maps are built once per load; changing it rebuilds the world).
 static func selected() -> Dictionary:
 	var id: String = Settings.get_v("map")
+	if id == "backyard":
+		id = "rome"  # Restored Reels replaced the backyard in 2.0
 	return get_map(id if MAP_ORDER.has(id) else "bedroom")

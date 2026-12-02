@@ -2,7 +2,7 @@
 
 # Toybox Mayhem
 
-A first-person arena shooter where living toys battle across a kid's bedroom, the backyard sandbox and a tabletop Toy City. Play against bots, or online with up to 8 friends.
+A first-person arena shooter where living toys battle across a kid's bedroom, a tabletop Toy City and Restored Reels (a film studio's model of ancient Rome). Play against bots, or online with up to 8 friends.
 
 **[⬇ Download for Windows (ToyboxMayhem-Setup.exe)](https://github.com/adirkverma25-maker/toyboxmahem/releases/latest/download/ToyboxMayhem-Setup.exe)**
 
@@ -54,18 +54,22 @@ Walls, cover and glass can be shot and blown apart: blast your own way into a bu
 
 Pick a class in **Loadout**:
 
-- **Light:** 100 health and faster. Blasters: Foam Fury, Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Starlight Zapper, Plasti-9, Tumbleweed (a burst pistol: three shells of three bullets, loaded by hand), or the Toy Sword instead. Ability: Wind-Up Dash or Spring Hook. Gadget: Frag Grenade, Pyro Grenade, Flashbang, Glitch Jug, Portal or Launch Pad.
-- **Medium:** 150 health but slower. Blasters: Brickbreaker, Popcorn Popper, Crayon Cannon, Jack-in-the-Blaster, Walloper, Sizzler (a burning shotgun), Pebble Pinger (a quick slingshot), or the Toy Spear or Toy Pickaxe instead. Ability: Mesh Shield or Cloak. Gadget: Explosive Mine, Pyro Mine, Turret or Health Infuser.
+- **Light:** 100 health and fast. Blasters: Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Plasti-9, Tumbleweed (a burst pistol: three shells of three bullets, loaded by hand), or the Toy Sword instead. Ability: Wind-Up Dash or Spring Hook. Gadget: Frag Grenade, Flashbang, Glitch Jug, Portal or Launch Pad.
+- **Medium:** 150 health. Blasters: Brickbreaker, Popcorn Popper, Jack-in-the-Blaster, Pebble Pinger (a quick slingshot), Starlight Zapper, or the Toy Spear instead. Ability: Mesh Shield or Cloak. Gadget: Explosive Mine, Pyro Grenade, Turret or Health Infuser.
+- **Heavy:** 220 health, big and slow. Blasters: Foam Fury, Walloper, Crayon Cannon, Sizzler (a burning shotgun), or the Toy Pickaxe instead. Ability: Winch Claw (a chain that hooks an enemy up to 20 m away and yanks them right up to you) or Wrecking Rush (charge through walls, bowling over anyone in the way). Gadget: Pyro Mine, Glitch Mine, Sticky Bomb or Barricade.
 
 You carry one weapon, one ability and one gadget. Your weapon and gadget sit in two slots (bottom right): switch with **1** / **2**, the **mouse wheel** or **F** (gadget). With the gadget out, hold fire to aim and let go to throw.
 
-**Toy Pickaxe** (a Medium melee weapon): 60 a hit, breaks a wall in two hits.
+**Toy Pickaxe** (the Heavy's melee weapon): 60 a hit, breaks a wall in two hits.
 
 **Gadgets:**
 
 - **Frag Grenade / Explosive Mine:** big blast that blows a hole in the wall it hits.
 - **Pyro Grenade / Pyro Mine:** leaves the ground burning.
 - **Flashbang:** whites out the screen of every enemy who sees it.
+- **Sticky Bomb:** sticks to a wall or floor and blows 2 seconds later, tearing through walls.
+- **Glitch Mine:** a mine that glitches enemies who walk near it (half speed, no abilities or gadgets).
+- **Barricade:** a big hex-wire wall that soaks 500 damage from enemies for 20 seconds; your team shoots through it.
 - **Glitch Jug:** takes 25 health from every enemy it catches, halves their speed, stops their abilities and gadgets for a few seconds, and shakes their screen hard.
 - **Portal:** first use marks the spot you aim at; use it again to open a portal. It works both ways: walk into either end and you come out of the other.
 - **Launch Pad:** a springy pad that throws anyone who steps on it about 9 m up.

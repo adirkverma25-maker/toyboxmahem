@@ -78,25 +78,29 @@ static func E(x: float, y: float, z: float) -> Basis:
 # ------------------------------------------------------------------ textures
 ## The painted baseboard of the whole model: grass flock, roads, pavements, plaza, park paths, parking bays,
 ## market square and the railway ballast. One texture over the 68 x 68 m table (north = top).
-static func baseboard_texture() -> Texture2D:
+## splat=true draws the same layout as a splat map for Real.ground (red = asphalt, green = paving, blue = grass,
+## black = keep the paint: road lines, plaza rings, ballast, ponds).
+static func baseboard_texture(splat := false) -> Texture2D:
 	var S := 1024.0
-	return Tex.make("toycity:board", 1024, 1024, func(ci: CanvasItem):
+	return Tex.make("toycity:board" + (":splat" if splat else ""), 1024, 1024, func(ci: CanvasItem):
 		var k := S / 68.0
 		var R := func(x0: float, z0: float, x1: float, z1: float, col: Color) -> void:
 			ci.draw_rect(Rect2((x0 + 34) * k, (z0 + 34) * k, (x1 - x0) * k, (z1 - z0) * k), col)
 		var P := func(x: float, z: float) -> Vector2: return Vector2((x + 34) * k, (z + 34) * k)
-		var grass := Color("#86b95b")
-		var road := Color("#50545c")
-		var walk := Color("#d9d0c1")
-		var line := Color("#f5f1e6")
+		var K := Color.BLACK
+		var grass := Color.BLUE if splat else Color("#86b95b")
+		var road := Color.RED if splat else Color("#50545c")
+		var walk := Color.GREEN if splat else Color("#d9d0c1")
+		var line := K if splat else Color("#f5f1e6")
 		ci.draw_rect(Rect2(0, 0, S, S), grass)
 		# flock speckle
-		var r := U.seeded(91)
-		for i in 2600:
-			var c := Color("#6fa34a") if i % 2 else Color("#9ccc6c")
-			ci.draw_rect(Rect2(r.next() * S, r.next() * S, 3, 3), c)
+		if not splat:
+			var r := U.seeded(91)
+			for i in 2600:
+				var c := Color("#6fa34a") if i % 2 else Color("#9ccc6c")
+				ci.draw_rect(Rect2(r.next() * S, r.next() * S, 3, 3), c)
 		# railway ballast ring
-		R.call(-31.6, -31.6, 31.6, 31.6, Color("#8d7b68"))
+		R.call(-31.6, -31.6, 31.6, 31.6, K if splat else Color("#8d7b68"))
 		R.call(-29.4, -29.4, 29.4, 29.4, grass)
 		# ring road with a pavement on the inside
 		R.call(-29.2, -29.2, 29.2, 29.2, road)
@@ -124,12 +128,12 @@ static func baseboard_texture() -> Texture2D:
 				R.call(o, s * 8.6 - 0.9, o + 0.55, s * 8.6 + 0.9, line)
 				R.call(s * 8.6 - 0.9, o, s * 8.6 + 0.9, o + 0.55, line)
 		# plaza: paved circle with a ring pattern
-		ci.draw_circle(P.call(0, 0), 7.6 * k, Color("#e3d3b0"))
-		ci.draw_arc(P.call(0, 0), 7.2 * k, 0, TAU, 64, Color("#c9b48a"), 4)
-		ci.draw_arc(P.call(0, 0), 5.0 * k, 0, TAU, 64, Color("#c9b48a"), 3)
+		ci.draw_circle(P.call(0, 0), 7.6 * k, walk if splat else Color("#e3d3b0"))
+		ci.draw_arc(P.call(0, 0), 7.2 * k, 0, TAU, 64, K if splat else Color("#c9b48a"), 4)
+		ci.draw_arc(P.call(0, 0), 5.0 * k, 0, TAU, 64, K if splat else Color("#c9b48a"), 3)
 		for i in 16:
 			var a := float(i) / 16 * TAU
-			ci.draw_line(P.call(cos(a) * 3.6, sin(a) * 3.6), P.call(cos(a) * 7.2, sin(a) * 7.2), Color("#d2bf97"), 2)
+			ci.draw_line(P.call(cos(a) * 3.6, sin(a) * 3.6), P.call(cos(a) * 7.2, sin(a) * 7.2), K if splat else Color("#d2bf97"), 2)
 		# pavements round the buildings
 		for b in BUILDINGS.values():
 			R.call(b.x0 - 1.2, b.z0 - 1.2, b.x1 + 1.2, b.z1 + 1.2, walk)
@@ -140,20 +144,21 @@ static func baseboard_texture() -> Texture2D:
 			R.call(x, -24.6, x + 0.15, -20.4, line)
 			R.call(x, -17.2, x + 0.15, -12.9, line)
 		# park (NE): darker lawn and a winding path
-		R.call(11.5, -25.0, 25.0, -12.5, Color("#6aa84f"))
+		R.call(11.5, -25.0, 25.0, -12.5, grass if splat else Color("#6aa84f"))
 		var path := PackedVector2Array()
 		for i in 21:
 			var t := float(i) / 20
 			path.append(P.call(11.5 + t * 13.5, -18.8 + sin(t * 6) * 2.2))
-		ci.draw_polyline(path, Color("#d8c8a0"), 1.6 * k)
-		ci.draw_circle(P.call(21, -21.5), 2.0 * k, Color("#5aa9e6"))
+		ci.draw_polyline(path, K if splat else Color("#d8c8a0"), 1.6 * k)
+		ci.draw_circle(P.call(21, -21.5), 2.0 * k, K if splat else Color("#5aa9e6"))
 		# market square (S)
-		R.call(-9.5, 13.0, 9.5, 25.0, Color("#cdbb9c"))
-		for i in 9:
-			for j in 6:
-				if (i + j) % 2 == 0:
-					R.call(-9.5 + i * 2.11, 13 + j * 2, -9.5 + i * 2.11 + 2.11, 15 + j * 2, Color("#c2ae8c"))
-	, {"placeholder": Color("#86b95b")})
+		R.call(-9.5, 13.0, 9.5, 25.0, walk if splat else Color("#cdbb9c"))
+		if not splat:
+			for i in 9:
+				for j in 6:
+					if (i + j) % 2 == 0:
+						R.call(-9.5 + i * 2.11, 13 + j * 2, -9.5 + i * 2.11 + 2.11, 15 + j * 2, Color("#c2ae8c"))
+	, {"placeholder": Color.BLACK if splat else Color("#86b95b")})
 
 
 ## One 3 x 3 m facade bay: wall, a framed window with a sill (or a shop window for ground floors).
@@ -320,13 +325,14 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 	var WT := 0.4  # wall thickness
 	var SL := 0.3  # floor slab thickness
 	var LANE := 1.8  # staircase lane width
-	var wall := Mats.textured(facade_texture(key, d.wall, d.win, d.trim, false, true), 0.7)
-	var shop := Mats.textured(facade_texture(key, d.wall, d.win, d.trim, true, true), 0.6)
-	var trim := Mats.plastic(d.trim, {"rough": 0.4})
-	var roof_m := Mats.std("#8d99ae", 0.9)
-	var floor_m := Mats.textured(Tex.wood("floor"), 0.6, d.floor)
-	var stair_m := Mats.plastic(d.floor, {"rough": 0.6, "clearcoat": 0.1})
-	var tread_m := Mats.plastic("#3d405b", {"rough": 0.7, "clearcoat": 0.0})
+	var mats: Dictionary = d.get("mats", {})
+	var wall: Material = mats.get("wall", Real.mat("plastered_wall", {"grey": true, "tint": d.wall, "scale": 3.0, "vc": true}))
+	var shop: Material = mats.get("shop", wall)
+	var trim: Material = mats.get("trim", Real.mat("white_plaster_02", {"grey": true, "tint": d.trim, "scale": 2.0, "rough": 0.75, "vc": true}))
+	var roof_m: Material = mats.get("roof", Real.mat("tarred_gravel", {"scale": 4.0}))
+	var floor_m: Material = mats.get("floor", Real.mat("wood_floor", {"scale": 6.0, "tint": d.floor, "vc": true}))
+	var stair_m: Material = mats.get("stair", Mats.plastic(d.floor, {"rough": 0.6, "clearcoat": 0.1}))
+	var tread_m: Material = mats.get("tread", Mats.plastic("#3d405b", {"rough": 0.7, "clearcoat": 0.0}))
 	# ground footprint: set back on the arcade side
 	var gx0 := x0
 	var gx1 := x1
@@ -520,7 +526,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	leaf.set_meta("flat", true)
 	var leaf2 := Mats.plastic("#57b846", {"rough": 0.6, "clearcoat": 0.1})
 	leaf2.set_meta("flat", true)
-	var stone := Mats.std("#d6ccc2", 0.8)
+	var stone := Real.mat("marble_01", {"scale": 3.0})
 	var pole := Mats.metal("#3d405b", 0.4)
 	var lamp_glow := Mats.glow("#fff3c4", 2.5)
 	var wood: StandardMaterial3D = M.desk
@@ -528,10 +534,10 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	# ---------------------------------------------------------------- THE TABLE
 	# play surface (painted baseboard) and the table around it
 	B.box([-37, -1.5, -37], [37, 0, 37], wood, "wood", {"visual": false})
-	var board := Mats.textured(baseboard_texture(), 0.85)
-	var bp := Geo.plane(68, 68).mesh_instance(board, Vector3(0, 0.005, 0), Basis(Vector3.RIGHT, -PI / 2))
-	bp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(bp)
+	var board := Real.ground(baseboard_texture(), baseboard_texture(true), [
+		{"id": "asphalt_02", "scale": 5.0}, {"id": "concrete_pavers", "scale": 2.4, "tint": "#f2ece2"}, {"id": "leafy_grass", "scale": 4.0},
+	], Rect2(-34, -34, 68, 68))
+	root.add_child(Real.ground_mesh(Rect2(-34, -34, 68, 68), 0.005, board))
 	B.box([-37, -1.5, -37], [37, -0.02, 37], wood, "", {"tile": 1.0 / 10})
 	# raised wooden lip round the edge, then invisible walls
 	for e in [[[-34.6, 0, -34.6], [34.6, 0.5, -34.0]], [[-34.6, 0, 34.0], [34.6, 0.5, 34.6]], [[-34.6, 0, -34.0], [-34.0, 0.5, 34.0]], [[34.0, 0, -34.0], [34.6, 0.5, 34.0]]]:
@@ -544,8 +550,8 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
 			B.box([sx * 33 - 2.5, -46, sz * 33 - 2.5], [sx * 33 + 2.5, -1.5, sz * 33 + 2.5], wood, "", {"cast": false})
-	B.box([-160, -47, -160], [160, -46, 160], Mats.textured(Tex.wood("floor"), 0.6), "", {"tile": 1.0 / 24, "cast": false})
-	var room_wall := Mats.std("#e9dfcf", 0.95)
+	B.box([-160, -47, -160], [160, -46, 160], Real.mat("wood_floor", {"scale": 14.0}), "", {"cast": false})
+	var room_wall := Real.mat("painted_plaster_wall", {"grey": true, "tint": "#e9dfcf", "scale": 12.0})
 	B.box([-160, -46, -121], [160, 80, -120], room_wall, "", {"cast": false})
 	B.box([-160, -46, 120], [160, 80, 121], room_wall, "", {"cast": false})
 	B.box([-121, -46, -120], [-120, 80, 120], room_wall, "", {"cast": false})
@@ -629,8 +635,8 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	_ac_unit(B, [-23.5, ab.roof, 14.2], 0)
 	# fire station: hose tower, big door frames on the open (east) side, a fire engine inside
 	var fb: Dictionary = BUILDINGS.firestation
-	B.box([-25, fb.roof, -10], [-22, 12, -7], Mats.textured(facade_texture("hose", fb.wall, fb.win, fb.trim), 0.7), "wood", {"tile": 1.0 / 3})
-	B.box([-25.2, 12, -10.2], [-21.8, 12.4, -6.8], Mats.std("#8d99ae", 0.9), "wood")
+	B.box([-25, fb.roof, -10], [-22, 12, -7], Real.mat("plastered_wall", {"grey": true, "tint": fb.wall, "scale": 3.0, "vc": true}), "wood")
+	B.box([-25.2, 12, -10.2], [-21.8, 12.4, -6.8], Real.mat("tarred_gravel", {"scale": 4.0}), "wood")
 	root.add_child(Geo.plane(7, 1.3).mesh_instance(sign_mat("FIRE STATION", "#f8f9fa", "#d62828"), Vector3(fb.x1 + 0.13, 4.9, -4), Basis(Vector3.UP, PI / 2)))
 	# fire engine (cover in the garage)
 	B.box([-20.5, 0.4, -7.5], [-16.3, 2.4, -5.2], red, "plastic", {"round": 0.2})

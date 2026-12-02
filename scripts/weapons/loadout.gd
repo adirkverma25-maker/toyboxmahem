@@ -17,6 +17,7 @@ static func _prog() -> Node:
 const DEFAULTS := {
 	"light": {"gun": "plasti9", "abilities": ["dash"], "gadget": "fragGrenade"},
 	"medium": {"gun": "jackBlaster", "abilities": ["shield"], "gadget": "explosiveMine"},
+	"heavy": {"gun": "foamFury", "abilities": ["winch"], "gadget": "pyroMine"},
 }
 
 
@@ -26,6 +27,8 @@ static func _data() -> Dictionary:
 	var raw := str(Settings.get_v("loadouts"))
 	var d = JSON.parse_string(raw) if raw != "" else null
 	if d is Dictionary and d.has("light") and d.has("medium"):
+		if not d.has("heavy"):
+			_add_heavy(d)
 		return d
 	d = DEFAULTS.duplicate(true)
 	var old_gun := str(Settings.get_v("primary"))
@@ -46,6 +49,34 @@ static func _data() -> Dictionary:
 	if str(Settings.get_v("class")) == "":
 		Settings.set_v("class", c)
 	return d
+
+
+## 2.0 added the Heavy and moved things between classes: picks that changed class follow their weapon (Walloper,
+## Crayon Cannon, Sizzler, Foam Fury and the Pickaxe are Heavy now, Starlight Zapper and Pyro Grenade Medium,
+## Pyro Mine Heavy). If your class's weapon left it, you become a Heavy (or Medium) with that weapon.
+static func _add_heavy(d: Dictionary) -> void:
+	d.heavy = DEFAULTS.heavy.duplicate(true)
+	var cur := str(Settings.get_v("class"))
+	for c in ["light", "medium"]:
+		var g := str(d[c].get("gun", ""))
+		if g != "" and not weapons(c).has(g):
+			var to: String = Cfg.class_of_gun(g) if Cfg.WEAPONS.has(g) or Cfg.MELEE.has(g) else c
+			if Cfg.MELEE.has(g):
+				to = "heavy" if (Cfg.CLASSES.heavy.melees as Array).has(g) else c
+			if to != c:
+				d[to].gun = g
+				if cur == c:
+					cur = to
+			d[c].gun = DEFAULTS[c].gun
+		var gd := str(d[c].get("gadget", ""))
+		if gd != "" and not (Cfg.CLASSES[c].gadgets as Array).has(gd):
+			for c2 in Cfg.CLASS_ORDER:
+				if (Cfg.CLASSES[c2].gadgets as Array).has(gd):
+					d[c2].gadget = gd
+			d[c].gadget = DEFAULTS[c].gadget
+	Settings.set_v("loadouts", JSON.stringify(d))
+	if cur != str(Settings.get_v("class")) and Cfg.CLASSES.has(cur):
+		Settings.set_v("class", cur)
 
 
 static func _save(d: Dictionary) -> void:

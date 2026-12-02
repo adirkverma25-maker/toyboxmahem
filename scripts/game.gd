@@ -246,6 +246,9 @@ func _autotest() -> void:
 			shots = a.trim_prefix("--shots=")
 		elif a.begins_with("--screen="):
 			screen = a.trim_prefix("--screen=")
+	# automated test runs ignore the real keyboard, mouse and controller (someone using the PC would steer the toy)
+	if m != "" or (screen != "" and screen not in ["padtest", "play", "loadout", "settings", "controls", "login", "main", "resume"] and not screen.begins_with("loadout")):
+		Engine.set_meta("dev_noinput", true)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--online="):
 			_online_test(a.trim_prefix("--online="), m if m != "" else "ffa", secs, shots)
@@ -296,15 +299,16 @@ func _autotest() -> void:
 		get_tree().quit()
 		return
 	if screen == "interiors":
-		# every Toy City building: walkable floor on each storey, and a walking route street -> door -> stairs -> roof
+		# every Toy City / Restored Reels building: walkable floor on each storey, and a walking route street -> door -> stairs -> roof
 		await get_tree().create_timer(1.0).timeout
 		start_match("normal", "training")
 		while match_.phase != "playing":
 			await get_tree().process_frame
 		var bad := 0
 		var shot_i := 0
-		for key in ArenaToyCity.BUILDINGS:
-			var d: Dictionary = ArenaToyCity.BUILDINGS[key]
+		var blds: Dictionary = ArenaRome.BUILDINGS if Maps.selected().id == "rome" else ArenaToyCity.BUILDINGS
+		for key in blds:
+			var d: Dictionary = blds[key]
 			var levels := [0.0, 3.6]
 			var n_up := maxi(1, floori((d.roof - 3.6) / 3.0))
 			for k in range(1, n_up):
@@ -415,7 +419,7 @@ func _autotest() -> void:
 			var ok := took_off and miss < 2.0 and absf(dy) < 0.8
 			if not ok:
 				bad += 1
-			print("[traversal] pad %d %s: landed %s target %s (off %.2f m, dy %.2f)%s" % [i, "ok" if ok else "FAIL", pa.pos, pd.to, miss, dy, "" if took_off else " NO LAUNCH"])
+			print("[traversal] pad %d %s: landed %s target %s (off %.2f m, dy %.2f)%s%s" % [i, "ok" if ok else "FAIL", pa.pos, pd.to, miss, dy, "" if took_off else " NO LAUNCH", "" if pa.alive else " (player popped)"])
 			if shots != "" and i == 0:
 				_shot(shots + "/pad0.png")
 		for i in traversal.zips.size():
@@ -585,6 +589,16 @@ func _autotest() -> void:
 		if b.actor.alive and b.actor.pos.y < -1:
 			stuck += 1
 	print("[autotest] bots below the floor: %d" % stuck)
+	var mk := 0
+	var mb := 0
+	var gk := 0
+	for b in bots:
+		if b.melee_pref:
+			mb += 1
+			mk += b.actor.kills
+		else:
+			gk += b.actor.kills
+	print("[autotest] melee bots %d: %d pops (%.1f each); blaster bots %d: %d pops (%.1f each)" % [mb, mk, float(mk) / maxi(1, mb), bots.size() - mb, gk, float(gk) / maxi(1, bots.size() - mb)])
 	quit_to_menu()
 	await get_tree().process_frame
 	get_tree().quit()
@@ -1046,6 +1060,8 @@ func _assign_bot_classes(training: bool) -> void:
 	for i in bots.size():
 		var b: Bot = bots[i]
 		b.set_class("medium" if training else classes[i])
+		# about one bot in four fights with its class's melee weapon (bolder toys more often)
+		b.melee_pref = not training and randf() < 0.18 + b.personality.aggression * 0.14
 
 
 ## One class per bot (given each bot's team, -1 = no teams), alternating within each team from a random start.
@@ -1054,8 +1070,8 @@ static func assign_bot_classes(teams: Array) -> Array:
 	var next := {}
 	for t in teams:
 		if not next.has(t):
-			next[t] = randi() % 2
-		out.append(Cfg.CLASS_ORDER[next[t] % 2])
+			next[t] = randi() % Cfg.CLASS_ORDER.size()
+		out.append(Cfg.CLASS_ORDER[next[t] % Cfg.CLASS_ORDER.size()])
 		next[t] += 1
 	return out
 
@@ -1102,8 +1118,13 @@ func _respawn(a: Actor, initial := false, at = null) -> void:
 			a.weapon().equip(time, 0.3)
 	else:
 		var bot: Bot = bot_by_actor[a]
-		a.give_weapon(Bot.pick_bot_loadout(bot.personality, bot.cls), 0)
-		a.melee_held = false
+		if bot.melee_pref and not bot.passive:
+			a.weapons[0] = null
+			a.melee_held = true
+			a.melee_id = U.pick(Cfg.CLASSES[bot.cls].melees)
+		else:
+			a.give_weapon(Bot.pick_bot_loadout(bot.personality, bot.cls), 0)
+			a.melee_held = false
 		a.abilities = [] if bot.passive else Bot.pick_bot_abilities(bot.personality, bot.cls)
 		var gl := Loadout.gadgets_ready(bot.cls)
 		a.gadget = "" if bot.passive or gl.is_empty() else U.pick(gl)
@@ -1474,6 +1495,8 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 			intent.crouch_pressed = false
 		var was_dashing: bool = a.dashing
 		a.move(intent, dt, now, move_events)
+		if a.rush_t > 0:
+			combat.rush_tick(a)
 		if was_dashing and not a.dashing and dash_from.has(a):
 			fx.spring_trail(dash_from[a], a.pos, "#ffd23f" if a.is_player else a.def.accent)
 		a.tick(dt, now)
@@ -1562,6 +1585,8 @@ func _guest_tick(dt: float, real_dt: float, blocked: bool) -> void:
 			intent.crouch_pressed = false
 		var was_dashing := pa.dashing
 		pa.move(intent, dt, now, move_events)
+		if pa.rush_t > 0:
+			combat.rush_tick(pa)
 		if was_dashing and not pa.dashing and dash_from.has(pa):
 			fx.spring_trail(dash_from[pa], pa.pos, "#ffd23f")
 		pa.tick(dt, now)

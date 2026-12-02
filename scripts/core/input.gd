@@ -135,6 +135,8 @@ func _on_joy(device: int, connected: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if Engine.has_meta("dev_noinput"):
+		return
 	if event is InputEventKey:
 		var e := event as InputEventKey
 		var code := key_code(e)
@@ -297,6 +299,8 @@ func _release_pad() -> void:
 
 ## Read the gamepad. Call once at the start of every frame, before anything asks for input.
 func poll_pad() -> void:
+	if Engine.has_meta("dev_noinput"):
+		return
 	var p := _pad()
 	if p < 0:
 		if _pad_now.size() or move_x != 0 or look_x != 0:

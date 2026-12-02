@@ -448,6 +448,7 @@ func update(dt: float) -> void:
 	_update_fires(dt)
 	_update_burns(dt)
 	_update_deployed(dt)
+	_update_chains(dt)
 	# arrows stuck in walls fade away
 	var stuck_dirty := false
 	var stuck_top := 0
@@ -478,7 +479,7 @@ func update(dt: float) -> void:
 			if p.cfg.has("drill"):
 				# drilling: sparks, then the blast
 				boom = boom or p.arm <= 0
-				if randf() < 0.6:
+				if p.cfg.drill.get("sparks", true) and randf() < 0.6:
 					fx.glow.emit(p.pos + p.normal * 0.1, p.normal * U.rand(1, 3) + Vector3(U.rand(-1.5, 1.5), U.rand(0, 2), U.rand(-1.5, 1.5)), U.col(U.pick(["#ffd23f", "#ffb347", "#ffffff"])), U.rand(0.06, 0.12), U.rand(0.15, 0.3), {"gravity": 8})
 			elif p.arm <= 0 and not boom and p.shooter:
 				for o in actors.call():
@@ -492,8 +493,12 @@ func update(dt: float) -> void:
 				_hide(buf, p.idx)
 				continue
 			var blink := 1.0 if p.arm <= 0 and fmod(now, 1.0) < 0.12 else 0.0
+			if p.cfg.has("drill") and not p.cfg.drill.get("sparks", true):
+				# a sticky bomb: beeps faster as the fuse runs down
+				var rate := 2.0 + (1.0 - clampf(p.arm / float(p.cfg.drill.delay), 0, 1)) * 10.0
+				blink = 1.0 if fmod(now * rate, 1.0) < 0.35 else 0.0
 			_color(buf, p.idx, U.col(p.color).lerp(Color("#ff4d6d"), blink))
-			var spin := Basis(Vector3.FORWARD, now * 25.0) if p.cfg.has("drill") else Basis()
+			var spin := Basis(Vector3.FORWARD, now * 25.0) if p.cfg.has("drill") and p.cfg.drill.get("sparks", true) else Basis()
 			_write(buf, p.idx, Transform3D(_face(-p.normal if p.cfg.has("drill") else p.normal) * spin, p.pos))
 			top[p.visual] = maxi(top.get(p.visual, 0), p.idx + 1)
 			continue
@@ -553,7 +558,7 @@ func update(dt: float) -> void:
 				p.arm = cfg.drill.delay if cfg.has("drill") else cfg.mine.arm
 				p.life = cfg.drill.delay + 0.5 if cfg.has("drill") else cfg.mine.life
 				if cfg.has("drill"):
-					audio.impact("metal", p.pos, 1.5)
+					audio.impact("metal", p.pos, 1.5 if cfg.drill.get("sparks", true) else 0.8)
 			elif not world.is_empty():
 				p.pos = world.point
 				if cfg.has("explosion"):
@@ -762,6 +767,17 @@ func _deploy(owner: Actor, gid: String, origin: Vector3, dir: Vector3, auth: Str
 	var cfg: Dictionary = Cfg.GADGETS[gid]
 	if cfg.deploy == "portal":
 		_deploy_portal(owner, cfg, origin, dir, auth)
+		return
+	if cfg.deploy == "barricade":
+		# a big hex-wire wall a couple of steps ahead, facing where you look
+		var fl := Vector3(dir.x, 0, dir.z)
+		fl = fl.normalized() if fl.length() > 0.01 else Vector3.FORWARD
+		var yaw0 := atan2(-fl.x, -fl.z)
+		var p := owner.pos + fl * 2.0
+		var g: float = phys.ray_dist(Vector3(p.x, owner.pos.y + 1.2, p.z), Vector3.DOWN, 4, true)
+		p.y = owner.pos.y if g == INF else minf(owner.pos.y + 0.6, owner.pos.y + 1.2 - g)
+		barriers.deploy(owner, p, yaw0, cfg.colors.accent, now, {"kind": "barricade", "width": cfg.width, "height": cfg.height, "hp": cfg.hp, "duration": cfg.life, "keep": true})
+		audio.shield_up(p)
 		return
 	# one of each per toy: the old one folds away
 	for d in _deployed.duplicate():
@@ -1177,8 +1193,8 @@ func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vec
 	target.health -= amount - shield_dmg
 	target.last_damage_at = now
 	target.last_damage_weapon = weapon
-	if weapon == "glitchJug":
-		target.glitched_until = now + float(Cfg.GADGETS.glitchJug.explosion.glitch)
+	if Cfg.GADGETS.has(weapon) and Cfg.GADGETS[weapon].has("explosion") and Cfg.GADGETS[weapon].explosion.has("glitch"):
+		target.glitched_until = maxf(target.glitched_until, now + float(Cfg.GADGETS[weapon].explosion.glitch))
 	if weapon == "sizzler" and not _burn_tick and attacker and attacker != target:
 		_start_burn(target, attacker, point)
 	if weapon == "flashbang":
@@ -1273,3 +1289,111 @@ func clear() -> void:
 			_hide(b, i)
 		(_mm[k] as MultiMesh).buffer = b
 		(_mm[k] as MultiMesh).visible_instance_count = 0
+
+
+# ------------------------------------------------------------------ Heavy abilities
+var _chains: Array = []  # chain claw visuals: {from: Actor, to: Actor or null, end: Vector3, t, life}
+var _chain_mat: StandardMaterial3D
+
+
+## Winch Claw: the claw flies along `dir`; the first enemy within range (a little aim forgiveness) is hooked:
+## damage, then yanked to a couple of metres in front of us (a kick, so it works on guests' toys too).
+## Returns the toy caught, or null.
+func winch(attacker: Actor, dir: Vector3) -> Actor:
+	var cfg: Dictionary = Cfg.ABILITIES.winch
+	var eye := attacker.eye_pos()
+	attacker.reveal_at = now
+	attacker.spawn_protect_until = minf(attacker.spawn_protect_until, now)
+	var world := phys.raycast(eye, dir, cfg.range, true)
+	var wt: float = world.dist if not world.is_empty() else float(cfg.range)
+	var hit := _trace_actors(eye, dir, wt, attacker, 0.45)
+	var caught: Actor = hit.actor if not hit.is_empty() and attacker.is_enemy(hit.actor) else null
+	var end: Vector3 = eye + dir * (hit.t if caught else wt)
+	_chains.append({"from": attacker, "to": caught, "end": end, "t": 0.0, "life": 0.45 if caught else 0.3})
+	if caught == null:
+		return null
+	_auth = local_auth
+	var point: Vector3 = eye + dir * hit.t
+	apply_damage(caught, attacker, cfg.damage, false, point, "winch", dir)
+	# throw them in a low arc to just in front of us
+	var fwd := Vector3(dir.x, 0, dir.z).normalized()
+	var dest := attacker.pos + fwd * (float(cfg.stop) + 1.4)  # they skid the last bit
+	var flat := Vector3(dest.x - caught.pos.x, 0, dest.z - caught.pos.z)
+	var dist := flat.length()
+	var t := clampf(dist / float(cfg.speed), 0.18, 0.7)
+	var g: float = Cfg.MOVE.gravity
+	var vy := maxf(3.0, (dest.y - caught.pos.y + 0.5 * g * t * t) / t)
+	var v := flat / t
+	# cancel what they had, then the pull
+	_kick(caught, v.x - caught.vel.x, vy - caught.vel.y, v.z - caught.vel.z, vy)
+	fx.hit_spark(point, "#c0c0c0", false, true)
+	_auth = "full"
+	_flush_claims()
+	return caught
+
+
+## Wrecking Rush, every frame while it runs: walls and props in front break, enemies in front are bowled over
+## (once each per rush).
+func rush_tick(a: Actor) -> void:
+	var cfg: Dictionary = Cfg.ABILITIES.rush
+	var fwd := a.rush_dir
+	var front := a.pos + Vector3(0, 1.0, 0) + fwd * 0.9
+	_auth = local_auth
+	if destruction and now >= a.rush_smash_at:
+		a.rush_smash_at = now + 0.08
+		for e in destruction.blast_hits(front, 1.3, float(cfg.pieceDamage)):
+			_piece_hit(e.id, e.dmg, "blast", e.point, e.normal)
+	for o in actors.call():
+		if not o.alive or not a.is_enemy(o) or a.rush_hit.has(o.id):
+			continue
+		var to: Vector3 = o.pos - a.pos
+		if absf(to.y) > 1.6:
+			continue
+		var flat := Vector3(to.x, 0, to.z)
+		if flat.length() > 1.9 or (flat.length() > 0.3 and flat.normalized().dot(fwd) < 0.3):
+			continue
+		a.rush_hit[o.id] = true
+		apply_damage(o, a, cfg.damage, false, o.chest_pos(), "rush", fwd)
+		_kick(o, fwd.x * cfg.knockback, 4.0, fwd.z * cfg.knockback, 4.0)
+		fx.hit_spark(o.chest_pos(), "#ffd23f", false, true)
+		audio.punch(true, o.chest_pos())
+	_auth = "full"
+	_flush_claims()
+
+
+func _update_chains(dt: float) -> void:
+	if _chains.is_empty():
+		return
+	if _chain_mat == null:
+		_chain_mat = Mats.metal("#b8bec6", 0.3)
+	for c in _chains.duplicate():
+		c.t += dt
+		var from: Actor = c.from
+		if c.t >= c.life or from == null or not from.alive:
+			if c.has("node"):
+				(c.node as Node).queue_free()
+			_chains.erase(c)
+			continue
+		if not c.has("node"):
+			var mi := MeshInstance3D.new()
+			mi.mesh = Geo.cylinder(0.05, 0.05, 1.0, 6).to_mesh(_chain_mat)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			var claw := MeshInstance3D.new()
+			claw.mesh = Geo.cone(0.18, 0.35, 6).to_mesh(_chain_mat)
+			add_child(claw)
+			c.node = mi
+			c.claw = claw
+			c.node.tree_exiting.connect(func(): if is_instance_valid(claw): claw.queue_free())
+		var p0 := from.chest_pos() + from.forward() * 0.4
+		var to: Actor = c.to
+		var p1: Vector3 = to.chest_pos() if to and to.alive else c.end
+		# out, then back in on a miss
+		var k: float = minf(1.0, c.t / 0.12)
+		if to == null:
+			k = minf(1.0, c.t / 0.12) if c.t < 0.15 else maxf(0.0, 1.0 - (c.t - 0.15) / 0.15)
+		var tip := p0.lerp(p1, k)
+		var len := maxf(0.01, p0.distance_to(tip))
+		var mi2: MeshInstance3D = c.node
+		mi2.transform = Transform3D(Traversal._y_to((tip - p0) / len).scaled_local(Vector3(1, len, 1)), (p0 + tip) / 2)
+		(c.claw as MeshInstance3D).transform = Transform3D(Traversal._y_to((tip - p0) / len), tip)

@@ -53,6 +53,13 @@ var slide_ready_at := 0.0
 var _slide_buffer_at := -10.0
 var _slide_dir := Vector3.ZERO
 var dashing := false
+## Heavy: Wrecking Rush running (seconds left), its direction, who it already bowled over; Winch Claw cooldown
+var rush_t := 0.0
+var rush_dir := Vector3.FORWARD
+var rush_hit := {}
+var rush_smash_at := 0.0
+var rush_ready_at := 0.0
+var winch_ready_at := 0.0
 var dash_t := 0.0
 var dash_ready_at := 0.0
 var _dash_dir := Vector3.ZERO
@@ -313,6 +320,7 @@ func launch(v: Vector3) -> void:
 	grapple = null
 	_mantle = null
 	dashing = false
+	rush_t = 0.0
 	sliding = false
 	vel = v
 	grounded = false
@@ -328,6 +336,7 @@ func start_zip(line: int, ca: Vector3, cb: Vector3, t: float, dir: int, margin: 
 	grapple = null
 	_mantle = null
 	dashing = false
+	rush_t = 0.0
 	sliding = false
 	launched = false
 	zip = {"line": line, "a": ca, "b": cb, "d": (cb - ca) / len, "len": len, "t": t, "t0": margin / len, "t1": 1 - margin / len,
@@ -379,6 +388,7 @@ func start_grapple(anchor: Vector3, now: float) -> void:
 	grapple = {"anchor": anchor, "start": now, "check_at": now + 0.3, "check_dist": INF, "climbing": false}
 	grapple_ready_at = now + Cfg.ABILITIES.grapple.cooldown
 	dashing = false
+	rush_t = 0.0
 	sliding = false
 	grounded = false
 
@@ -443,6 +453,7 @@ func spawn(at: Vector3, y: float, now: float) -> void:
 	pitch = 0
 	sliding = false
 	dashing = false
+	rush_t = 0.0
 	crouching = false
 	crouch_t = 0
 	_set_half_height(Cfg.MOVE.standHalfHeight)
@@ -636,6 +647,17 @@ func move(intent: Intent, dt: float, now: float, ev: Dictionary = {}) -> void:
 
 	if grapple != null:
 		pass  # velocity already set by the hook
+	elif rush_t > 0:
+		rush_t -= dt
+		var rs: float = Cfg.ABILITIES.rush.speed * sm
+		# a little steering
+		if intent.wish.length_squared() > 0.01:
+			rush_dir = rush_dir.lerp(Vector3(intent.wish.x, 0, intent.wish.z).normalized(), 1.2 * dt).normalized()
+		vel.x = rush_dir.x * rs
+		vel.z = rush_dir.z * rs
+		if rush_t <= 0:
+			vel.x *= 0.4
+			vel.z *= 0.4
 	elif dashing:
 		dash_t -= dt
 		var sp: float = M.dashSpeed * sm
