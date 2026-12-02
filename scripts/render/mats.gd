@@ -157,34 +157,35 @@ class EnvMats:
 	var glass: StandardMaterial3D
 
 	func _init() -> void:
-		floor = Mats.textured(Tex.wood("floor"), 0.55)
-		desk = Mats.textured(Tex.wood("desk"), 0.45)
-		bed_wood = Mats.textured(Tex.wood("bed"), 0.5)
-		block_wood = Mats.textured(Tex.wood("block"), 0.55)
-		carpet = Mats.textured(Tex.carpet(), 0.97)
-		carpet.normal_enabled = true
-		carpet.normal_texture = Tex.fiber_bump(3, 8)
-		carpet.normal_scale = 0.8
-		blanket = Mats.textured(Tex.quilt("#6c8fe0", "#f2a65a"), 0.95)
+		# 2.0: real photo-scanned surfaces (Real, CC0 Poly Haven sets). The room is at toy scale (about 10x), so
+		# repeats are big: a floor plank here is a real plank seen by a 15 cm toy.
+		floor = Real.mat("wood_floor", {"scale": 9.0})
+		desk = Real.mat("oak_veneer_01", {"scale": 7.0})
+		bed_wood = Real.mat("fine_grained_wood", {"scale": 7.0})
+		block_wood = Real.mat("wood_table_001", {"scale": 4.0})
+		carpet = Real.surface(Mats.textured(Tex.carpet(), 0.97), "polar_fleece", 1.6, 1.0, 1.0)
+		blanket = Real.surface(Mats.textured(Tex.quilt("#6c8fe0", "#f2a65a"), 0.95), "cotton_jersey", 1.2, 0.9, 0.95)
 		blanket.cull_mode = BaseMaterial3D.CULL_DISABLED
-		sheet = Mats.fabric("#f4f1ea", 9, false, 0.4)
-		pillow = Mats.fabric("#ffe7ef", 10, false, 0.4)
-		pillow2 = Mats.fabric("#d9ecff", 10, false, 0.4)
-		cardboard = Mats.textured(Tex.cardboard(), 0.9)
-		cardboard_toys = Mats.textured(Tex.cardboard("TOYS"), 0.9)
-		cardboard_shoes = Mats.textured(Tex.cardboard("SHOES"), 0.9)
-		wallpaper = Mats.textured(Tex.wallpaper(), 0.9)
-		ceiling = Mats.std("#fbf6ee", 0.95)
-		trim = Mats.std("#fffaf0", 0.5)
-		closet_wall = Mats.std("#6f6a8a", 0.9)
-		fabric_a = Mats.fabric("#c0485a", 12)
-		fabric_b = Mats.fabric("#3f6fb0", 13)
-		fabric_c = Mats.fabric("#e8c35a", 14)
-		fabric_d = Mats.fabric("#5f9e6e", 15)
-		rock = Mats.std("#8d8478", 0.8)
+		sheet = Real.mat("rough_linen", {"grey": true, "tint": "#f4f1ea", "scale": 3.0})
+		pillow = Real.mat("cotton_jersey", {"grey": true, "tint": "#ffe7ef", "scale": 2.0})
+		pillow2 = Real.mat("cotton_jersey", {"grey": true, "tint": "#d9ecff", "scale": 2.0})
+		cardboard = Real.surface(Mats.textured(Tex.cardboard(), 0.9), "white_plaster_02", 2.0, 0.5, 0.9)
+		cardboard_toys = Real.surface(Mats.textured(Tex.cardboard("TOYS"), 0.9), "white_plaster_02", 2.0, 0.5, 0.9)
+		cardboard_shoes = Real.surface(Mats.textured(Tex.cardboard("SHOES"), 0.9), "white_plaster_02", 2.0, 0.5, 0.9)
+		wallpaper = Real.surface(Mats.textured(Tex.wallpaper(), 0.9), "painted_plaster_wall", 6.0, 0.7, 0.92)
+		ceiling = Real.surface(Mats.std("#fbf6ee", 0.95), "white_plaster_02", 8.0, 0.6)  # clean paint, plaster relief
+		trim = Real.mat("white_planks_clean", {"grey": true, "tint": "#fffaf0", "scale": 4.0, "rough": 0.7})
+		closet_wall = Real.mat("painted_plaster_wall", {"grey": true, "tint": "#6f6a8a", "scale": 8.0})
+		fabric_a = Real.mat("knitted_fleece", {"grey": true, "tint": "#c0485a", "scale": 2.0})
+		fabric_b = Real.mat("denim_fabric", {"grey": true, "tint": "#3f6fb0", "scale": 2.0})
+		fabric_c = Real.mat("cotton_jersey", {"grey": true, "tint": "#e8c35a", "scale": 2.0})
+		fabric_d = Real.mat("rough_linen", {"grey": true, "tint": "#5f9e6e", "scale": 2.0})
+		for f in [fabric_a, fabric_b, fabric_c, fabric_d]:
+			f.cull_mode = BaseMaterial3D.CULL_DISABLED
+		rock = Real.mat("rock_04", {"scale": 5.0})
 		rock.set_meta("flat", true)
 		paper = Mats.std("#fbf8ef", 0.85)
-		metal_steel = Mats.metal("#c9ced6", 0.3)
+		metal_steel = Real.mat("metal_plate", {"grey": true, "tint": "#c9ced6", "scale": 3.0, "metal": 1.0, "rough": 0.6})
 		glass = Mats.std("#d8f0ff", 0.05)
 		glass.albedo_color.a = 0.25
 		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

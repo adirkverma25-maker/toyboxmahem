@@ -10,7 +10,7 @@ A first-person arena shooter where living toys battle across a kid's bedroom, th
 
 ## Install
 
-You need Windows 10 or 11 (64-bit) and about 150 MB of space.
+You need Windows 10 or 11 (64-bit) and about 250 MB of space.
 
 1. Download **ToyboxMayhem-Setup.exe** from the link above, or from the [Releases page](https://github.com/adirkverma25-maker/toyboxmahem/releases/latest).
 2. Open the downloaded file.
@@ -97,6 +97,15 @@ You carry one weapon, one ability and one gadget. Your weapon and gadget sit in 
 | Pause | Esc | Menu |
 
 Every key can be changed in **Settings → Controls**.
+
+## Graphics
+
+**Settings → Graphics quality** has four presets. The world uses real photo-scanned materials (wood, fabric, plaster) while the toys stay plastic.
+
+- **Low:** for older laptops. No shadows or effects, flat textures.
+- **Medium** (default): soft shadows, glow, surface detail.
+- **High:** adds ambient occlusion and sharper shadows.
+- **Ultra:** adds bounce lighting and global illumination. Meant for gaming PCs.
 
 ---
 

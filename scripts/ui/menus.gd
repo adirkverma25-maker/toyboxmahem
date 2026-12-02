@@ -1016,10 +1016,10 @@ func settings_screen(back_to: String) -> void:
 	ql.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	qh.add_child(ql)
 	var opt := OptionButton.new()
-	for q in ["low", "medium", "high"]:
-		opt.add_item(q.capitalize())
-	opt.selected = ["low", "medium", "high"].find(Settings.get_v("quality"))
-	opt.item_selected.connect(func(i: int): set_k.call("quality", ["low", "medium", "high"][i]))
+	for q in ["low", "medium", "high", "ultra"]:
+		opt.add_item(q.capitalize() + (" (gaming PCs)" if q == "ultra" else ""))
+	opt.selected = ["low", "medium", "high", "ultra"].find(Settings.get_v("quality"))
+	opt.item_selected.connect(func(i: int): set_k.call("quality", ["low", "medium", "high", "ultra"][i]))
 	opt.add_theme_font_override("font", UI.BODY)
 	opt.add_theme_stylebox_override("focus", UI._focus_ring(10))
 	qh.add_child(opt)
