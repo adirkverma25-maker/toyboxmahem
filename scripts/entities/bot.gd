@@ -38,6 +38,7 @@ static func pick_bot_abilities(p: Dictionary, cls := "light") -> Array:
 		"cloak": 0.3 + p.caution * 0.5 + p.aggression * 0.3,
 		"shield": 0.2 + p.caution * 1.0,
 		"winch": 0.5 + p.aggression * 0.6,
+		"rush": 0.4 + p.aggression * 0.5 + p.dashUse * 0.3,
 		"hide": 0.4 + p.caution * 0.6,
 	}
 	var out := []
@@ -124,6 +125,8 @@ var _sneaking := false
 var _fleeing := false
 var _revive_target: Actor = null
 var passive := false  # training dummy: moves like normal but never shoots
+## dev tests only: stand still and do nothing
+var hold_still := false
 ## this bot fights with its class's melee weapon (game.gd decides once per match)
 var melee_pref := false
 var _approach_at := 0.0
@@ -569,8 +572,10 @@ func _use_abilities(now: float) -> void:
 				Abilities.try_gadget(a, now, deps)
 		# Winch Claw: drag a toy that's out of reach (or up on a ledge) right in front of us
 		if a.has("winch") and now >= a.winch_ready_at and now >= _reaction_until and dist > 5 and dist < Cfg.ABILITIES.winch.range - 1 and facing > 0.97 and randf() < 0.06 + p.aggression * 0.06:
-			var aim := (t.chest_pos() - a.eye_pos()).normalized()
-			Abilities.try_winch(a, now, deps, aim)
+			Abilities.try_winch(a, now, deps, (t.chest_pos() - a.eye_pos()).normalized())
+		# Wrecking Rush: charge someone close in front, or straight through a wall at them
+		if a.has("rush") and now >= a.rush_ready_at and dist > 3 and dist < 10 and facing > 0.92 and absf(t.pos.y - a.pos.y) < 1.5 and randf() < 0.04 + p.aggression * 0.05:
+			Abilities.try_rush(a, now, deps)
 		# Iron Hide: when the bullets start landing
 		if a.has("hide") and now >= a.hide_ready_at and a.damage_in_last(1.5, now) > 25 and randf() < 0.25:
 			Abilities.try_hide(a, now, deps)
@@ -877,7 +882,8 @@ func update(dt: float, now: float) -> void:
 	it.sprint = false
 	it.crouch = false
 	it.wish = Vector3.ZERO
-	if not a.alive:
+	if not a.alive or hold_still:
+		_trigger_held = false
 		return
 	if a.stunned_until > now:
 		_trigger_held = false  # winched: frozen for a moment

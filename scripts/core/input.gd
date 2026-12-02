@@ -202,6 +202,8 @@ func _input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if Engine.has_meta("dev_noinput"):
+			return  # automated test: clicking another window mustn't pause it
 		clear()
 		if locked:
 			locked = false

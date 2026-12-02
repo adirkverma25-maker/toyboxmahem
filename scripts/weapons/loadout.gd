@@ -57,6 +57,7 @@ static func _data() -> Dictionary:
 static func _add_heavy(d: Dictionary) -> void:
 	d.heavy = DEFAULTS.heavy.duplicate(true)
 	var cur := str(Settings.get_v("class"))
+	var old_gadget := {"light": str(d.light.get("gadget", "")), "medium": str(d.medium.get("gadget", ""))}
 	for c in ["light", "medium"]:
 		var g := str(d[c].get("gun", ""))
 		if g != "" and not weapons(c).has(g):
@@ -68,12 +69,13 @@ static func _add_heavy(d: Dictionary) -> void:
 				if cur == c:
 					cur = to
 			d[c].gun = DEFAULTS[c].gun
-		var gd := str(d[c].get("gadget", ""))
+		var gd: String = old_gadget[c]
 		if gd != "" and not (Cfg.CLASSES[c].gadgets as Array).has(gd):
+			if str(d[c].get("gadget", "")) == gd:
+				d[c].gadget = DEFAULTS[c].gadget
 			for c2 in Cfg.CLASS_ORDER:
 				if (Cfg.CLASSES[c2].gadgets as Array).has(gd):
 					d[c2].gadget = gd
-			d[c].gadget = DEFAULTS[c].gadget
 	Settings.set_v("loadouts", JSON.stringify(d))
 	if cur != str(Settings.get_v("class")) and Cfg.CLASSES.has(cur):
 		Settings.set_v("class", cur)

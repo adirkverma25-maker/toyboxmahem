@@ -320,7 +320,7 @@ const CLASSES := {
 	"heavy": {
 		"name": "Heavy", "health": 220.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
 		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler"],
-		"abilities": ["winch", "hide"],
+		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade"],
 	},
 }
@@ -455,12 +455,15 @@ const ABILITIES := {
 	"grapple": {"name": "Spring Hook", "key": "F", "cooldown": 7.0, "missCooldown": 1.0, "range": 48.0, "speed": 27.0, "maxTime": 2.4},
 	"cloak": {"name": "Cloak", "key": "Z", "maxActive": 15.0, "baseCooldown": 5.0, "revealDistance": 2.5},
 	"shield": {"name": "Mesh Shield", "key": "X", "cooldown": 15.0, "duration": 7.0, "hp": 260.0, "width": 2.8, "height": 2.2},
-	## Heavy: throws a chain claw along your aim; an enemy it catches (within `range`) takes `damage`, is yanked to
+	## Heavy: throws a chain claw along your aim; an enemy it catches (within `range`) takes `damage`, is reeled to
 	## `stop` metres in front of you and is stunned + glitched for `stun` s (no moving, shooting, abilities or
 	## gadgets). A miss only costs `missCooldown`.
 	"winch": {"name": "Winch Claw", "key": "Q", "cooldown": 12.0, "missCooldown": 2.5, "range": 20.0, "damage": 10.0, "stop": 1.6, "speed": 22.0, "stun": 1.0},
+	## Heavy: charge forward for `duration` s, ploughing through walls and props (`pieceDamage` to every piece in
+	## the way) and bowling over enemies in front (`damage`, thrown back).
+	"rush": {"name": "Wrecking Rush", "key": "Q", "cooldown": 10.0, "duration": 0.9, "speed": 14.0, "damage": 35.0, "pieceDamage": 500.0, "knockback": 9.0},
 	## Heavy: for `duration` s you glint like iron and can't attack, and every hit on you (bullets, blasts, swings)
 	## bounces back at whoever sent it for the full damage it would have done (a headshot stays a headshot).
 	"hide": {"name": "Iron Hide", "key": "Q", "cooldown": 20.0, "duration": 5.0},
 }
-const ABILITY_ORDER := ["dash", "grapple", "cloak", "shield", "winch", "hide"]
+const ABILITY_ORDER := ["dash", "grapple", "cloak", "shield", "winch", "hide", "rush"]

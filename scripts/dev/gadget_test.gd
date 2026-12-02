@@ -16,6 +16,7 @@ static func run(g) -> void:
 			dummy = o
 			break
 	var bad := 0
+	g.bot_by_actor[dummy].hold_still = true  # the dummy only moves when a test moves it
 	var shots := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
@@ -258,34 +259,52 @@ static func run(g) -> void:
 		dummy.spawn(Vector3(-2.4, 0.3, 11), PI, g.time)
 	dummy.respawn_at = -1.0
 	dummy.health = dummy.max_health
-	# a bot that shoots an Iron-Hidden Heavy keeps at it until a few hits come back, then holds fire
+	# a bot keeps shooting an Iron-Hidden Heavy until a few hits come back (a burst counts once), then holds fire
 	var bot: Bot = g.bot_by_actor[dummy]
-	bot.passive = false
-	dummy.spawn(Vector3(-2.4, 0.3, 15), 0.0, g.time)
-	dummy.respawn_at = -1.0
-	dummy.max_health = 5000.0
-	dummy.health = 5000.0
-	dummy.yaw = 0.0
-	pa.teleport(Vector3(-2.4, 0.3, 23))
-	pa.health = pa.max_health
-	var reflects := []
-	g.events.on("deflect", func(e): reflects.append(g.time))
-	var it0: float = g.time
-	pa.hide_until = it0 + 9.5  # one long Iron Hide
-	pa.hide_ready_at = it0 + 99
-	while g.time - it0 < 9.0:
-		pa.health = pa.max_health
-		await tree.process_frame
-	var late := reflects.filter(func(t2): return t2 > g.time - 3.0).size()
-	print("[gadget] bots vs iron hide: %d hits bounced back, %d in the last 3 s (learned: %s)" % [reflects.size(), late, bot._holding_fire(pa, g.time)])
-	if reflects.size() < 2 or late > 0 or not bot._holding_fire(pa, g.time):
+	pa.hide_until = g.time + 30.0
+	var tt: float = g.time
+	bot._learn_iron(pa, tt)
+	var need: int = bot._reflect_need
+	var early := false
+	for k in range(1, need):
+		bot._learn_iron(pa, tt + 0.05 * k)  # same burst: no new lesson
+	early = bot._holding_fire(pa, tt + 0.1)
+	for k in range(1, need):
+		bot._learn_iron(pa, tt + 0.5 * k)
+	var learned: bool = bot._holding_fire(pa, tt + 0.5 * need)
+	var after: bool = bot._holding_fire(pa, pa.hide_until + 0.1)
+	# the next Iron Hide from the same Heavy: it catches on one lesson sooner
+	bot._reflect_last = -99.0
+	bot._learn_iron(pa, tt + 20.0)
+	var need2: int = bot._reflect_need
+	print("[gadget] bots vs iron hide: needs %d hits, holding after one burst %s, after %d hits %s, after it ends %s, next time needs %d" % [need, early, need, learned, after, need2])
+	if (early and need > 1) or not learned or after or need2 > maxi(1, int(bot.diff().ironLearn)):
 		bad += 1
-	bot.passive = true
 	pa.hide_until = 0
-	dummy.max_health = 150.0
-	dummy.health = 150.0
 	pa.hide_until = 0
 	pa.health = pa.max_health
+	pa.abilities = ["dash"]
+	# Wrecking Rush: charge a toy 5 m ahead
+	pa.abilities = ["rush"]
+	pa.rush_ready_at = 0
+	pa.teleport(Vector3(-2.4, 0.3, 23))
+	pa.yaw = 0
+	if not dummy.alive:
+		dummy.spawn(Vector3(-2.4, 0.3, 18), PI, g.time)
+	dummy.respawn_at = -1.0
+	dummy.teleport(Vector3(-2.4, 0.3, 18))
+	dummy.health = dummy.max_health
+	dummy.spawn_protect_until = 0
+	await tree.process_frame
+	var rhp: float = dummy.health
+	Abilities.try_rush(pa, g.time, adeps)
+	var rt0: float = g.time
+	var moved0: Vector3 = pa.pos
+	while g.time - rt0 < 1.2:
+		await tree.process_frame
+	print("[gadget] wrecking rush: went %.1f m, dummy lost %.0f" % [pa.pos.distance_to(moved0), rhp - dummy.health])
+	if rhp - dummy.health < 30 or pa.pos.distance_to(moved0) < 6:
+		bad += 1
 	pa.abilities = ["dash"]
 	# health infuser heals you
 	pa.health = 40

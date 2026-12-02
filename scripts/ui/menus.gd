@@ -13,8 +13,9 @@ const ABILITY_INFO := {
 	"grapple": {"short": "Hook", "desc": "Pull yourself to a spot up to 48 m away, up and over ledges. 7 s cooldown."},
 	"cloak": {"short": "Cloak", "desc": "Invisible beyond 2.5 m for up to 15 s. Press again to drop it. Firing drops it."},
 	"shield": {"short": "Shield", "desc": "Wall that stops 260 enemy damage for 7 s. 15 s cooldown."},
-	"winch": {"short": "Winch", "desc": "Chain claw up to 20 m: an enemy it catches takes 10, lands right in front of you and is stunned for 1 s (no moving, shooting, abilities or gadgets). 12 s cooldown (2.5 s on a miss)."},
+	"winch": {"short": "Winch", "desc": "Chain claw up to 20 m: an enemy it catches takes 10, is dragged right in front of you and is stunned for 1 s (no moving, shooting, abilities or gadgets). 12 s cooldown (2.5 s on a miss)."},
 	"hide": {"short": "Iron", "desc": "Iron Hide: for 5 s every bullet, blast or swing that hits you bounces back and does its full damage to whoever sent it (a sniper's headshot pops the sniper). You can't attack meanwhile. 20 s cooldown."},
+	"rush": {"short": "Rush", "desc": "Wrecking Rush: charge forward, smashing through walls and bowling over enemies in the way (35 each). 10 s cooldown."},
 }
 const MODE_TAGS := {"ffa": "15 toys, everyone for themselves", "tdm": "4 vs 4", "takeover": "4 vs 4, moving objective", "conquest": "3 vs 3 vs 3, six sectors"}
 
@@ -618,7 +619,7 @@ func collection(back_to: String) -> void:
 	var class_sub := {
 		"light": "fast: Dash or Spring Hook, grenades, Toy Sword",
 		"medium": "all-round: Mesh Shield or Cloak, turret, heals, Toy Spear",
-		"heavy": "big and slow: Winch Claw or Iron Hide, mines, Barricade, Toy Pickaxe",
+		"heavy": "big and slow: Winch Claw, Iron Hide or Wrecking Rush, mines, Barricade, Toy Pickaxe",
 	}
 	for c in Cfg.CLASS_ORDER:
 		var cd: Dictionary = Cfg.CLASSES[c]

@@ -208,7 +208,8 @@ func _init_game() -> void:
 		for k in Settings.data:
 			apply_settings(k))
 	input.on_lock_change = func(locked: bool) -> void:
-		if not locked and state == "playing" and match_.phase != "ended":
+		# (automated runs keep going when the window loses focus)
+		if not locked and state == "playing" and match_.phase != "ended" and not Engine.has_meta("dev_noinput"):
 			pause()
 	await _step("Warming up shaders", 0.82)
 	_menu_camera(0)
@@ -1495,6 +1496,8 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 			intent.crouch_pressed = false
 		var was_dashing: bool = a.dashing
 		a.move(intent, dt, now, move_events)
+		if a.rush_t > 0:
+			combat.rush_tick(a)
 		if was_dashing and not a.dashing and dash_from.has(a):
 			fx.spring_trail(dash_from[a], a.pos, "#ffd23f" if a.is_player else a.def.accent)
 		a.tick(dt, now)
@@ -1583,6 +1586,8 @@ func _guest_tick(dt: float, real_dt: float, blocked: bool) -> void:
 			intent.crouch_pressed = false
 		var was_dashing := pa.dashing
 		pa.move(intent, dt, now, move_events)
+		if pa.rush_t > 0:
+			combat.rush_tick(pa)
 		if was_dashing and not pa.dashing and dash_from.has(pa):
 			fx.spring_trail(dash_from[pa], pa.pos, "#ffd23f")
 		pa.tick(dt, now)

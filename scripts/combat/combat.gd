@@ -52,6 +52,8 @@ var on_claim := Callable()
 var on_remote_kick := Callable()
 ## host: (actor, to, stun) -> true when that toy is a guest's (sent to them to reel in)
 var on_remote_reel := Callable()
+## the toy the last Winch Claw caught (null on a miss)
+var last_winch: Actor = null
 ## online: (shooter, ws, origin, dir, muzzle, spread) for every real (not replayed) trigger pull
 var on_fire := Callable()
 ## online: (a, yaw) when a Mesh Shield goes up (see Abilities.try_shield)
@@ -1311,8 +1313,9 @@ var _chain_mat: StandardMaterial3D
 ## Winch Claw: the claw flies along `dir`; the first enemy within range (a little aim forgiveness) is hooked:
 ## damage, then yanked to a couple of metres in front of us (a kick, so it works on guests' toys too).
 ## Returns the toy caught, or null.
-func winch(attacker: Actor, dir: Vector3) -> Actor:
+func winch(attacker: Actor, dir: Vector3, auth := "") -> Actor:
 	var cfg: Dictionary = Cfg.ABILITIES.winch
+	last_winch = null
 	var eye := attacker.eye_pos()
 	attacker.reveal_at = now
 	attacker.spawn_protect_until = minf(attacker.spawn_protect_until, now)
@@ -1324,13 +1327,14 @@ func winch(attacker: Actor, dir: Vector3) -> Actor:
 	_chains.append({"from": attacker, "to": caught, "end": end, "t": 0.0, "life": 0.45 if caught else 0.3})
 	if caught == null:
 		return null
-	_auth = local_auth
+	_auth = local_auth if auth == "" else auth  # "visual": someone else's claw, replayed (no damage)
 	var point: Vector3 = eye + dir * hit.t
 	# the hit reels them in (see _reel); a guest's claw goes to the host as a claim and is reeled there
 	apply_damage(caught, attacker, cfg.damage, false, point, "winch", dir)
 	fx.hit_spark(point, "#c0c0c0", false, true)
 	_auth = "full"
 	_flush_claims()
+	last_winch = caught
 	return caught
 
 
@@ -1348,6 +1352,35 @@ func _reel(target: Actor, attacker: Actor, dir: Vector3) -> void:
 	if on_remote_reel.is_valid() and on_remote_reel.call(target, to, st):
 		return
 	target.start_reel(to, now)
+
+
+## Wrecking Rush, every frame while it runs: walls and props in front break, enemies in front are bowled over
+## (once each per rush).
+func rush_tick(a: Actor) -> void:
+	var cfg: Dictionary = Cfg.ABILITIES.rush
+	var fwd := a.rush_dir
+	var front := a.pos + Vector3(0, 1.0, 0) + fwd * 0.9
+	_auth = local_auth
+	if destruction and now >= a.rush_smash_at:
+		a.rush_smash_at = now + 0.08
+		for e in destruction.blast_hits(front, 1.3, float(cfg.pieceDamage)):
+			_piece_hit(e.id, e.dmg, "blast", e.point, e.normal)
+	for o in actors.call():
+		if not o.alive or not a.is_enemy(o) or a.rush_hit.has(o.id):
+			continue
+		var to: Vector3 = o.pos - a.pos
+		if absf(to.y) > 1.6:
+			continue
+		var flat := Vector3(to.x, 0, to.z)
+		if flat.length() > 1.9 or (flat.length() > 0.3 and flat.normalized().dot(fwd) < 0.3):
+			continue
+		a.rush_hit[o.id] = true
+		apply_damage(o, a, cfg.damage, false, o.chest_pos(), "rush", fwd)
+		_kick(o, fwd.x * cfg.knockback, 4.0, fwd.z * cfg.knockback, 4.0)
+		fx.hit_spark(o.chest_pos(), "#ffd23f", false, true)
+		audio.punch(true, o.chest_pos())
+	_auth = "full"
+	_flush_claims()
 
 
 func _update_chains(dt: float) -> void:
