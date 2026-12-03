@@ -44,7 +44,7 @@ func _run() -> void:
 		and M.gadgets == ["turret", "healthInfuser", "explosiveMine", "pyroGrenade"]
 		and H.gadgets == ["pyroMine", "glitchMine", "stickyBomb", "barricade"]
 		and L.melees == ["sword"] and M.melees == ["spear"] and H.melees == ["pickaxe"]
-		and L.health == 100.0 and M.health == 150.0 and H.health == 220.0 and L.speed == 1.1 and M.speed == 0.9 and H.speed == 0.8, "class_tables_match_spec")
+		and L.health == 100.0 and M.health == 160.0 and H.health == 220.0 and L.speed == 1.1 and M.speed == 0.9 and H.speed == 0.8, "class_tables_match_spec")
 	check(not L.abilities.has("cloak") and not M.abilities.has("dash") and not M.abilities.has("grapple") and not M.gadgets.has("fragGrenade") and not L.gadgets.has("pyroGrenade") and not H.abilities.has("dash"), "classes_keep_their_own_tools")
 	var one := true
 	for wid in Cfg.WEAPON_ORDER:
@@ -64,19 +64,19 @@ func _run() -> void:
 
 	var a := _actor()
 	a.set_class("medium")
-	check(a.cls == "medium" and a.max_health == 150.0 and a.health == 150.0 and a.class_speed == 0.9, "set_class_sets_health_and_speed")
+	check(a.cls == "medium" and a.max_health == 160.0 and a.health == 160.0 and a.class_speed == 0.9, "set_class_sets_health_and_speed")
 	a.alive = true
 	a.health = 120
 	a.last_damage_at = -100
 	for i in 600:
 		a.tick(0.05, 0.0)
-	var regen_ok := a.health == 150.0
+	var regen_ok := a.health == 160.0
 	a.health = 120
 	var pk := Pickups.new([], Effects.new(), AudioStub.new(), Emitter.new())
 	var item := {"kind": "health", "pos": Vector3.ZERO, "color": "#fff", "available": true, "respawnAt": 0.0}
 	var can := pk._can_use(item, a)
 	pk._take(item, a, 0.0)
-	check(regen_ok and can and a.health <= 150.0 and a.health > 120.0, "regen_and_pickup_cap_at_class_max")
+	check(regen_ok and can and a.health <= 160.0 and a.health > 120.0, "regen_and_pickup_cap_at_class_max")
 	var b := _actor()
 	b.set_class("light")
-	check(b.revive_health() == 60.0 and a.revive_health() == 90.0, "revive_is_60_percent")
+	check(b.revive_health() == 60.0 and a.revive_health() == 96.0, "revive_is_60_percent")

@@ -600,6 +600,18 @@ func _autotest() -> void:
 		else:
 			gk += b.actor.kills
 	print("[autotest] melee bots %d: %d pops (%.1f each); blaster bots %d: %d pops (%.1f each)" % [mb, mk, float(mk) / maxi(1, mb), bots.size() - mb, gk, float(gk) / maxi(1, bots.size() - mb)])
+	var by_cls := {}
+	for b in bots:
+		var c: String = b.cls
+		if not by_cls.has(c):
+			by_cls[c] = [0, 0, 0]
+		by_cls[c][0] += 1
+		by_cls[c][1] += b.actor.kills
+		by_cls[c][2] += b.actor.deaths
+	var parts := []
+	for c in by_cls:
+		parts.append("%s %d bots %d pops %d popped (%.2f K/D)" % [c, by_cls[c][0], by_cls[c][1], by_cls[c][2], float(by_cls[c][1]) / maxi(1, by_cls[c][2])])
+	print("[autotest] by class: %s" % ", ".join(parts))
 	quit_to_menu()
 	await get_tree().process_frame
 	get_tree().quit()

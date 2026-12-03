@@ -37,7 +37,7 @@ const WEAPONS := {
 	"brickbreaker": {
 		"id": "brickbreaker", "name": "BRICKBREAKER", "category": "Heavy toy assault rifle", "slotHint": 1,
 		"blurb": "Hard-hitting brick rifle. Strong first-six climb, then a right-left-right sway.",
-		"damage": 24, "headMult": 1.5, "pellets": 1, "magSize": 24, "reserve": 120, "rpm": 540, "auto": true,
+		"damage": 22, "headMult": 1.5, "pellets": 1, "magSize": 24, "reserve": 120, "rpm": 540, "auto": true,
 		"reloadTime": 2.4, "effectiveRange": 45, "falloffEnd": 90, "minDamageMult": 0.7,
 		"adsZoom": 1.45, "adsTime": 0.24, "adsMoveMult": 0.65,
 		"projectile": {"kind": "hitscan", "tracer": "heavy"},
@@ -54,7 +54,7 @@ const WEAPONS := {
 	"bubbleBlaster": {
 		"id": "bubbleBlaster", "name": "BUBBLE BLASTER", "category": "Close-range toy shotgun", "slotHint": 1,
 		"blurb": "Nine bubbles per pump, 25 each. Pops anyone inside 5 m in one shot, even with a full shield. Weak past 16 m.",
-		"damage": 25, "headMult": 1.2, "pellets": 9, "magSize": 6, "reserve": 36, "rpm": 85, "auto": false,
+		"damage": 22, "headMult": 1.2, "pellets": 9, "magSize": 6, "reserve": 36, "rpm": 85, "auto": false,
 		"reloadTime": 3.3, "reloadPerShell": 0.55, "effectiveRange": 5, "falloffEnd": 16, "minDamageMult": 0.15,
 		"adsZoom": 1.1, "adsTime": 0.18, "adsMoveMult": 0.8,
 		"projectile": {"kind": "projectile", "visual": "bubble", "speed": 62, "gravity": -0.8, "radius": 0.16, "life": 0.55, "drag": 0.6},
@@ -111,7 +111,7 @@ const WEAPONS := {
 	"starlightZapper": {
 		"id": "starlightZapper", "name": "STARLIGHT ZAPPER", "category": "Energy toy blaster", "slotHint": 1,
 		"blurb": "40-unit battery, no reloads. Recharges 1.8 s after you stop. Bloom builds as you hold.",
-		"damage": 19, "headMult": 1.4, "pellets": 1, "magSize": 40, "reserve": 0, "rpm": 660, "auto": true,
+		"damage": 19, "headMult": 1.4, "pellets": 1, "magSize": 40, "reserve": 0, "rpm": 600, "auto": true,
 		"reloadTime": 0, "effectiveRange": 40, "falloffEnd": 80, "minDamageMult": 0.65,
 		"adsZoom": 1.35, "adsTime": 0.18, "adsMoveMult": 0.75,
 		"projectile": {"kind": "projectile", "visual": "bolt", "speed": 135, "gravity": 0, "radius": 0.07, "life": 0.8},
@@ -185,7 +185,7 @@ const WEAPONS := {
 	"tumbleweed": {
 		"id": "tumbleweed", "name": "TUMBLEWEED", "category": "Burst pistol", "slotHint": 1,
 		"blurb": "Three shells, three bullets each. One pull fires a 3-bullet burst for 30 a bullet (90 a burst), and you load it by hand a shell (3 bullets) at a time.",
-		"damage": 30, "headMult": 1.5, "pellets": 1, "magSize": 9, "reserve": 27, "rpm": 170, "auto": false,
+		"damage": 27, "headMult": 1.5, "pellets": 1, "magSize": 9, "reserve": 27, "rpm": 170, "auto": false,
 		"burst": {"count": 3, "gap": 0.05},
 		"reloadTime": 2.0, "reloadPerShell": 0.5, "shellRounds": 3, "effectiveRange": 30, "falloffEnd": 65, "minDamageMult": 0.6,
 		"adsZoom": 1.3, "adsTime": 0.14, "adsMoveMult": 0.85,
@@ -215,7 +215,7 @@ const WEAPONS := {
 	"sizzler": {
 		"id": "sizzler", "name": "SIZZLER", "category": "Burning semi-auto shotgun", "slotHint": 1,
 		"blurb": "Four hot shells, as fast as you can click. Up close a shot hits for 50 and sets them burning for 3 more every half second, six times (68 in all). Useless past 12 m.",
-		"damage": 5, "headMult": 1.0, "pellets": 10, "magSize": 4, "reserve": 32, "rpm": 330, "auto": false,
+		"damage": 5, "headMult": 1.0, "pellets": 10, "magSize": 4, "reserve": 32, "rpm": 150, "auto": false,
 		"reloadTime": 2.3, "reloadPerShell": 0.42, "effectiveRange": 4, "falloffEnd": 12, "minDamageMult": 0.15,
 		"adsZoom": 1.1, "adsTime": 0.16, "adsMoveMult": 0.85,
 		"projectile": {"kind": "hitscan", "tracer": "ember"},
@@ -311,7 +311,7 @@ const CLASSES := {
 		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad"],
 	},
 	"medium": {
-		"name": "Medium", "health": 150.0, "speed": 0.9, "melee": "spear", "melees": ["spear"],
+		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear"],
 		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "slingshot", "starlightZapper"],
 		"abilities": ["shield", "cloak"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade"],
@@ -335,7 +335,7 @@ const GADGETS := {
 		"blurb": "Thrown in an arc, goes off on impact. Big blast that blows a hole in the wall it hits.",
 		"damage": 20.0, "headMult": 1.0, "pellets": 1,
 		"projectile": {"kind": "projectile", "visual": "grenade", "speed": 21.0, "gravity": 18.0, "radius": 0.14, "life": 2.4},
-		"explosion": {"radius": 4.5, "maxDamage": 110.0, "selfDamageMult": 0.5, "pieceDamage": 800.0},
+		"explosion": {"radius": 4.5, "maxDamage": 95.0, "selfDamageMult": 0.5, "pieceDamage": 800.0},
 		"colors": {"main": "#4f6b3a", "accent": "#ffd23f", "glow": "#ffb347", "tracer": "#556b2f"}},
 	"pyroGrenade": {"id": "pyroGrenade", "gadget": true, "name": "Pyro Grenade", "short": "Pyro", "cooldown": 18.0,
 		"blurb": "Bursts into a patch of fire that burns anyone standing in it for 7 seconds.",
@@ -348,7 +348,7 @@ const GADGETS := {
 		"damage": 0.0, "headMult": 1.0, "pellets": 1,
 		"projectile": {"kind": "projectile", "visual": "mine", "speed": 9.0, "gravity": 18.0, "radius": 0.16, "life": 4.0},
 		"mine": {"arm": 0.8, "trigger": 2.4, "life": 60.0, "max": 2},
-		"explosion": {"radius": 3.8, "maxDamage": 120.0, "selfDamageMult": 0.5, "pieceDamage": 850.0},
+		"explosion": {"radius": 3.8, "maxDamage": 95.0, "selfDamageMult": 0.5, "pieceDamage": 850.0},
 		"colors": {"main": "#3d405b", "accent": "#ff4d6d", "glow": "#ffb347", "tracer": "#3d405b"}},
 	"glitchJug": {"id": "glitchJug", "gadget": true, "name": "Glitch Jug", "short": "Glitch", "cooldown": 12.0,
 		"blurb": "Shatters into static: every enemy caught in it loses 25 health, moves at half speed and can't use abilities or gadgets for 5 seconds, and their screen shakes hard.",
@@ -392,7 +392,7 @@ const GADGETS := {
 		"damage": 0.0, "headMult": 1.0, "pellets": 1,
 		"projectile": {"kind": "projectile", "visual": "mine", "speed": 19.0, "gravity": 16.0, "radius": 0.16, "life": 3.0},
 		"drill": {"delay": 2.0, "sparks": false},
-		"explosion": {"radius": 4.2, "maxDamage": 115.0, "selfDamageMult": 0.5, "pieceDamage": 1000.0},
+		"explosion": {"radius": 4.2, "maxDamage": 100.0, "selfDamageMult": 0.5, "pieceDamage": 1000.0},
 		"colors": {"main": "#e85d04", "accent": "#1d1d1f", "glow": "#ffb347", "tracer": "#e85d04"}},
 	"barricade": {"id": "barricade", "gadget": true, "name": "Barricade", "short": "Barricade", "cooldown": 24.0,
 		"blurb": "Stands up a big hex-wire wall in front of you for 20 seconds: 3.6 m wide, soaks 500 enemy damage. You and your team shoot straight through it.",
@@ -410,7 +410,7 @@ const GADGETS := {
 ## Melee (the melee key): every toy swings its class's toy weapon. Anyone whose body is in the zone gets hit:
 ## within `range` (plus their body radius) and inside `arcDeg` (total width) of where you're facing.
 const MELEE := {
-	"sword": {"id": "sword", "name": "Toy Sword", "damage": 55.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.3, "knockback": 5.0, "color": "#c9d6e3"},
+	"sword": {"id": "sword", "name": "Toy Sword", "damage": 50.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.35, "knockback": 5.0, "color": "#c9d6e3"},
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
 	## Heavies only: 60 a hit, 0.6 s swing, two hits break a wall
 	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 60.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
@@ -458,10 +458,10 @@ const ABILITIES := {
 	## Heavy: throws a chain claw along your aim; an enemy it catches (within `range`) takes `damage`, is reeled to
 	## `stop` metres in front of you and is stunned + glitched for `stun` s (no moving, shooting, abilities or
 	## gadgets). A miss only costs `missCooldown`.
-	"winch": {"name": "Winch Claw", "key": "Q", "cooldown": 12.0, "missCooldown": 2.5, "range": 20.0, "damage": 10.0, "stop": 1.6, "speed": 22.0, "stun": 1.0},
+	"winch": {"name": "Winch Claw", "key": "Q", "cooldown": 15.0, "missCooldown": 2.5, "range": 20.0, "damage": 10.0, "stop": 1.6, "speed": 22.0, "stun": 1.0},
 	## Heavy: charge forward for `duration` s, ploughing through walls and props (`pieceDamage` to every piece in
 	## the way) and bowling over enemies in front (`damage`, thrown back).
-	"rush": {"name": "Wrecking Rush", "key": "Q", "cooldown": 10.0, "duration": 0.9, "speed": 14.0, "damage": 35.0, "pieceDamage": 500.0, "knockback": 9.0},
+	"rush": {"name": "Wrecking Rush", "key": "Q", "cooldown": 14.0, "duration": 0.9, "speed": 14.0, "damage": 25.0, "pieceDamage": 500.0, "knockback": 9.0},
 	## Heavy: for `duration` s you glint like iron and can't attack, and every hit on you (bullets, blasts, swings)
 	## bounces back at whoever sent it for the full damage it would have done (a headshot stays a headshot).
 	"hide": {"name": "Iron Hide", "key": "Q", "cooldown": 20.0, "duration": 5.0},
