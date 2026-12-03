@@ -460,7 +460,7 @@ const ABILITIES := {
 	## s: every enemy within `radius` is sucked toward it (`pull` m/s, more near the middle); letting go collapses it
 	## with a small `burst`. No shooting while you hold it.
 	"vortex": {"name": "Gravity Vortex", "key": "Q", "cooldown": 18.0, "maxHold": 3.0, "range": 18.0, "radius": 7.5, "pull": 8.5,
-		"burst": {"radius": 3.0, "maxDamage": 30.0, "selfDamageMult": 0.0, "pieceDamage": 150.0}},
+		"glitch": 0.3, "burst": {"radius": 3.0, "maxDamage": 90.0, "selfDamageMult": 0.0, "pieceDamage": 150.0}},
 	## Medium: Mesh Shield (the Heavy's Barricade gadget sizes its own wall)
 	"shield": {"name": "Mesh Shield", "key": "X", "cooldown": 15.0, "duration": 7.0, "hp": 260.0, "width": 2.8, "height": 2.2},
 	## Heavy: throws a chain claw along your aim; an enemy it catches (within `range`) takes `damage`, is reeled to

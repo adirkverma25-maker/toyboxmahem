@@ -79,8 +79,12 @@ static func run(g) -> void:
 		await tree.process_frame
 		var hp0: float = dummy.health
 		g.combat.throw_gadget(pa, gid, pa.eye_pos(), (Vector3(0, -0.12, -1)).normalized())
-		for i in (170 if Cfg.GADGETS[gid].has("drill") else 90):
-			if Cfg.GADGETS[gid].has("mine") and i > 60:
+		# game time, not frames (headless runs far above 60 fps): mines need to land and arm (0.8 s) first
+		var is_mine: bool = Cfg.GADGETS[gid].has("mine")
+		var wait: float = 2.9 if Cfg.GADGETS[gid].has("drill") else (2.6 if is_mine else 1.5)
+		var gt0: float = g.time
+		while g.time - gt0 < wait:
+			if is_mine and g.time - gt0 > 1.6:
 				dummy.teleport(Vector3(0, 0.3, 6.5))
 			else:
 				dummy.teleport(Vector3(0, 0.3, 4))
@@ -229,13 +233,16 @@ static func run(g) -> void:
 	var vt0: float = g.time
 	var vclosest := 99.0
 	var d0: float = Vector2(dummy.pos.x - vpos.x, dummy.pos.z - vpos.z).length()
+	var vglitched := false
 	while g.time - vt0 < 2.5:
 		await tree.process_frame
+		if g.time - vt0 > 0.5 and g.time - vt0 < 1.8 and dummy.glitched_until > g.time:
+			vglitched = true
 		if g.time - vt0 > 2.0:
 			g.input._down.erase(qk)  # let go: it collapses
 		vclosest = minf(vclosest, Vector2(dummy.pos.x - vpos.x, dummy.pos.z - vpos.z).length())
-	print("[gadget] gravity vortex: opened %s, dragged from %.1f m to %.1f m of the middle, burst did %.0f, closed %s" % [vopen, d0, vclosest, vhp - dummy.health, g.combat._vortices.is_empty()])
-	if not vopen or vclosest > 1.5 or vhp - dummy.health < 10 or not g.combat._vortices.is_empty():
+	print("[gadget] gravity vortex: opened %s, dragged from %.1f m to %.1f m of the middle, glitched inside %s, burst did %.0f, closed %s" % [vopen, d0, vclosest, vglitched, vhp - dummy.health, g.combat._vortices.is_empty()])
+	if not vopen or vclosest > 1.5 or not vglitched or vhp - dummy.health < 40 or not g.combat._vortices.is_empty():
 		bad += 1
 	pa.cls = "heavy"
 	# Winch Claw: hook a toy 12 m away, it lands right in front of you
@@ -245,6 +252,11 @@ static func run(g) -> void:
 	pa.teleport(Vector3(-2.4, 0.3, 23))
 	pa.yaw = 0
 	pa.pitch = 0
+	# other bots the vortex dragged into the middle (and glitched, so they walk off slowly) must not stand in the
+	# claw's line: park them off to the side
+	for o in g.actors:
+		if o != pa and o != dummy and o.alive and absf(o.pos.x + 2.4) < 3.0 and o.pos.z > 8 and o.pos.z < 25:
+			o.teleport(Vector3(o.pos.x + (6.0 if o.pos.x > -2.4 else -6.0), o.pos.y + 0.3, o.pos.z))
 	dummy.spawn(Vector3(-2.4, 0.3, 11), 0.0, g.time)  # a real respawn: earlier tests popped it (collider off)
 	dummy.health = dummy.max_health
 	dummy.spawn_protect_until = 0

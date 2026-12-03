@@ -1474,6 +1474,8 @@ func _update_vortices(dt: float) -> void:
 			if not phys.los(v.pos, o.chest_pos(), true):
 				continue
 			var sp: float = float(cfg.pull) * (0.7 + 0.6 * (1.0 - d / float(v.radius)))
+			# glitched while caught in it (no abilities / gadgets, half speed); guests get it through the snapshot
+			o.glitched_until = maxf(o.glitched_until, now + float(cfg.glitch))
 			if on_remote_pull.is_valid() and on_remote_pull.call(o, v.pos, 0.25, sp):
 				continue
 			o.pull_to = v.pos
