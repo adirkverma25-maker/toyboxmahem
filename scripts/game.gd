@@ -283,6 +283,9 @@ func _autotest() -> void:
 				pa.teleport(Vector3(-20, 0, -26.4))
 				pa.give_weapon(wid, 0)
 				pa.slot = 0
+				pa.melee_held = false  # a melee-only saved loadout would keep the sword in hand
+				pa.hand = 0
+				player.equip_current(true)
 				target.spawn(Vector3(20, 0, -26.4), 0, time)
 				target.spawn_protect_until = 0
 				target.health = target.max_health

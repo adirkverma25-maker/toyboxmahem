@@ -1423,26 +1423,39 @@ class Overlay extends Control:
 				C.call(Vector2.ZERO, 1, true)
 
 	var _lens_shade: GradientTexture2D = null
+	var _lens_key := -1.0
 
+	## The October 2026 scope (port of the TS HUD's .scope CSS): a 78vh lens with a soft dark band inside its edge
+	## (inset 0 0 50px 16px #000c), everything outside navy, a full-width 2px navy cross, a glowing red dot in the
+	## middle and a 10px rim in the weapon's main colour with a 4px accent ring around it. Kicks down when you fire.
 	func _draw_scope(c: Vector2, ws: WeaponState, now: float, kick: float) -> void:
-		var off := Vector2(sin(now * 40) * kick * 6, kick * 26) * UI.px(self)
-		var cc := c + off
+		var k := UI.px(self)
+		var cc := c + Vector2(sin(now * 40) * kick * 6, kick * 26) * k
 		var lens := size.y * 0.39
 		var dark := Color("#0b1020")
-		# smooth dark falloff toward the edge of the glass (one radial gradient, no rings)
-		if _lens_shade == null:
+		# inner shadow: depth in css px from the glass edge -> alpha (a 16 px spread blurred over 50 px)
+		if _lens_shade == null or absf(_lens_key - lens / k) > 0.5:
+			_lens_key = lens / k
+			var r := lens / k
 			var gr := Gradient.new()
-			gr.offsets = PackedFloat32Array([0.0, 0.72, 0.9, 1.0])
-			gr.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.35), Color(0, 0, 0, 0.85)])
+			var depths := [66.0, 45.0, 30.0, 16.0, 8.0, 0.0]
+			var alphas := [0.0, 0.08, 0.2, 0.375, 0.47, 0.56]
+			var offs := PackedFloat32Array([0.0])
+			var cols := PackedColorArray([Color(0, 0, 0, 0)])
+			for i in depths.size():
+				offs.append(clampf(1.0 - depths[i] / r, 0.001, 1.0))
+				cols.append(Color(0, 0, 0, alphas[i]))
+			gr.offsets = offs
+			gr.colors = cols
 			_lens_shade = GradientTexture2D.new()
 			_lens_shade.gradient = gr
 			_lens_shade.fill = GradientTexture2D.FILL_RADIAL
 			_lens_shade.fill_from = Vector2(0.5, 0.5)
 			_lens_shade.fill_to = Vector2(1.0, 0.5)
-			_lens_shade.width = 512
-			_lens_shade.height = 512
+			_lens_shade.width = 1024
+			_lens_shade.height = 1024
 		draw_texture_rect(_lens_shade, Rect2(cc - Vector2(lens, lens), Vector2(lens, lens) * 2.0), false)
-		# everything outside the lens is black
+		# everything outside the lens is navy
 		var big := maxf(size.x, size.y) * 2
 		for half in [0, 1]:
 			var pts := PackedVector2Array()
@@ -1451,32 +1464,20 @@ class Overlay extends Control:
 			pts.append(cc + Vector2(-big, sgn * big))
 			pts.append(cc + Vector2(big, sgn * big))
 			pts.append(cc + Vector2(big, 0))
-			for j in 49:
-				var ang := (j / 48.0) * PI
+			for j in 97:
+				var ang := (j / 96.0) * PI
 				pts.append(cc + Vector2(cos(ang) * lens, sgn * sin(ang) * lens))
 			draw_colored_polygon(pts, dark)
-		# rim in the weapon's colors
+		# rim: 80vh circle, 10 px border in the weapon's main colour, 4 px accent ring outside it
 		var col: Dictionary = Cfg.WEAPONS[ws.id].colors
-		draw_arc(cc, size.y * 0.4 + 5, 0, TAU, 96, U.col(col.main), 10 * UI.px(self) + 2, true)
-		draw_arc(cc, size.y * 0.4 + 12 * UI.px(self), 0, TAU, 96, U.col(col.accent), 4 * UI.px(self), true)
-		# fine cross with range ticks + the weapon's mark (svg box -100..100 = lens diameter)
-		var u := lens / 100.0
-		var lc := Color("#0b1020")
-		var seg := func(a: Vector2, b: Vector2, wdt: float) -> void: draw_line(cc + a * u, cc + b * u, lc, maxf(1, wdt * u), true)
-		seg.call(Vector2(-100, 0), Vector2(-20, 0), 0.7)
-		seg.call(Vector2(20, 0), Vector2(100, 0), 0.7)
-		seg.call(Vector2(0, -100), Vector2(0, -20), 0.7)
-		seg.call(Vector2(0, 20), Vector2(0, 100), 0.7)
-		seg.call(Vector2(-100, 0), Vector2(-62, 0), 2.4)
-		seg.call(Vector2(62, 0), Vector2(100, 0), 2.4)
-		seg.call(Vector2(0, 62), Vector2(0, 100), 2.4)
-		var zoom := ws.zoom()
-		var n := 8 if zoom >= 6 else (5 if zoom >= 3.5 else 3)
-		for i in range(1, n + 1):
-			var dd := 18 + i * (70.0 / n) * 0.9
-			var l := 2.5 if i % 2 else 4.0
-			seg.call(Vector2(dd, -l), Vector2(dd, l), 0.7)
-			seg.call(Vector2(-dd, -l), Vector2(-dd, l), 0.7)
-			seg.call(Vector2(-l, dd), Vector2(l, dd), 0.7)
-		var mark: String = "#ff4d6d" if ws.id == "thunderspring" else col.accent
-		_mark(cc, u, Cfg.RETICLES[ws.id], U.col(mark))
+		var rim := size.y * 0.4
+		draw_arc(cc, rim - 5 * k, 0, TAU, 128, U.col(col.main), 10 * k, true)
+		draw_arc(cc, rim + 2 * k, 0, TAU, 128, U.col(col.accent), 4 * k, true)
+		# the cross: 2 px navy lines right across the glass
+		draw_rect(Rect2(cc.x - lens, cc.y - k, lens * 2, 2 * k), dark)
+		draw_rect(Rect2(cc.x - k, cc.y - lens, 2 * k, lens * 2), dark)
+		# red centre dot (8 px) with a 6 px glow
+		var red := Color("#ff4d6d")
+		for g in 6:
+			draw_circle(cc, (4 + 6 * (1.0 - g / 6.0)) * k, Color(red, 0.07))
+		draw_circle(cc, 4 * k, red)
