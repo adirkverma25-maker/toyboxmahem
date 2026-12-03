@@ -297,6 +297,21 @@ func _autotest() -> void:
 					target.teleport(Vector3(20, 0, -26.4))
 					await get_tree().process_frame
 				print("[sniper] %s %s shot at 40 m: %s (health %.0f, shield %.0f)" % [wid, part, "POPPED" if not target.alive else "survived", target.health, target.shield])
+			if shots != "":
+				# look down the scope at the dummy
+				target.spawn(Vector3(20, 0, -26.4), 0, time)
+				pa.teleport(Vector3(-20, 0, -26.4))
+				var to: Vector3 = target.chest_pos() - pa.eye_pos()
+				pa.yaw = atan2(-to.x, -to.z)
+				pa.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+				var ak: String = Binds.kb["aim"][0]
+				input._down[ak] = true
+				var t1 := time
+				while time - t1 < 1.2:
+					target.teleport(Vector3(20, 0, -26.4))
+					await get_tree().process_frame
+				_shot(shots + "/scope_%s.png" % wid)
+				input._down.erase(ak)
 		get_tree().quit()
 		return
 	if screen == "interiors":

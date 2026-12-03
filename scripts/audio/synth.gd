@@ -87,8 +87,215 @@ static func render(ops: Array, extra := 0.05) -> PackedFloat32Array:
 	for op in ops:
 		if op.op == "tone":
 			_tone(out, op)
+		elif op.op == "raw":
+			_mix_raw(out, op)
 		else:
 			_noise(out, op)
+	return out
+
+
+static func _mix_raw(out: PackedFloat32Array, op: Dictionary) -> void:
+	var d: PackedFloat32Array = op.data
+	var t0 := int(op.t * SR)
+	var g: float = op.get("gain", 1.0)
+	for i in d.size():
+		var j := t0 + i
+		if j >= out.size():
+			break
+		out[j] += d[i] * g
+
+
+## A pre-rendered buffer as a recipe layer.
+static func raw(data: PackedFloat32Array, t := 0.0, gain := 1.0) -> Dictionary:
+	return {"op": "raw", "data": data, "t": t, "gain": gain, "env": {"a": 0.0, "d": float(data.size()) / SR}}
+
+
+# ---------------------------------------------------------------- gun foley
+## A metal part hitting home (mag seating, slide slamming, bolt closing): a click of noise, inharmonic metal modes
+## ringing out from f, and a low knock of the gun's body.
+static func clack(f: float, gain := 1.0, decay := 0.03, knock := 220.0) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var n := int((decay * 6.0 + 0.03) * SR)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var inv := 1.0 / SR
+	var lp := 0.0
+	for i in int(0.0025 * SR):
+		var w := rng.randf() * 2.0 - 1.0
+		lp += 0.5 * (w - lp)
+		out[i] += (w - lp) * 1.3 * (1.0 - float(i) / (0.0025 * SR))
+	var ratios := [1.0, 1.58, 2.31, 3.17, 4.43]
+	var amps := [1.0, 0.65, 0.45, 0.3, 0.18]
+	for k in ratios.size():
+		var ff: float = f * ratios[k] * rng.randf_range(0.97, 1.03)
+		if ff > SR * 0.45:
+			continue
+		var dk: float = decay * (1.0 - 0.13 * k)
+		var ph := rng.randf()
+		for i in n:
+			var x := i * inv
+			out[i] += sin(TAU * (ph + ff * x)) * amps[k] * 0.5 * exp(-x / dk)
+	for i in mini(n, int(0.12 * SR)):
+		var x := i * inv
+		out[i] += sin(TAU * knock * x) * 0.55 * exp(-x / 0.018)
+	return _norm(out, gain)
+
+
+## Metal sliding on metal (a mag sliding out, a slide or bolt drawn back): gritty band noise around f.
+static func scrape(dur: float, f: float, gain := 0.5) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var n := int((dur + 0.02) * SR)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var inv := 1.0 / SR
+	var a_lo := 1.0 - exp(-TAU * f * 1.8 * inv)
+	var a_hi := 1.0 - exp(-TAU * f * 0.55 * inv)
+	var l1 := 0.0
+	var l2 := 0.0
+	var grain := 1.0
+	var hold := 0
+	for i in n:
+		var x := i * inv
+		var w := rng.randf() * 2.0 - 1.0
+		l1 += a_lo * (w - l1)
+		l2 += a_hi * (l1 - l2)
+		hold -= 1
+		if hold <= 0:
+			hold = rng.randi_range(int(0.002 * SR), int(0.006 * SR))
+			grain = rng.randf_range(0.35, 1.0)
+		var e := minf(1.0, x / 0.008) * clampf((dur - x) / 0.015, 0.0, 1.0)
+		out[i] = (l1 - l2) * grain * e
+	return _norm(out, gain)
+
+
+static func _norm(d: PackedFloat32Array, gain: float) -> PackedFloat32Array:
+	var peak := 0.0
+	for v in d:
+		peak = maxf(peak, absf(v))
+	var g := gain / maxf(peak, 1e-4)
+	for i in d.size():
+		d[i] *= g
+	return d
+
+
+# ---------------------------------------------------------------- real gunshots
+## A firearm report built from what a real one is made of (all times in seconds):
+##  crack  - the bullet's supersonic N-wave + a hiss of muzzle gas (rifles, snipers; small for pistols/shotguns)
+##  body   - the muzzle blast: noise through a lowpass that sweeps from body_f0 down to body_f1, decaying body_tau
+##  thump  - the low punch you feel: a sine dropping to thump_f, decaying thump_tau
+##  mech   - the action cycling (slide / bolt carrier) mech_t after the shot: metal resonances + a click
+##  tail   - the room answering: a few echoes of the shot plus a diffuse noise tail (tail_tau), darker (tail_lp)
+##  drive  - soft clipping for punch. `pitch` scales every frequency (variation between renders).
+static func gun(pr: Dictionary) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var pitch: float = pr.get("pitch", 1.0)
+	var total: float = float(pr.get("tail", 0.5)) + 0.12
+	var n := int(total * SR)
+	var dry := PackedFloat32Array()
+	dry.resize(n)
+	var inv := 1.0 / SR
+	# --- crack: N-wave then hiss
+	var crack: float = pr.get("crack", 0.5)
+	if crack > 0:
+		var nw := maxi(4, int(0.0011 * SR))
+		for i in nw:
+			dry[i] += crack * (1.0 - 2.0 * float(i) / nw)
+		var htau: float = pr.get("hiss_tau", 0.005)
+		var lp := 0.0
+		var a_hp := 1.0 - exp(-TAU * 2500.0 * inv)
+		for i in int(htau * 6 * SR):
+			var w := rng.randf() * 2.0 - 1.0
+			lp += a_hp * (w - lp)
+			dry[i] += (w - lp) * crack * 0.9 * exp(-i * inv / htau)
+	# --- body: swept lowpass noise (2 poles)
+	var body: float = pr.get("body", 1.0)
+	var btau: float = pr.get("body_tau", 0.04)
+	var f0: float = pr.get("body_f0", 7000.0) * pitch
+	var f1: float = pr.get("body_f1", 800.0) * pitch
+	var y1 := 0.0
+	var y2 := 0.0
+	for i in mini(n, int(btau * 7 * SR)):
+		var x := i * inv
+		var fc := f1 + (f0 - f1) * exp(-x / (btau * 0.6))
+		var a := 1.0 - exp(-TAU * fc * inv)
+		var w := rng.randf() * 2.0 - 1.0
+		y1 += a * (w - y1)
+		y2 += a * (y1 - y2)
+		var att := minf(1.0, x / 0.0008)
+		dry[i] += y2 * body * 3.4 * att * exp(-x / btau)
+	# --- thump: dropping sine
+	var thump: float = pr.get("thump", 0.8)
+	var tf: float = pr.get("thump_f", 80.0) * pitch
+	var ttau: float = pr.get("thump_tau", 0.07)
+	var ph := 0.0
+	for i in mini(n, int(ttau * 7 * SR)):
+		var x := i * inv
+		var f := tf * (1.0 + 1.2 * exp(-x / 0.012))
+		ph += f * inv
+		dry[i] += sin(TAU * ph) * thump * 0.42 * minf(1.0, x / 0.0015) * exp(-x / (ttau * 0.75))
+	# --- mechanism: two damped metal modes + a click
+	var mech: float = pr.get("mech", 0.0)
+	if mech > 0:
+		var mt := int(float(pr.get("mech_t", 0.02)) * SR)
+		var mf: float = pr.get("mech_f", 2600.0) * pitch
+		for k in 2:
+			var start := mt + (k * int(0.009 * SR))
+			var ff := mf * (1.0 + 0.37 * k) * rng.randf_range(0.97, 1.03)
+			for i in int(0.05 * SR):
+				var j := start + i
+				if j >= n:
+					break
+				var x := i * inv
+				dry[j] += sin(TAU * ff * x) * mech * (0.7 - 0.3 * k) * exp(-x / 0.009)
+				if i < int(0.002 * SR):
+					dry[j] += (rng.randf() * 2.0 - 1.0) * mech * 0.6 * (1.0 - float(i) / (0.002 * SR))
+	# --- extra layers (e.g. a launcher's pop) from the recipe
+	# --- tail: echoes of the dry shot, darker, plus a diffuse noise tail
+	var out := dry.duplicate()
+	var tlp: float = pr.get("tail_lp", 2000.0)
+	var ta := 1.0 - exp(-TAU * tlp * inv)
+	for e in pr.get("echoes", []):
+		var dly := int(float(e[0]) * SR * rng.randf_range(0.92, 1.08))
+		var eg: float = float(e[1]) * 0.55
+		var lp1 := 0.0
+		var lp2 := 0.0
+		for i in mini(int(0.12 * SR), n - dly):
+			lp1 += ta * (dry[i] - lp1)
+			lp2 += ta * (lp1 - lp2)
+			out[i + dly] += lp2 * eg
+	var tg: float = pr.get("tail_gain", 0.3)
+	var tt: float = pr.get("tail_tau", 0.2)
+	var d1 := 0.0
+	var d2 := 0.0
+	var d3 := 0.0
+	var mod := rng.randf() * TAU
+	for i in range(int(0.006 * SR), n):
+		var x := i * inv
+		var w := rng.randf() * 2.0 - 1.0
+		# the room gets darker as it rings out
+		var tb := 1.0 - exp(-TAU * tlp * (0.35 + 0.65 * exp(-x / (tt * 1.5))) * inv)
+		d1 += tb * (w - d1)
+		d2 += tb * (d1 - d2)
+		d3 += tb * (d2 - d3)
+		var swell := minf(1.0, (x - 0.006) / 0.04)
+		var wob := 0.8 + 0.2 * sin(mod + x * 19.0)
+		out[i] += d3 * tg * 1.1 * swell * wob * exp(-x / tt)
+	# --- soft clip + normalise
+	var drive: float = pr.get("drive", 2.0)
+	var norm := 1.0 / tanh(drive)
+	var peak := 0.0
+	for i in n:
+		out[i] = tanh(out[i] * drive) * norm
+		peak = maxf(peak, absf(out[i]))
+	var g := 0.92 / maxf(peak, 1e-4)
+	var fade := int(0.03 * SR)
+	for i in n:
+		out[i] *= g
+		if i > n - fade:
+			out[i] *= float(n - i) / fade
 	return out
 
 

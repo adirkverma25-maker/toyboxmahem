@@ -16,6 +16,38 @@ const ZONE_LOOPS := [
 	["rug", "pink", "lowpass", 400.0, 0.03],
 ]
 const RELOAD_PITCH := {"plasti9": 1.25, "foamFury": 1.0, "brickbreaker": 0.8, "bubbleBlaster": 1.1, "thunderspring": 0.9, "rapidRascal": 1.15, "crayonCannon": 0.7, "starlightZapper": 1.3, "jackBlaster": 0.95, "plungerBow": 1.1, "popcornPopper": 1.2, "walloper": 0.7, "sizzler": 0.9, "tumbleweed": 0.85, "slingshot": 1.2}
+## Real gunshot profiles (Synth.gun): what each blaster sounds like. Energy / string blasters keep their recipes.
+const GUN_KINDS := {
+	"pistol": {"gain": 0.85, "crack": 0.45, "hiss_tau": 0.004, "body": 1.0, "body_tau": 0.03, "body_f0": 7000.0, "body_f1": 900.0, "thump": 0.7, "thump_f": 95.0, "thump_tau": 0.05,
+		"mech": 0.35, "mech_t": 0.018, "mech_f": 2900.0, "tail": 0.45, "tail_gain": 0.32, "tail_tau": 0.14, "tail_lp": 2200.0, "echoes": [[0.045, 0.3], [0.09, 0.18]], "drive": 2.0},
+	"smg": {"gain": 0.72, "crack": 0.35, "hiss_tau": 0.003, "body": 0.85, "body_tau": 0.02, "body_f0": 7500.0, "body_f1": 1100.0, "thump": 0.5, "thump_f": 120.0, "thump_tau": 0.035,
+		"mech": 0.25, "mech_t": 0.012, "mech_f": 3300.0, "tail": 0.3, "tail_gain": 0.24, "tail_tau": 0.1, "tail_lp": 2400.0, "echoes": [[0.04, 0.25]], "drive": 1.8},
+	"rifle": {"gain": 0.9, "crack": 0.9, "hiss_tau": 0.006, "body": 1.0, "body_tau": 0.045, "body_f0": 8000.0, "body_f1": 800.0, "thump": 0.9, "thump_f": 75.0, "thump_tau": 0.08,
+		"mech": 0.3, "mech_t": 0.025, "mech_f": 2400.0, "tail": 0.7, "tail_gain": 0.42, "tail_tau": 0.22, "tail_lp": 1800.0, "echoes": [[0.06, 0.35], [0.13, 0.22], [0.21, 0.12]], "drive": 2.4},
+	"sniper": {"gain": 1.0, "crack": 1.0, "hiss_tau": 0.008, "body": 1.0, "body_tau": 0.06, "body_f0": 9000.0, "body_f1": 600.0, "thump": 1.0, "thump_f": 55.0, "thump_tau": 0.14,
+		"mech": 0.0, "tail": 1.3, "tail_gain": 0.5, "tail_tau": 0.45, "tail_lp": 1400.0, "echoes": [[0.09, 0.4], [0.2, 0.28], [0.35, 0.16], [0.55, 0.1]], "drive": 2.8},
+	"shotgun": {"gain": 1.0, "crack": 0.15, "hiss_tau": 0.004, "body": 1.0, "body_tau": 0.07, "body_f0": 5000.0, "body_f1": 450.0, "thump": 1.0, "thump_f": 62.0, "thump_tau": 0.12,
+		"mech": 0.2, "mech_t": 0.03, "mech_f": 2000.0, "tail": 0.9, "tail_gain": 0.48, "tail_tau": 0.28, "tail_lp": 1500.0, "echoes": [[0.07, 0.35], [0.16, 0.2]], "drive": 2.6},
+	"cannon": {"gain": 1.0, "crack": 0.7, "hiss_tau": 0.006, "body": 1.0, "body_tau": 0.06, "body_f0": 6500.0, "body_f1": 600.0, "thump": 1.0, "thump_f": 60.0, "thump_tau": 0.14,
+		"mech": 0.3, "mech_t": 0.03, "mech_f": 2200.0, "tail": 1.0, "tail_gain": 0.5, "tail_tau": 0.32, "tail_lp": 1500.0, "echoes": [[0.08, 0.35], [0.18, 0.22], [0.3, 0.12]], "drive": 2.8},
+	"launcher": {"gain": 0.8, "crack": 0.0, "body": 0.6, "body_tau": 0.04, "body_f0": 2500.0, "body_f1": 300.0, "thump": 1.0, "thump_f": 70.0, "thump_tau": 0.09,
+		"mech": 0.4, "mech_t": 0.02, "mech_f": 1500.0, "tail": 0.5, "tail_gain": 0.3, "tail_tau": 0.15, "tail_lp": 1200.0, "echoes": [[0.06, 0.25]], "drive": 1.6},
+}
+## blaster -> [kind, tweaks]
+const GUN_SOUNDS := {
+	"plasti9": ["pistol", {}],
+	"tumbleweed": ["pistol", {"thump": 0.85, "thump_f": 85.0, "body_tau": 0.035, "tail": 0.55}],
+	"rapidRascal": ["smg", {}],
+	"foamFury": ["rifle", {"thump": 0.75, "thump_f": 85.0, "tail": 0.6}],
+	"brickbreaker": ["rifle", {"thump_f": 68.0, "body_tau": 0.05}],
+	"popcornPopper": ["rifle", {"thump": 0.7, "body_tau": 0.035, "tail": 0.55, "mech_f": 2800.0}],
+	"thunderspring": ["sniper", {}],
+	"bubbleBlaster": ["shotgun", {}],
+	"jackBlaster": ["shotgun", {"body_tau": 0.055, "thump_f": 70.0, "tail": 0.75}],
+	"sizzler": ["shotgun", {"thump_f": 58.0}],
+	"walloper": ["cannon", {}],
+	"crayonCannon": ["launcher", {}],
+}
 const PICKUP_NOTES := {"health": [523, 659, 784], "shield": [392, 587, 784, 1175], "turbo": [440, 554, 659, 880], "infinite": [659, 523, 659, 880], "power": [523, 784, 1047, 1568], "weapon": [330, 494], "ammo": [660, 880]}
 
 var music: Music = null
@@ -188,7 +220,9 @@ func _player(positional: bool) -> Node:
 		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		p3.max_distance = 120
 		p3.panning_strength = 1.0
-		p3.attenuation_filter_cutoff_hz = 20500
+		# far-off sounds lose their top end, like real ones
+		p3.attenuation_filter_cutoff_hz = 7000
+		p3.attenuation_filter_db = -18
 		p = p3
 	else:
 		p = AudioStreamPlayer.new()
@@ -312,10 +346,31 @@ static func _C(t: float, f := 3200.0, vol := 0.5, dur := 0.012) -> Dictionary:
 	return Synth.click(t, f, vol, dur)
 
 
-static func _r_gunshot(w: String) -> Array:
+static func _r_gunshot(w: String, far := false) -> Array:
 	var o := []
 	var p := U.rand(0.93, 1.08)
 	var variant := randi() % 3
+	if GUN_SOUNDS.has(w):
+		var gs: Array = GUN_SOUNDS[w]
+		var pr: Dictionary = (GUN_KINDS[gs[0]] as Dictionary).duplicate(true)
+		pr.merge(gs[1], true)
+		pr.pitch = U.rand(0.95, 1.05)
+		if far:
+			pr.crack = float(pr.get("crack", 0.0)) * 0.25
+			pr.body_f0 = 2200.0
+			pr.body_f1 = 400.0
+			pr.mech = 0.0
+			pr.tail_gain = float(pr.tail_gain) * 1.6
+			pr.tail_lp = float(pr.tail_lp) * 0.6
+		o.append(Synth.raw(Synth.gun(pr)))
+		match w:
+			"sizzler":
+				# the burning load: a whoosh after the bang
+				o.append(_N("pink", "bandpass", 650, 0.7, 0.02, _E(0.03, 0.4, 0.4), 2400))
+			"crayonCannon":
+				# the round leaving the tube
+				o.append(_T("sine", 900 * p, 1500 * p, 0.03, 0.12, _E(0.003, 0.12, 0.15)))
+		return o
 	match w:
 		"plasti9":
 			o.append(_N("white", "highpass", 1600 * p, 0.7, 0, _E(0.001, 0.05, 0.9)))
@@ -477,9 +532,51 @@ static func _r_footstep(mat: String) -> Array:
 	return o
 
 
+## Reload foley size per blaster: how big (and so how low) its metal parts ring.
+const FOLEY_SIZE := {"plasti9": 1.25, "tumbleweed": 1.1, "rapidRascal": 1.15, "foamFury": 1.0, "brickbreaker": 0.9, "popcornPopper": 1.0, "thunderspring": 0.9, "bubbleBlaster": 0.95, "jackBlaster": 0.9, "sizzler": 0.85, "walloper": 0.75, "crayonCannon": 0.8}
+
+
 static func _r_reload(w: String, part: String) -> Array:
 	var o := []
 	var pitch: float = RELOAD_PITCH.get(w, 1.0)
+	if FOLEY_SIZE.has(w) and part in ["out", "in", "charge", "drop", "shell", "pump", "open", "close"]:
+		var z: float = float(FOLEY_SIZE[w]) * U.rand(0.96, 1.04)
+		match part:
+			"out":
+				# release button, then the mag sliding out of the well
+				o.append(Synth.raw(Synth.clack(3800 * z, 0.35, 0.012, 600 * z)))
+				o.append(Synth.raw(Synth.scrape(0.09, 2200 * z, 0.45), 0.03))
+			"drop":
+				# the empty mag hitting the floor, a bounce
+				o.append(Synth.raw(Synth.clack(1500 * z, 0.5, 0.025, 160 * z)))
+				o.append(Synth.raw(Synth.clack(1900 * z, 0.22, 0.018, 200 * z), U.rand(0.09, 0.14)))
+			"in":
+				# a fresh mag sliding in and locking home
+				o.append(Synth.raw(Synth.scrape(0.07, 1800 * z, 0.35)))
+				o.append(Synth.raw(Synth.clack(2300 * z, 0.95, 0.03, 210 * z), 0.07))
+			"charge":
+				# slide / handle drawn back, let go, slamming forward
+				o.append(Synth.raw(Synth.clack(3000 * z, 0.4, 0.012, 500 * z)))
+				o.append(Synth.raw(Synth.scrape(0.08, 2600 * z, 0.4), 0.01))
+				o.append(Synth.raw(Synth.clack(2000 * z, 1.0, 0.035, 190 * z), 0.12))
+			"shell":
+				# a shell pushed into the tube
+				o.append(Synth.raw(Synth.scrape(0.05, 1200 * z, 0.3)))
+				o.append(Synth.raw(Synth.clack(1700 * z, 0.6, 0.02, 260 * z), 0.05))
+			"pump":
+				o.append(Synth.raw(Synth.scrape(0.06, 1400 * z, 0.45)))
+				o.append(Synth.raw(Synth.clack(1600 * z, 0.85, 0.03, 170 * z), 0.06))
+				o.append(Synth.raw(Synth.scrape(0.05, 1500 * z, 0.4), 0.14))
+				o.append(Synth.raw(Synth.clack(1900 * z, 1.0, 0.03, 190 * z), 0.19))
+			"open":
+				# bolt handle up and back
+				o.append(Synth.raw(Synth.clack(2600 * z, 0.5, 0.015, 400 * z)))
+				o.append(Synth.raw(Synth.scrape(0.07, 2100 * z, 0.45), 0.04))
+			"close":
+				# bolt forward and down: locked
+				o.append(Synth.raw(Synth.scrape(0.06, 2100 * z, 0.4)))
+				o.append(Synth.raw(Synth.clack(2200 * z, 1.0, 0.03, 220 * z), 0.06))
+		return o
 	match part:
 		"out":
 			o.append(_N("white", "bandpass", 1500 * pitch, 2, 0, _E(0.002, 0.06, 0.5)))
@@ -524,7 +621,12 @@ static func _r_reload(w: String, part: String) -> Array:
 
 # ------------------------------------------------------------------ weapons
 func gunshot(w: String, pos = null, local := false) -> void:
-	_play("gun:" + w, func(): return _r_gunshot(w), 0.55 if local else 0.75, null if local else pos, "SFX", 5)
+	# far away: the crack and the bright blast fade, the rumble and the room carry
+	var far: bool = not local and pos != null and (pos as Vector3).distance_to(_listener) > 35.0 and GUN_SOUNDS.has(w)
+	var loud := 1.0
+	if GUN_SOUNDS.has(w):
+		loud = float((GUN_KINDS[GUN_SOUNDS[w][0]] as Dictionary).get("gain", 1.0))
+	_play("gun:" + w + (":far" if far else ""), func(): return _r_gunshot(w, far), (0.5 if local else 0.7) * loud, null if local else pos, "SFX", 5)
 
 
 ## Bow string creaking while it's drawn.

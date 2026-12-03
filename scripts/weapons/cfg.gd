@@ -251,7 +251,7 @@ const WEAPON_SCOPES := {
 	"foamFury": ["iron", "dot", "ring", "x2"],
 	"brickbreaker": ["iron", "dot", "ring", "x2", "x4"],
 	"bubbleBlaster": ["iron", "dot"],
-	"thunderspring": ["x2", "x4", "x8", "dot", "ring"],
+	"thunderspring": ["x4", "x2", "x8", "dot", "ring"],
 	"rapidRascal": ["iron", "dot", "ring"],
 	"crayonCannon": ["iron", "ring", "x2"],
 	"starlightZapper": ["iron", "dot", "ring", "x2"],

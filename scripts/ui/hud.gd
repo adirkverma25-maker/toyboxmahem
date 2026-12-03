@@ -1422,11 +1422,26 @@ class Overlay extends Control:
 				C.call(Vector2(6.5, 5), 2.2, true)
 				C.call(Vector2.ZERO, 1, true)
 
+	var _lens_shade: GradientTexture2D = null
+
 	func _draw_scope(c: Vector2, ws: WeaponState, now: float, kick: float) -> void:
 		var off := Vector2(sin(now * 40) * kick * 6, kick * 26) * UI.px(self)
 		var cc := c + off
 		var lens := size.y * 0.39
 		var dark := Color("#0b1020")
+		# smooth dark falloff toward the edge of the glass (one radial gradient, no rings)
+		if _lens_shade == null:
+			var gr := Gradient.new()
+			gr.offsets = PackedFloat32Array([0.0, 0.72, 0.9, 1.0])
+			gr.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.35), Color(0, 0, 0, 0.85)])
+			_lens_shade = GradientTexture2D.new()
+			_lens_shade.gradient = gr
+			_lens_shade.fill = GradientTexture2D.FILL_RADIAL
+			_lens_shade.fill_from = Vector2(0.5, 0.5)
+			_lens_shade.fill_to = Vector2(1.0, 0.5)
+			_lens_shade.width = 512
+			_lens_shade.height = 512
+		draw_texture_rect(_lens_shade, Rect2(cc - Vector2(lens, lens), Vector2(lens, lens) * 2.0), false)
 		# everything outside the lens is black
 		var big := maxf(size.x, size.y) * 2
 		for half in [0, 1]:
@@ -1440,9 +1455,6 @@ class Overlay extends Control:
 				var ang := (j / 48.0) * PI
 				pts.append(cc + Vector2(cos(ang) * lens, sgn * sin(ang) * lens))
 			draw_colored_polygon(pts, dark)
-		# inner shadow toward the edge of the lens
-		for j in 8:
-			draw_arc(cc, lens - j * lens * 0.02, 0, TAU, 96, Color(0, 0, 0, 0.12), lens * 0.02 + 1, true)
 		# rim in the weapon's colors
 		var col: Dictionary = Cfg.WEAPONS[ws.id].colors
 		draw_arc(cc, size.y * 0.4 + 5, 0, TAU, 96, U.col(col.main), 10 * UI.px(self) + 2, true)
