@@ -453,6 +453,7 @@ func update(dt: float) -> void:
 	_update_burns(dt)
 	_update_deployed(dt)
 	_update_chains(dt)
+	_update_vortices(dt)
 	# arrows stuck in walls fade away
 	var stuck_dirty := false
 	var stuck_top := 0
@@ -773,7 +774,7 @@ func _deploy(owner: Actor, gid: String, origin: Vector3, dir: Vector3, auth: Str
 		_deploy_portal(owner, cfg, origin, dir, auth)
 		return
 	if cfg.deploy == "barricade":
-		# a big hex-wire wall a couple of steps ahead, facing where you look
+		# the Heavy's Mesh Shield: a big hex-wire wall a couple of steps ahead, facing where you look
 		var fl := Vector3(dir.x, 0, dir.z)
 		fl = fl.normalized() if fl.length() > 0.01 else Vector3.FORWARD
 		var yaw0 := atan2(-fl.x, -fl.z)
@@ -1381,6 +1382,103 @@ func rush_tick(a: Actor) -> void:
 		audio.punch(true, o.chest_pos())
 	_auth = "full"
 	_flush_claims()
+
+
+## Gravity Vortex (Medium ability): a black hole at `pos` while its owner holds the key. With full authority (host /
+## offline) it drags every enemy in range toward the middle (`Actor.pull_*`, refreshed every 0.1 s; a guest's toy
+## is told with on_remote_pull); elsewhere it's only the look. Collapses with a small burst.
+var _vortices: Array = []
+## (actor, pos, on) -> a vortex opened / closed here (online sync)
+var on_vortex := Callable()
+## host: (actor, to, seconds, speed) -> true when that toy is a guest's (sent to them)
+var on_remote_pull := Callable()
+
+
+func start_vortex(owner: Actor, at: Vector3, auth := "") -> void:
+	end_vortex(owner, true)
+	if auth == "":
+		auth = "full" if local_auth == "full" else "visual"
+	var cfg: Dictionary = Cfg.ABILITIES.vortex
+	var node := Node3D.new()
+	node.position = at
+	add_child(node)
+	var core := Geo.sphere(0.55, 18, 12).mesh_instance(Mats.basic("#05010f"), Vector3.ZERO, Basis(), false)
+	node.add_child(core)
+	var m := Mats.glow("#7b61ff", 2.5)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color.a = 0.55
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in 3:
+		node.add_child(Geo.torus(0.9 + i * 0.75, 0.05, 6, 36).mesh_instance(m, Vector3(0, -0.15 + i * 0.12, 0), Basis(Vector3.RIGHT, PI / 2 + 0.25 * i), false))
+	var light := OmniLight3D.new()
+	light.light_color = Color("#7b61ff")
+	light.light_energy = 3.0 * Lighting.POINT_SCALE
+	light.omni_range = 7.0
+	node.add_child(light)
+	_vortices.append({"pos": at, "owner": owner, "auth": auth, "born": now, "tick": 0.0, "node": node, "radius": float(cfg.radius)})
+	audio.zap(at)
+	if auth != "visual" or owner == local_mover:
+		if on_vortex.is_valid() and (auth == "full" or owner == local_mover):
+			on_vortex.call(owner, at, true)
+
+
+## Close `owner`'s vortex (if any): with authority, the burst.
+func end_vortex(owner: Actor, silent := false) -> void:
+	for v in _vortices.duplicate():
+		if v.owner != owner:
+			continue
+		_vortices.erase(v)
+		(v.node as Node).queue_free()
+		var cfg: Dictionary = Cfg.ABILITIES.vortex
+		var burst := {"cfg": {"id": "vortex", "gadget": true, "explosion": cfg.burst}, "color": "#7b61ff", "shooter": owner, "power": 1.0}
+		_auth = v.auth
+		explode(v.pos, Vector3.UP, burst, null)
+		_auth = "full"
+		_flush_claims()
+		if not silent and on_vortex.is_valid() and (v.auth == "full" or owner == local_mover):
+			on_vortex.call(owner, v.pos, false)
+
+
+func _update_vortices(dt: float) -> void:
+	var cfg: Dictionary = Cfg.ABILITIES.vortex
+	for v in _vortices.duplicate():
+		var node: Node3D = v.node
+		var owner: Actor = v.owner
+		var grow: float = clampf((now - v.born) / 0.25, 0, 1)
+		node.rotate_y(dt * 10.0)
+		node.scale = Vector3.ONE * (0.3 + 0.7 * grow) * (1.0 + 0.06 * sin(now * 22))
+		for i in 2:
+			var a := randf() * TAU
+			var r: float = float(v.radius) * randf_range(0.35, 1.0)
+			var from: Vector3 = (v.pos as Vector3) + Vector3(cos(a) * r, randf_range(-1.0, 1.4), sin(a) * r)
+			fx.glow.emit(from, ((v.pos as Vector3) - from) * 2.4, Color("#9d8cff") if i == 0 else Color("#4cc9f0"), 0.12, 0.38, {"drag": 1})
+		# the owner holds it open (the player's key / a bot's timer); popped or out of time = collapse
+		if owner == null or not owner.alive or (v.auth == "full" and now >= owner.vortex_until) or now - v.born > float(cfg.maxHold) + 0.4:
+			if owner:
+				owner.vortex_until = 0.0
+			end_vortex(owner)
+			continue
+		if v.auth != "full":
+			continue
+		v.tick -= dt
+		if v.tick > 0:
+			continue
+		v.tick = 0.1
+		for o in actors.call():
+			if not o.alive or not owner.is_enemy(o):
+				continue
+			var to: Vector3 = (v.pos as Vector3) - o.pos
+			var d := Vector2(to.x, to.z).length()
+			if d > float(v.radius) or absf(to.y) > 5.0:
+				continue
+			if not phys.los(v.pos, o.chest_pos(), true):
+				continue
+			var sp: float = float(cfg.pull) * (0.7 + 0.6 * (1.0 - d / float(v.radius)))
+			if on_remote_pull.is_valid() and on_remote_pull.call(o, v.pos, 0.25, sp):
+				continue
+			o.pull_to = v.pos
+			o.pull_speed = sp
+			o.pull_until = now + 0.25
 
 
 func _update_chains(dt: float) -> void:

@@ -54,8 +54,8 @@ Walls, cover and glass can be shot and blown apart: blast your own way into a bu
 
 Pick a class in **Loadout**:
 
-- **Light:** 100 health and fast. Blasters: Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Plasti-9, Tumbleweed (a burst pistol: three shells of three bullets, loaded by hand), or the Toy Sword instead. Ability: Wind-Up Dash or Spring Hook. Gadget: Frag Grenade, Flashbang, Glitch Jug, Portal or Launch Pad.
-- **Medium:** 150 health. Blasters: Brickbreaker, Popcorn Popper, Jack-in-the-Blaster, Pebble Pinger (a quick slingshot), Starlight Zapper, or the Toy Spear instead. Ability: Mesh Shield or Cloak. Gadget: Explosive Mine, Pyro Grenade, Turret or Health Infuser.
+- **Light:** 120 health and fast. Blasters: Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Plasti-9, Tumbleweed (a burst pistol: three shells of three bullets, loaded by hand), or the Toy Sword instead. Ability: Wind-Up Dash or Spring Hook. Gadget: Frag Grenade, Flashbang, Glitch Jug, Portal or Launch Pad.
+- **Medium:** 170 health. Blasters: Brickbreaker, Popcorn Popper, Jack-in-the-Blaster, Pebble Pinger (a quick slingshot), Starlight Zapper, or the Toy Spear instead. Ability: Mesh Shield, Cloak, or Gravity Vortex (hold it to open a black hole where you aim that sucks in every enemy nearby, then let go to collapse it). Gadget: Explosive Mine, Pyro Grenade, Turret or Health Infuser.
 - **Heavy:** 220 health, big and slow. Blasters: Foam Fury, Walloper, Crayon Cannon, Sizzler (a burning shotgun), or the Toy Pickaxe instead. Ability (pick one): Winch Claw (a chain that hooks an enemy up to 20 m away, drags them right in front of you and stuns them for a second), Iron Hide (for 5 seconds every bullet, blast or swing that hits you bounces back and does its full damage to whoever sent it; you can't attack meanwhile) or Wrecking Rush (charge through walls, bowling over anyone in the way). Gadget: Pyro Mine, Glitch Mine, Sticky Bomb or Barricade.
 
 You carry one weapon, one ability and one gadget. Your weapon and gadget sit in two slots (bottom right): switch with **1** / **2**, the **mouse wheel** or **F** (gadget). With the gadget out, hold fire to aim and let go to throw.
@@ -69,7 +69,7 @@ You carry one weapon, one ability and one gadget. Your weapon and gadget sit in 
 - **Flashbang:** whites out the screen of every enemy who sees it.
 - **Sticky Bomb:** sticks to a wall or floor and blows 2 seconds later, tearing through walls.
 - **Glitch Mine:** a mine that glitches enemies who walk near it (half speed, no abilities or gadgets).
-- **Barricade:** a big hex-wire wall that soaks 500 damage from enemies for 20 seconds; your team shoots through it.
+- **Barricade** (Heavy): a big hex-wire wall that soaks 500 damage from enemies for 20 seconds; your team shoots through it.
 - **Glitch Jug:** takes 25 health from every enemy it catches, halves their speed, stops their abilities and gadgets for a few seconds, and shakes their screen hard.
 - **Portal:** first use marks the spot you aim at; use it again to open a portal. It works both ways: walk into either end and you come out of the other.
 - **Launch Pad:** a springy pad that throws anyone who steps on it about 9 m up.

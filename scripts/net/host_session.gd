@@ -43,6 +43,8 @@ func _init(game, mode: String, bots: int) -> void:
 	g.combat.on_remote_reel = _remote_reel
 	g.combat.on_fire = _on_fire
 	g.combat.on_shield = _on_shield
+	g.combat.on_vortex = _on_vortex
+	g.combat.on_remote_pull = _remote_pull
 	g.combat.on_gadget = _on_gadget
 
 
@@ -187,6 +189,20 @@ func _on_gadget(shooter: Actor, gid: String, origin: Vector3, dir: Vector3) -> v
 func _on_shield(a: Actor, yaw: float) -> void:
 	if live() and not g.remotes.has(a):
 		send_ev({"e": "ability", "seat": seat(a), "id": "shield", "yaw": Snapshot.r3(yaw)})
+
+
+func _on_vortex(a: Actor, pos: Vector3, on: bool) -> void:
+	if live() and not g.remotes.has(a):
+		send_ev({"e": "ability", "seat": seat(a), "id": "vortex", "pos": Snapshot.v3(pos), "on": on})
+
+
+## Gravity Vortex dragging a guest's toy: their game moves it.
+func _remote_pull(a: Actor, to: Vector3, t: float, sp: float) -> bool:
+	var r = g.remotes.get(a)
+	if r == null or r.net_id == "":
+		return false
+	send_ev({"e": "pull", "seat": r.seat, "to": Snapshot.v3(to), "t": Snapshot.r2(t), "sp": Snapshot.r2(sp)}, r.net_id)
+	return true
 
 
 func _on_guest_msg(m: Dictionary, from: String) -> void:
@@ -389,6 +405,8 @@ func dispose() -> void:
 	g.combat.on_remote_reel = Callable()
 	g.combat.on_fire = Callable()
 	g.combat.on_shield = Callable()
+	g.combat.on_vortex = Callable()
+	g.combat.on_remote_pull = Callable()
 	g.combat.on_gadget = Callable()
 	if net.on_game == Callable(self, "_on_guest_msg"):
 		net.on_game = Callable()

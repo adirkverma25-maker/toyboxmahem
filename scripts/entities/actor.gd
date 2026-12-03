@@ -69,6 +69,13 @@ var stun_start := -9.0
 ## being reeled in by a Winch Claw toward reel_to (until reel_until)
 var reel_to := Vector3.ZERO
 var reel_until := 0.0
+## caught in a Gravity Vortex: dragged toward pull_to at pull_speed until pull_until (refreshed while inside)
+var pull_to := Vector3.ZERO
+var pull_until := 0.0
+var pull_speed := 0.0
+## Medium: holding a Gravity Vortex open (until vortex_until), and its cooldown
+var vortex_until := 0.0
+var vortex_ready_at := 0.0
 var dash_t := 0.0
 var dash_ready_at := 0.0
 var _dash_dir := Vector3.ZERO
@@ -474,6 +481,8 @@ func spawn(at: Vector3, y: float, now: float) -> void:
 	stunned_until = 0.0
 	hide_until = 0.0
 	reel_until = 0.0
+	pull_until = 0.0
+	vortex_until = 0.0
 	rush_t = 0.0
 	crouching = false
 	crouch_t = 0
@@ -769,6 +778,12 @@ func move(intent: Intent, dt: float, now: float, ev: Dictionary = {}) -> void:
 
 	# --- collide & slide
 	var desired := vel * dt
+	if pull_until > now:
+		# a Gravity Vortex drags you in on top of your own movement
+		var pt := Vector3(pull_to.x - pos.x, 0, pull_to.z - pos.z)
+		var pd := pt.length()
+		if pd > 0.5:
+			desired += pt / pd * minf(pull_speed * dt, pd - 0.5)
 	var was_grounded := grounded
 	var mv := cc_move(desired, vel.y <= 0 and grapple == null)
 	pos += mv

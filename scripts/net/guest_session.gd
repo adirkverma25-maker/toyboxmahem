@@ -28,6 +28,7 @@ func _init(game) -> void:
 	g.combat.on_claim = _on_claim
 	g.combat.on_fire = _on_fire
 	g.combat.on_shield = _on_shield
+	g.combat.on_vortex = _on_vortex
 	g.combat.on_piece_claim = _on_piece_claim
 	g.combat.on_gadget = _on_gadget
 	g.combat.on_heal_claim = _on_heal_claim
@@ -66,6 +67,11 @@ func _on_fire(shooter: Actor, ws: WeaponState, origin: Vector3, dir: Vector3, mu
 func _on_shield(a: Actor, yaw: float) -> void:
 	if g.player and a == g.player.actor:
 		net.send_game({"g": "gability", "a": {"seat": local_seat, "id": "shield", "yaw": Snapshot.r3(yaw)}})
+
+
+func _on_vortex(a: Actor, pos: Vector3, on: bool) -> void:
+	if g.player and a == g.player.actor:
+		net.send_game({"g": "gability", "a": {"seat": local_seat, "id": "vortex", "pos": Snapshot.v3(pos), "on": on}})
 
 
 func _on_heal_claim(target: Actor, amount: float) -> void:
@@ -202,6 +208,13 @@ func _on_event(ev: Dictionary) -> void:
 			if int(ev.seat) == me and Pickups.refill_ammo(a) and not label.contains("ammo"):
 				label += " + ammo"
 			g.events.emit("pickup", {"actor": a, "kind": ev.kind, "label": label})
+		"pull":
+			var pp: Actor = g.player.actor if g.player else null
+			if pp == null or int(ev.seat) != me:
+				return
+			pp.pull_to = Snapshot.vec(ev.to)
+			pp.pull_speed = float(ev.sp)
+			pp.pull_until = g.time + float(ev.t)
 		"reel":
 			var pr: Actor = g.player.actor if g.player else null
 			if pr == null or int(ev.seat) != me:
@@ -282,6 +295,7 @@ func dispose() -> void:
 	c.on_claim = Callable()
 	c.on_fire = Callable()
 	c.on_shield = Callable()
+	c.on_vortex = Callable()
 	c.on_piece_claim = Callable()
 	c.on_gadget = Callable()
 	c.on_heal_claim = Callable()

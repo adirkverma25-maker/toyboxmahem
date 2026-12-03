@@ -281,7 +281,7 @@ func update(dt: float, now: float) -> void:
 		if input.act_pressed("inspect"):
 			vm.inspect()
 		var infinite := a.has_buff("infinite", now)
-		var can_fire := a.stunned_until <= now and a.hide_until <= now  # winched / under Iron Hide: hands off
+		var can_fire := a.stunned_until <= now and a.hide_until <= now and a.vortex_until <= now  # winched / Iron Hide / holding a vortex: hands off
 		var res := cw.pull_trigger(now, input.act_pressed("fire") and can_fire, input.act("fire") and can_fire, infinite)
 		if cw.drawing() and not was_drawing:
 			audio.bow_draw()
@@ -332,6 +332,9 @@ func update(dt: float, now: float) -> void:
 		var adeps := {"combat": combat, "phys": deps.phys, "audio": audio}
 		if input.act_pressed("ability1") and a.abilities.size() and a.abilities[0] != "":
 			_use_ability(a.abilities[0], now, adeps)
+		# Gravity Vortex: open while the ability key is held
+		if a.vortex_until > now and not input.act("ability1"):
+			Abilities.end_vortex(a, adeps)
 		if input.act_pressed("ability1") and a.glitched_until > now:
 			denied = {"key": a.abilities[0] if a.abilities.size() else "", "at": now}
 		# glitched: the screen shudders until it wears off
@@ -405,6 +408,11 @@ func _use_ability(id: String, now: float, adeps: Dictionary) -> void:
 		"hide":
 			if not Abilities.try_hide(a, now, adeps):
 				deny.call("hide")
+		"vortex":
+			if not Abilities.try_vortex(a, now, adeps, aim_dir()):
+				deny.call("vortex")
+			else:
+				add_trauma(0.06)
 		_:
 			if not Abilities.try_shield(a, now, adeps):
 				deny.call("shield")

@@ -4,7 +4,7 @@ extends Control
 ## weapon + ammo, abilities, timer and scores, kill feed, announcements, death screen, scoreboard, team tags,
 ## objective markers. Corner panels scale like the original's CSS zoom; screen-space marks stay pixel-sized.
 
-const ABIL_UI := [["dash", "Dash"], ["grapple", "Hook"], ["cloak", "Cloak"], ["shield", "Shield"], ["winch", "Winch"], ["hide", "Iron"], ["rush", "Rush"]]
+const ABIL_UI := [["dash", "Dash"], ["grapple", "Hook"], ["cloak", "Cloak"], ["shield", "Shield"], ["vortex", "Vortex"], ["winch", "Winch"], ["hide", "Iron"], ["rush", "Rush"]]
 const STREAKS := {2: "Double pop!", 3: "Triple pop!", 4: "Toy box tantrum!", 5: "Unstoppable toy!", 7: "Playroom legend!", 10: "Toy of the year!"}
 const FX_SHADER := preload("res://shaders/hud_fx.gdshader")
 
@@ -716,6 +716,12 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 			"shield":
 				left = a.shield_ready_at - now
 				total = Cfg.ABILITIES.shield.cooldown
+			"vortex":
+				left = a.vortex_ready_at - now
+				total = Cfg.ABILITIES.vortex.cooldown
+				active = a.vortex_until > now
+				if active:
+					active_frac = (a.vortex_until - now) / Cfg.ABILITIES.vortex.maxHold
 			"winch":
 				left = a.winch_ready_at - now
 				total = Cfg.ABILITIES.winch.cooldown

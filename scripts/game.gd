@@ -1987,8 +1987,18 @@ func replay_shot(a: Actor, s: Dictionary) -> void:
 		audio.gunshot(ws.id, muzzle, false)
 
 
-## Show an ability used in another game. Only the Mesh Shield needs it; the rest is in the snapshots.
+## Show an ability used in another game: the Mesh Shield and the Gravity Vortex (on the host a guest's vortex is
+## the real one); the rest is in the snapshots.
 func remote_ability(a: Actor, ab: Dictionary) -> void:
+	if str(ab.get("id", "")) == "vortex":
+		if bool(ab.get("on", false)):
+			if host:
+				a.vortex_until = time + Cfg.ABILITIES.vortex.maxHold
+			combat.start_vortex(a, Snapshot.vec(ab.pos), "full" if host else "visual")
+		else:
+			a.vortex_until = 0.0
+			combat.end_vortex(a, true)
+		return
 	if str(ab.get("id", "")) != "shield":
 		return
 	if not a.has("shield"):

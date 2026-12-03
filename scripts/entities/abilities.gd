@@ -25,7 +25,7 @@ static func gadget_throw(a: Actor) -> Array:
 
 ## Throw / place the gadget along your aim. Returns false while it's recharging.
 static func try_gadget(a: Actor, now: float, deps: Dictionary) -> bool:
-	if not a.alive or a.gadget == "" or not Cfg.GADGETS.has(a.gadget) or now < a.gadget_ready_at or a.glitched_until > now or a.hide_until > now:
+	if not a.alive or a.gadget == "" or not Cfg.GADGETS.has(a.gadget) or now < a.gadget_ready_at or a.glitched_until > now or a.hide_until > now or a.vortex_until > now:
 		return false
 	var g: Dictionary = Cfg.GADGETS[a.gadget]
 	var cd: float = g.cooldown
@@ -113,6 +113,31 @@ static func try_rush(a: Actor, now: float, deps: Dictionary) -> bool:
 	a.reveal_at = now
 	deps.audio.dash(_src(a))
 	return true
+
+
+## Gravity Vortex (Medium): open a black hole where you aim; it stays while the key is held (end_vortex), at most
+## `maxHold` s. `hold` < 0 = held by the player; bots pass how long they keep it.
+static func try_vortex(a: Actor, now: float, deps: Dictionary, dir: Vector3, hold := -1.0) -> bool:
+	if not a.alive or not a.has("vortex") or now < a.vortex_ready_at or a.vortex_until > now or a.stunned_until > now or a.glitched_until > now:
+		return false
+	var cfg: Dictionary = Cfg.ABILITIES.vortex
+	var eye := a.eye_pos()
+	var hit: Dictionary = deps.phys.raycast(eye, dir, cfg.range, true)
+	var at: Vector3 = eye + dir * float(cfg.range)
+	if not hit.is_empty():
+		at = (hit.point as Vector3) + (hit.normal as Vector3) * 0.9
+	a.vortex_ready_at = now + float(cfg.cooldown)
+	a.vortex_until = now + (float(cfg.maxHold) if hold < 0 else minf(hold, float(cfg.maxHold)))
+	a.reveal_at = now
+	deps.combat.start_vortex(a, at)
+	return true
+
+
+static func end_vortex(a: Actor, deps: Dictionary) -> void:
+	if a.vortex_until <= 0:
+		return
+	a.vortex_until = 0.0
+	deps.combat.end_vortex(a)
 
 
 ## Iron Hide (Heavy): a few seconds of bouncing every hit back at its sender (and no attacking yourself).

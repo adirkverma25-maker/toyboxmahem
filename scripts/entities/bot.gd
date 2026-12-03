@@ -37,6 +37,7 @@ static func pick_bot_abilities(p: Dictionary, cls := "light") -> Array:
 		"grapple": 0.5 + p.jumpiness * 0.5,
 		"cloak": 0.3 + p.caution * 0.5 + p.aggression * 0.3,
 		"shield": 0.2 + p.caution * 1.0,
+		"vortex": 0.4 + p.aggression * 0.4 + p.caution * 0.3,
 		"winch": 0.5 + p.aggression * 0.6,
 		"rush": 0.4 + p.aggression * 0.5 + p.dashUse * 0.3,
 		"hide": 0.4 + p.caution * 0.6,
@@ -562,14 +563,13 @@ func _use_abilities(now: float) -> void:
 			elif gc.get("deploy", "") == "turret":
 				if dist > 8 and dist < 26:
 					Abilities.try_gadget(a, now, deps)
-			elif gc.get("deploy", "") == "barricade":
-				# wall up when they're shooting at us from range, or to hold the objective
-				if dist > 8 and (a.damage_in_last(2, now) > 15 or role == "holder") and facing > 0.7:
-					Abilities.try_gadget(a, now, deps)
 			elif gc.has("deploy"):
 				pass  # stairs / launch pads: bots don't plan climbs
 			elif dist > 7 and dist < 24 and facing > 0.9:
 				Abilities.try_gadget(a, now, deps)
+		# Gravity Vortex: suck them out of cover / together, a couple of seconds
+		if a.has("vortex") and now >= a.vortex_ready_at and now >= _reaction_until and dist > 5 and dist < Cfg.ABILITIES.vortex.range and facing > 0.95 and randf() < 0.05 + p.aggression * 0.04:
+			Abilities.try_vortex(a, now, deps, (t.pos + Vector3(0, 1.0, 0) - a.eye_pos()).normalized(), U.rand(1.8, 2.8))
 		# Winch Claw: drag a toy that's out of reach (or up on a ledge) right in front of us
 		if a.has("winch") and now >= a.winch_ready_at and now >= _reaction_until and dist > 5 and dist < Cfg.ABILITIES.winch.range - 1 and facing > 0.97 and randf() < 0.06 + p.aggression * 0.06:
 			Abilities.try_winch(a, now, deps, (t.chest_pos() - a.eye_pos()).normalized())
@@ -672,8 +672,8 @@ func set_class(c: String) -> void:
 	cls = c if Cfg.CLASSES.has(c) else "light"
 	var p := personality.duplicate()
 	if cls == "light":
-		p.aggression = clampf(p.aggression + 0.25, 0, 1)
-		p.caution = clampf(p.caution - 0.25, 0, 1)
+		p.aggression = clampf(p.aggression + 0.15, 0, 1)
+		p.caution = clampf(p.caution - 0.15, 0, 1)
 	elif cls == "heavy":
 		# Heavies push in and soak damage
 		p.aggression = clampf(p.aggression + 0.1, 0, 1)
@@ -1164,7 +1164,7 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 		_trigger_held = not (ready and _target_visible and off < d.fireAngle + 0.6)
 		return
 	# a glinting Iron Hide sends every shot back: hold fire (and don't shoot while hiding ourselves)
-	if not _target_visible or now < _reaction_until or t.is_protected(now) or not t.alive or _holding_fire(t, now) or a.hide_until > now:
+	if not _target_visible or now < _reaction_until or t.is_protected(now) or not t.alive or _holding_fire(t, now) or a.hide_until > now or a.vortex_until > now:
 		return
 	# sneaking under cloak: don't give ourselves away until it's worth it
 	if a.cloaked and _sneaking and dist > 9 and state != "engage":

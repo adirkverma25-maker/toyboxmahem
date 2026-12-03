@@ -6,7 +6,7 @@ const WEAPONS := {
 	"plasti9": {
 		"id": "plasti9", "name": "PLASTI-9", "category": "Semi-auto toy pistol", "slotHint": 2,
 		"blurb": "Snappy teal sidearm. Fires as fast as you can click, up to 360 RPM.",
-		"damage": 22, "headMult": 1.6, "pellets": 1, "magSize": 15, "reserve": 75, "rpm": 360, "auto": false,
+		"damage": 36, "headMult": 1.6, "pellets": 1, "magSize": 15, "reserve": 75, "rpm": 360, "auto": false,
 		"reloadTime": 1.4, "effectiveRange": 25, "falloffEnd": 50, "minDamageMult": 0.6,
 		"adsZoom": 1.2, "adsTime": 0.14, "adsMoveMult": 0.8,
 		"projectile": {"kind": "hitscan", "tracer": "pellet"},
@@ -68,7 +68,7 @@ const WEAPONS := {
 	"thunderspring": {
 		"id": "thunderspring", "name": "THUNDERSPRING", "category": "Quick-scope spring sniper", "slotHint": 1,
 		"blurb": "Cobalt spring sniper. Scopes in fast. 85 to the body, but a headshot pops any toy. A very slight bullet drop at long range.",
-		"damage": 85, "headMult": 1.8, "pellets": 1, "magSize": 5, "reserve": 30, "rpm": 70, "auto": false,
+		"damage": 85, "headMult": 2.0, "pellets": 1, "magSize": 5, "reserve": 30, "rpm": 70, "auto": false,
 		"reloadTime": 2.3, "effectiveRange": 70, "falloffEnd": 120, "minDamageMult": 1.0,
 		"adsZoom": 2.5, "adsTime": 0.14, "adsMoveMult": 0.8,
 		"projectile": {"kind": "projectile", "visual": "slug", "speed": 280, "gravity": 6, "radius": 0.05, "life": 1.2},
@@ -82,7 +82,7 @@ const WEAPONS := {
 	"rapidRascal": {
 		"id": "rapidRascal", "name": "RAPID RASCAL", "category": "Compact toy SMG", "slotHint": 1,
 		"blurb": "A 1050 RPM drum of chaos. Tight hip-fire, climbs and jitters the longer you hold.",
-		"damage": 11, "headMult": 1.4, "pellets": 1, "magSize": 50, "reserve": 200, "rpm": 1050, "auto": true,
+		"damage": 12, "headMult": 1.4, "pellets": 1, "magSize": 50, "reserve": 200, "rpm": 1050, "auto": true,
 		"reloadTime": 2.3, "effectiveRange": 18, "falloffEnd": 40, "minDamageMult": 0.5,
 		"adsZoom": 1.2, "adsTime": 0.15, "adsMoveMult": 0.85,
 		"projectile": {"kind": "hitscan", "tracer": "buzz"},
@@ -305,15 +305,15 @@ const MOVE := {
 ## Light: quick and fragile, movement tricks. Medium: tougher and slower, no Dash or Spring Hook, no grenades.
 const CLASSES := {
 	"light": {
-		"name": "Light", "health": 100.0, "speed": 1.1, "melee": "sword", "melees": ["sword"],
+		"name": "Light", "health": 120.0, "speed": 1.1, "melee": "sword", "melees": ["sword"],
 		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed"],
 		"abilities": ["dash", "grapple"],
 		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad"],
 	},
 	"medium": {
-		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear"],
+		"name": "Medium", "health": 170.0, "speed": 0.9, "melee": "spear", "melees": ["spear"],
 		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "slingshot", "starlightZapper"],
-		"abilities": ["shield", "cloak"],
+		"abilities": ["shield", "cloak", "vortex"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade"],
 	},
 	## 2.0: the big, slow wrecker
@@ -394,6 +394,7 @@ const GADGETS := {
 		"drill": {"delay": 2.0, "sparks": false},
 		"explosion": {"radius": 4.2, "maxDamage": 100.0, "selfDamageMult": 0.5, "pieceDamage": 1000.0},
 		"colors": {"main": "#e85d04", "accent": "#1d1d1f", "glow": "#ffb347", "tracer": "#e85d04"}},
+	## Heavy: a big hex-wire wall (the Medium's Mesh Shield, wider and tougher, as a gadget)
 	"barricade": {"id": "barricade", "gadget": true, "name": "Barricade", "short": "Barricade", "cooldown": 24.0,
 		"blurb": "Stands up a big hex-wire wall in front of you for 20 seconds: 3.6 m wide, soaks 500 enemy damage. You and your team shoot straight through it.",
 		"deploy": "barricade", "life": 20.0, "width": 3.6, "height": 2.5, "hp": 500.0,
@@ -454,6 +455,12 @@ const ABILITIES := {
 	"dash": {"name": "Wind-Up Dash", "key": "Q", "cooldown": 5.0},
 	"grapple": {"name": "Spring Hook", "key": "F", "cooldown": 7.0, "missCooldown": 1.0, "range": 48.0, "speed": 27.0, "maxTime": 2.4},
 	"cloak": {"name": "Cloak", "key": "Z", "maxActive": 15.0, "baseCooldown": 5.0, "revealDistance": 2.5},
+	## Medium: hold the ability key to keep a black hole open where you aim (up to `range` m away) for up to `maxHold`
+	## s: every enemy within `radius` is sucked toward it (`pull` m/s, more near the middle); letting go collapses it
+	## with a small `burst`. No shooting while you hold it.
+	"vortex": {"name": "Gravity Vortex", "key": "Q", "cooldown": 18.0, "maxHold": 3.0, "range": 18.0, "radius": 7.5, "pull": 8.5,
+		"burst": {"radius": 3.0, "maxDamage": 30.0, "selfDamageMult": 0.0, "pieceDamage": 150.0}},
+	## Medium: Mesh Shield (the Heavy's Barricade gadget sizes its own wall)
 	"shield": {"name": "Mesh Shield", "key": "X", "cooldown": 15.0, "duration": 7.0, "hp": 260.0, "width": 2.8, "height": 2.2},
 	## Heavy: throws a chain claw along your aim; an enemy it catches (within `range`) takes `damage`, is reeled to
 	## `stop` metres in front of you and is stunned + glitched for `stun` s (no moving, shooting, abilities or
@@ -466,4 +473,4 @@ const ABILITIES := {
 	## bounces back at whoever sent it for the full damage it would have done (a headshot stays a headshot).
 	"hide": {"name": "Iron Hide", "key": "Q", "cooldown": 20.0, "duration": 5.0},
 }
-const ABILITY_ORDER := ["dash", "grapple", "cloak", "shield", "winch", "hide", "rush"]
+const ABILITY_ORDER := ["dash", "grapple", "cloak", "shield", "vortex", "winch", "hide", "rush"]

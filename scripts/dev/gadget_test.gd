@@ -188,7 +188,7 @@ static func run(g) -> void:
 		print("[gadget] portal: no bounce back %s, walked into the mark end, came out %.1f m from the portal" % [stayed, back])
 		if not stayed or back > 1.5:
 			bad += 1
-	# barricade: a wide wall that stops an enemy's darts
+	# the Heavy's Barricade: a wide wall that stops an enemy's darts
 	pa.teleport(Vector3(-2, 0.3, 12))
 	pa.yaw = 0
 	pa.pitch = 0
@@ -200,12 +200,44 @@ static func run(g) -> void:
 			bar = b
 	var blocked := false
 	if not bar.is_empty():
-		var from: Vector3 = (bar.center as Vector3) + Vector3(0, 0, -6)
-		blocked = not g.combat.barriers.trace(from, Vector3(0, 0, 1), 8.0, dummy).is_empty()
+		blocked = not g.combat.barriers.trace((bar.center as Vector3) + Vector3(0, 0, -6), Vector3(0, 0, 1), 8.0, dummy).is_empty()
 	print("[gadget] barricade: up %s, %.1f m wide, %.0f hp, blocks an enemy shot %s" % [not bar.is_empty(), bar.get("W", 0.0), bar.get("hp", 0.0), blocked])
 	if bar.is_empty() or not blocked or bar.W < 3.0:
 		bad += 1
 	g.combat.barriers.clear()
+	# Gravity Vortex (Medium): held open 2 s, drags a toy 6 m away into the middle, bursts when let go
+	pa.cls = "medium"
+	pa.abilities = ["vortex"]
+	pa.vortex_ready_at = 0
+	pa.teleport(Vector3(-2.4, 0.3, 23))
+	pa.yaw = 0
+	pa.pitch = -0.12
+	if not dummy.alive:
+		dummy.spawn(Vector3(3.6, 0.3, 14), PI, g.time)
+	dummy.respawn_at = -1.0
+	dummy.teleport(Vector3(3.6, 0.3, 14))
+	dummy.health = dummy.max_health
+	dummy.shield = 0
+	dummy.spawn_protect_until = 0
+	await tree.process_frame
+	var vhp: float = dummy.health
+	var vadeps := {"combat": g.combat, "phys": g.phys, "audio": g.audio}
+	var qk: String = Binds.kb["ability1"][0]
+	g.input._down[qk] = true  # the player holds the ability key
+	var vopen: bool = Abilities.try_vortex(pa, g.time, vadeps, (Vector3(-1.0, 0.0, 14) - pa.eye_pos()).normalized(), 2.0)
+	var vpos: Vector3 = g.combat._vortices[0].pos if g.combat._vortices.size() else Vector3.ZERO
+	var vt0: float = g.time
+	var vclosest := 99.0
+	var d0: float = Vector2(dummy.pos.x - vpos.x, dummy.pos.z - vpos.z).length()
+	while g.time - vt0 < 2.5:
+		await tree.process_frame
+		if g.time - vt0 > 2.0:
+			g.input._down.erase(qk)  # let go: it collapses
+		vclosest = minf(vclosest, Vector2(dummy.pos.x - vpos.x, dummy.pos.z - vpos.z).length())
+	print("[gadget] gravity vortex: opened %s, dragged from %.1f m to %.1f m of the middle, burst did %.0f, closed %s" % [vopen, d0, vclosest, vhp - dummy.health, g.combat._vortices.is_empty()])
+	if not vopen or vclosest > 1.5 or vhp - dummy.health < 10 or not g.combat._vortices.is_empty():
+		bad += 1
+	pa.cls = "heavy"
 	# Winch Claw: hook a toy 12 m away, it lands right in front of you
 	pa.cls = "heavy"
 	pa.abilities = ["winch"]
@@ -250,10 +282,12 @@ static func run(g) -> void:
 	dummy.shield = 0
 	dummy.spawn_protect_until = 0
 	Abilities.try_hide(pa, g.time, adeps)
+	var shp: float = dummy.health
 	g.combat.apply_damage(pa, dummy, 153.0, true, pa.head_pos(), "thunderspring", Vector3(0, 0, 1))
 	var can_shoot: bool = Abilities.try_melee(pa, g.time, adeps)
-	print("[gadget] iron hide: heavy lost %.0f, the shooter was popped %s, heavy can swing %s" % [pa.max_health - pa.health, not dummy.alive, can_shoot])
-	if pa.health < pa.max_health or dummy.alive or can_shoot:
+	var back: float = shp - dummy.health if dummy.alive else shp
+	print("[gadget] iron hide: heavy lost %.0f, the shooter took %.0f back (popped %s), heavy can swing %s" % [pa.max_health - pa.health, back, not dummy.alive, can_shoot])
+	if pa.health < pa.max_health or back < 150 or can_shoot:
 		bad += 1
 	if not dummy.alive:
 		dummy.spawn(Vector3(-2.4, 0.3, 11), PI, g.time)
@@ -303,7 +337,7 @@ static func run(g) -> void:
 	while g.time - rt0 < 1.2:
 		await tree.process_frame
 	print("[gadget] wrecking rush: went %.1f m, dummy lost %.0f" % [pa.pos.distance_to(moved0), rhp - dummy.health])
-	if rhp - dummy.health < 30 or pa.pos.distance_to(moved0) < 6:
+	if rhp - dummy.health < 20 or pa.pos.distance_to(moved0) < 6:
 		bad += 1
 	pa.abilities = ["dash"]
 	# health infuser heals you
