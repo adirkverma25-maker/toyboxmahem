@@ -209,6 +209,37 @@ static func run(g) -> void:
 	if bar.is_empty() or not blocked or bar.W < 3.0:
 		bad += 1
 	g.combat.barriers.clear()
+	# Mesh Shield (Medium): a dome round you; an enemy outside can't shoot (or claw) in, one inside can
+	pa.cls = "medium"
+	pa.abilities = ["shield"]
+	pa.shield_ready_at = 0
+	pa.teleport(Vector3(-2, 0.3, 12))
+	await tree.process_frame
+	var sdeps := {"combat": g.combat, "phys": g.phys, "audio": g.audio}
+	var sup: bool = Abilities.try_shield(pa, g.time, sdeps)
+	var dome: Dictionary = {}
+	for b in g.combat.barriers.list:
+		if b.owner == pa and b.kind == "shield":
+			dome = b
+	var chest := pa.chest_pos()
+	var from_out: Dictionary = g.combat.barriers.between(chest + Vector3(0, 1.0, -9), chest, dummy)
+	var from_side: Dictionary = g.combat.barriers.between(chest + Vector3(8, 0.2, 0), chest, dummy)
+	var from_in: Dictionary = g.combat.barriers.between(chest + Vector3(1.2, 0, 0.6), chest, dummy)
+	var own_out: Dictionary = g.combat.barriers.between(chest, chest + Vector3(0, 0, -9), pa)
+	print("[gadget] mesh shield dome: up %s (radius %.1f), blocks a shot from outside %s / from the side %s, an enemy inside gets through %s, owner shoots out %s" % [sup and not dome.is_empty(), float(dome.get("dome", 0.0)), not from_out.is_empty(), not from_side.is_empty(), from_in.is_empty(), own_out.is_empty()])
+	if not sup or dome.is_empty() or from_out.is_empty() or from_side.is_empty() or not from_in.is_empty() or not own_out.is_empty():
+		bad += 1
+	if shots != "" and not dome.is_empty():
+		# from inside, then stepped back out to see the whole dome
+		for i in 20:
+			await tree.process_frame
+		g._shot(shots.path_join("shield_dome_inside.png"))
+		pa.teleport(Vector3(-2, 0.3, 20))
+		pa.pitch = -0.08
+		for i in 20:
+			await tree.process_frame
+		g._shot(shots.path_join("shield_dome_outside.png"))
+	g.combat.barriers.clear()
 	# Gravity Vortex (Medium): held open 2 s, drags a toy 6 m away into the middle, bursts when let go
 	pa.cls = "medium"
 	pa.abilities = ["vortex"]

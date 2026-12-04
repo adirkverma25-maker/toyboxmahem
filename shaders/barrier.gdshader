@@ -8,6 +8,7 @@ uniform float uAlpha = 0.0;
 uniform float uFlash = 0.0;
 uniform float uHealth = 1.0;
 uniform vec2 uSize = vec2(2.8, 2.2);
+uniform bool uDome = false;
 
 float hexDist(vec2 p) {
 	p = abs(p);
@@ -25,7 +26,7 @@ void fragment() {
 	float d = hexDist(g);
 	float wire = smoothstep(0.42, 0.5, d);
 	vec2 e = min(vUv, 1.0 - vUv) * uSize;
-	float rim = 1.0 - smoothstep(0.0, 0.09, min(e.x, e.y));
+	float rim = 1.0 - smoothstep(0.0, 0.09, uDome ? vUv.y * uSize.y : min(e.x, e.y));
 	float scan = 0.5 + 0.5 * sin(vUv.y * 40.0 - uTime * 6.0);
 	float crack = (1.0 - uHealth) * step(0.75, fract(sin(dot(floor(p * 1.3), vec2(12.9898, 78.233))) * 43758.5453));
 	float a2 = wire * (0.55 + 0.2 * scan) + rim * 0.9 + 0.06 + uFlash * 0.5 - crack * 0.2;

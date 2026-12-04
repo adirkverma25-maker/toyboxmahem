@@ -162,19 +162,18 @@ static func try_cloak(a: Actor, now: float, deps: Dictionary) -> bool:
 	return true
 
 
-## Mesh Shield: plants a hex-wire wall a step in front of you, facing where you look.
+## Mesh Shield: a hex-wire dome goes up round you (on the floor where you stand).
 static func try_shield(a: Actor, now: float, deps: Dictionary, yaw = null) -> bool:
 	if yaw == null:
 		yaw = a.yaw
 	if not a.alive or not a.has("shield") or now < a.shield_ready_at:
 		return false
 	a.shield_ready_at = now + Cfg.ABILITIES.shield.cooldown
-	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
-	var p := a.pos + fwd * 1.5
-	# sit it on whatever floor is there (but never above our own feet + a step)
-	var g: float = deps.phys.ray_dist(Vector3(p.x, a.pos.y + 1.2, p.z), Vector3.DOWN, 4, true)
-	p.y = a.pos.y if g == INF else minf(a.pos.y + 0.6, a.pos.y + 1.2 - g)
-	deps.combat.barriers.deploy(a, p, yaw, ability_color(a), now)
+	var p := a.pos
+	# sit it on the floor under you (mid-jump it still drops to the ground)
+	var g: float = deps.phys.ray_dist(Vector3(p.x, a.pos.y + 0.3, p.z), Vector3.DOWN, 6, true)
+	p.y = a.pos.y if g == INF else a.pos.y + 0.3 - g
+	deps.combat.barriers.deploy(a, p, yaw, ability_color(a), now, {"dome": float(Cfg.ABILITIES.shield.radius)})
 	if deps.combat.on_shield.is_valid():
 		deps.combat.on_shield.call(a, yaw)
 	deps.audio.shield_up(null if a.is_player else p)

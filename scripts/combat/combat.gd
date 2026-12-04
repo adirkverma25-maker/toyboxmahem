@@ -88,9 +88,12 @@ func _init(p: Phys, effects: Effects, aud, ev: Emitter, actor_list: Callable, lo
 	barriers.on_break = func(b: Dictionary) -> void:
 		audio.shield_break(b.center)
 		var c := U.col(b.color)
-		for i in 24:
+		for i in (40 if b.dome > 0 else 24):
 			var p0: Vector3 = (b.center as Vector3) + (b.right as Vector3) * U.rand(-b.halfW, b.halfW)
 			p0.y = b.center.y + U.rand(-b.halfH, b.halfH)
+			if b.dome > 0:
+				var u := Vector3(U.rand(-1, 1), U.rand(0.05, 1), U.rand(-1, 1)).normalized()
+				p0 = (b.center as Vector3) + u * float(b.dome)
 			fx.glow.emit(p0, Vector3(U.rand(-3, 3), U.rand(-1, 3), U.rand(-3, 3)), c, U.rand(0.1, 0.2), U.rand(0.3, 0.6), {"gravity": 6, "drag": 2})
 	var arrow_geo := arrow_geometry()
 	var white_std := func(rough: float, emissive := "", ei := 0.0) -> StandardMaterial3D:
@@ -529,7 +532,7 @@ func update(dt: float) -> void:
 				var point: Vector3 = prev + d * shield.t
 				p.pos = point
 				if cfg.has("explosion"):
-					var bn: Vector3 = shield.b.normal
+					var bn: Vector3 = shield.get("n", shield.b.normal)
 					var sg := signf(-d.dot(bn))
 					explode(point, bn * (sg if sg != 0 else 1.0), p, null)
 				else:
@@ -1323,6 +1326,11 @@ func winch(attacker: Actor, dir: Vector3, auth := "") -> Actor:
 	var world := phys.raycast(eye, dir, cfg.range, true)
 	var wt: float = world.dist if not world.is_empty() else float(cfg.range)
 	var hit := _trace_actors(eye, dir, wt, attacker, 0.45)
+	# a Mesh Shield dome (or a Barricade) in the way: the claw clangs off it
+	var wall := barriers.trace(eye, dir, hit.t if not hit.is_empty() else wt, attacker)
+	if not wall.is_empty():
+		hit = {}
+		wt = wall.t
 	var caught: Actor = hit.actor if not hit.is_empty() and attacker.is_enemy(hit.actor) else null
 	var end: Vector3 = eye + dir * (hit.t if caught else wt)
 	_chains.append({"from": attacker, "to": caught, "end": end, "t": 0.0, "life": 0.45 if caught else 0.3})

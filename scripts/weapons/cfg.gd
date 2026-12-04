@@ -481,7 +481,7 @@ const ABILITIES := {
 	"vortex": {"name": "Gravity Vortex", "key": "Q", "cooldown": 18.0, "maxHold": 3.0, "range": 18.0, "radius": 7.5, "pull": 8.5,
 		"glitch": 0.3, "burst": {"radius": 3.0, "maxDamage": 90.0, "selfDamageMult": 0.0, "pieceDamage": 150.0}},
 	## Medium: Mesh Shield (the Heavy's Barricade gadget sizes its own wall)
-	"shield": {"name": "Mesh Shield", "key": "X", "cooldown": 15.0, "duration": 7.0, "hp": 260.0, "width": 2.8, "height": 2.2},
+	"shield": {"name": "Mesh Shield", "key": "X", "cooldown": 15.0, "duration": 7.0, "hp": 260.0, "width": 2.8, "height": 2.2, "radius": 2.6},
 	## Heavy: throws a chain claw along your aim; an enemy it catches (within `range`) takes `damage`, is reeled to
 	## `stop` metres in front of you and is stunned + glitched for `stun` s (no moving, shooting, abilities or
 	## gadgets). A miss only costs `missCooldown`.
