@@ -47,8 +47,8 @@ func shell_t() -> float:
 	if _shell_phase == "shells":
 		return clampf(1 - _shell_timer / float(cfg.reloadPerShell), 0, 1)
 	if _shell_phase == "open":
-		return clampf(1 - _shell_timer / 0.25, 0, 1)
-	return clampf(1 - _shell_timer / 0.3, 0, 1)
+		return clampf(1 - _shell_timer / float(cfg.get("shellOpen", 0.25)), 0, 1)
+	return clampf(1 - _shell_timer / float(cfg.get("shellClose", 0.3)), 0, 1)
 
 
 ## charge (0..1) of the shot that was just released
@@ -142,7 +142,7 @@ func start_reload() -> bool:
 	reload_t = 0
 	_beat_idx = 0
 	_shell_phase = "open"
-	_shell_timer = 0.25
+	_shell_timer = float(cfg.get("shellOpen", 0.25))
 	if cfg.has("reloadPerShell"):
 		_beat("open")
 	return true
@@ -346,7 +346,7 @@ func update(dt: float, now: float) -> void:
 					_beat("shell")
 				if mag >= cfg.magSize or reserve <= 0:
 					_shell_phase = "close"
-					_shell_timer = 0.3
+					_shell_timer = float(cfg.get("shellClose", 0.3))
 					_beat("pump")
 				else:
 					_shell_timer = cfg.reloadPerShell

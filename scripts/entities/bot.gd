@@ -14,7 +14,7 @@ const PERSONALITIES := {
 	"turboTim": {"aggression": 0.75, "caution": 0.3, "jumpiness": 0.6, "speed": 1.12, "favorite": ["rapidRascal", "bubbleBlaster", "jackBlaster"], "dashUse": 0.9, "headshotBias": 0.15},
 	"mechaMax": {"aggression": 0.25, "caution": 0.85, "jumpiness": 0.1, "speed": 0.95, "favorite": ["thunderspring", "brickbreaker", "plungerBow", "slingshot"], "dashUse": 0.2, "headshotBias": 0.45},
 	"blockhead": {"aggression": 0.55, "caution": 0.45, "jumpiness": 0.35, "speed": 1.0, "favorite": ["crayonCannon", "brickbreaker"], "dashUse": 0.3, "headshotBias": 0.1},
-	"sergeantSnap": {"aggression": 0.45, "caution": 0.6, "jumpiness": 0.25, "speed": 1.0, "favorite": ["popcornPopper", "jackBlaster"], "dashUse": 0.3, "headshotBias": 0.35},
+	"sergeantSnap": {"aggression": 0.45, "caution": 0.6, "jumpiness": 0.25, "speed": 1.0, "favorite": ["popcornPopper", "jackBlaster", "ranger"], "dashUse": 0.3, "headshotBias": 0.35},
 	"dinaMite": {"aggression": 0.9, "caution": 0.2, "jumpiness": 0.55, "speed": 1.04, "favorite": ["crayonCannon", "bubbleBlaster", "sizzler"], "dashUse": 0.7, "headshotBias": 0.1},
 	"sparky": {"aggression": 0.6, "caution": 0.35, "jumpiness": 0.7, "speed": 1.1, "favorite": ["starlightZapper", "rapidRascal"], "dashUse": 0.6, "headshotBias": 0.2},
 	"duchessDazzle": {"aggression": 0.35, "caution": 0.7, "jumpiness": 0.4, "speed": 1.0, "favorite": ["thunderspring", "plungerBow", "walloper"], "dashUse": 0.3, "headshotBias": 0.5},

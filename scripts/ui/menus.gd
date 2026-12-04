@@ -14,9 +14,9 @@ const ABILITY_INFO := {
 	"cloak": {"short": "Cloak", "desc": "Invisible beyond 2.5 m for up to 15 s. Press again to drop it. Firing drops it."},
 	"shield": {"short": "Shield", "desc": "Wall that stops 260 enemy damage for 7 s. 15 s cooldown."},
 	"vortex": {"short": "Vortex", "desc": "Hold to open a black hole where you aim (up to 18 m) for up to 3 s: it sucks every enemy nearby into it and glitches them while they are caught (no abilities or gadgets, half speed), then collapses with a 90-damage burst when you let go. No shooting while you hold it. 18 s cooldown."},
-	"winch": {"short": "Winch", "desc": "Chain claw up to 20 m: an enemy it catches takes 10, is dragged right in front of you and is stunned for 1 s (no moving, shooting, abilities or gadgets). 12 s cooldown (2.5 s on a miss)."},
+	"winch": {"short": "Winch", "desc": "Chain claw up to 20 m: an enemy it catches takes 10, is dragged right in front of you and is stunned for 1 s (no moving, shooting, abilities or gadgets). 15 s cooldown (2.5 s on a miss)."},
 	"hide": {"short": "Iron", "desc": "Iron Hide: for 5 s every bullet, blast or swing that hits you bounces back and does its full damage to whoever sent it (a sniper's headshot pops the sniper). You can't attack meanwhile. 20 s cooldown."},
-	"rush": {"short": "Rush", "desc": "Wrecking Rush: charge forward, smashing through walls and bowling over enemies in the way (35 each). 10 s cooldown."},
+	"rush": {"short": "Rush", "desc": "Wrecking Rush: charge forward, smashing through walls and bowling over enemies in the way (25 each). 14 s cooldown."},
 }
 const MODE_TAGS := {"ffa": "15 toys, everyone for themselves", "tdm": "4 vs 4", "takeover": "4 vs 4, moving objective", "conquest": "3 vs 3 vs 3, six sectors"}
 

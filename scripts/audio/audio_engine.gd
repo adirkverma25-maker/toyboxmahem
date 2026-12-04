@@ -15,7 +15,7 @@ const ZONE_LOOPS := [
 	["brick", "white", "bandpass", 5000.0, 0.015],
 	["rug", "pink", "lowpass", 400.0, 0.03],
 ]
-const RELOAD_PITCH := {"plasti9": 1.25, "foamFury": 1.0, "brickbreaker": 0.8, "bubbleBlaster": 1.1, "thunderspring": 0.9, "rapidRascal": 1.15, "crayonCannon": 0.7, "starlightZapper": 1.3, "jackBlaster": 0.95, "plungerBow": 1.1, "popcornPopper": 1.2, "walloper": 0.7, "sizzler": 0.9, "tumbleweed": 0.85, "slingshot": 1.2}
+const RELOAD_PITCH := {"plasti9": 1.25, "foamFury": 1.0, "brickbreaker": 0.8, "bubbleBlaster": 1.1, "thunderspring": 0.9, "rapidRascal": 1.15, "crayonCannon": 0.7, "starlightZapper": 1.3, "jackBlaster": 0.95, "plungerBow": 1.1, "popcornPopper": 1.2, "walloper": 0.7, "sizzler": 0.9, "tumbleweed": 0.85, "slingshot": 1.2, "ranger": 0.95}
 ## Real gunshot profiles (Synth.gun): what each blaster sounds like. Energy / string blasters keep their recipes.
 const GUN_KINDS := {
 	"pistol": {"gain": 0.85, "crack": 0.45, "hiss_tau": 0.004, "body": 1.0, "body_tau": 0.03, "body_f0": 7000.0, "body_f1": 900.0, "thump": 0.7, "thump_f": 95.0, "thump_tau": 0.05,
@@ -46,6 +46,7 @@ const GUN_SOUNDS := {
 	"jackBlaster": ["shotgun", {"body_tau": 0.055, "thump_f": 70.0, "tail": 0.75}],
 	"sizzler": ["shotgun", {"thump_f": 58.0}],
 	"walloper": ["cannon", {}],
+	"ranger": ["pistol", {"crack": 0.55, "body_tau": 0.04, "thump": 0.95, "thump_f": 78.0, "thump_tau": 0.065, "mech": 0.12, "tail": 0.7, "tail_tau": 0.18}],
 	"crayonCannon": ["launcher", {}],
 }
 const PICKUP_NOTES := {"health": [523, 659, 784], "shield": [392, 587, 784, 1175], "turbo": [440, 554, 659, 880], "infinite": [659, 523, 659, 880], "power": [523, 784, 1047, 1568], "weapon": [330, 494], "ammo": [660, 880]}
@@ -367,6 +368,10 @@ static func _r_gunshot(w: String, far := false) -> Array:
 			"sizzler":
 				# the burning load: a whoosh after the bang
 				o.append(_N("pink", "bandpass", 650, 0.7, 0.02, _E(0.03, 0.4, 0.4), 2400))
+			"ranger":
+				# the hammer thumbed back as it spins round: a two-step cock (click, clack)
+				o.append(Synth.raw(Synth.clack(4200, 0.16, 0.008, 900), 0.11))
+				o.append(Synth.raw(Synth.clack(3100, 0.22, 0.012, 600), 0.15))
 			"crayonCannon":
 				# the round leaving the tube
 				o.append(_T("sine", 900 * p, 1500 * p, 0.03, 0.12, _E(0.003, 0.12, 0.15)))
@@ -533,12 +538,34 @@ static func _r_footstep(mat: String) -> Array:
 
 
 ## Reload foley size per blaster: how big (and so how low) its metal parts ring.
-const FOLEY_SIZE := {"plasti9": 1.25, "tumbleweed": 1.1, "rapidRascal": 1.15, "foamFury": 1.0, "brickbreaker": 0.9, "popcornPopper": 1.0, "thunderspring": 0.9, "bubbleBlaster": 0.95, "jackBlaster": 0.9, "sizzler": 0.85, "walloper": 0.75, "crayonCannon": 0.8}
+const FOLEY_SIZE := {"plasti9": 1.25, "tumbleweed": 1.1, "ranger": 1.05, "rapidRascal": 1.15, "foamFury": 1.0, "brickbreaker": 0.9, "popcornPopper": 1.0, "thunderspring": 0.9, "bubbleBlaster": 0.95, "jackBlaster": 0.9, "sizzler": 0.85, "walloper": 0.75, "crayonCannon": 0.8}
 
 
 static func _r_reload(w: String, part: String) -> Array:
 	var o := []
 	var pitch: float = RELOAD_PITCH.get(w, 1.0)
+	if w == "ranger" and part in ["open", "shell", "pump"]:
+		var z := U.rand(0.96, 1.04)
+		match part:
+			"open":
+				# latch thumbed, the crane swings out, the ejector rod shoved, empty brass tinkling out
+				o.append(Synth.raw(Synth.clack(3600 * z, 0.35, 0.01, 700)))
+				o.append(Synth.raw(Synth.scrape(0.07, 2600 * z, 0.3), 0.03))
+				o.append(Synth.raw(Synth.clack(2200 * z, 0.55, 0.02, 300), 0.1))
+				o.append(Synth.raw(Synth.scrape(0.06, 1900 * z, 0.35), 0.27))
+				for i in 4:
+					o.append(Synth.raw(Synth.clack(5200 + randf() * 2400, 0.12 + randf() * 0.08, 0.03, 0), 0.34 + i * 0.045 + randf() * 0.02))
+			"shell":
+				# a round dropped into a chamber
+				o.append(Synth.raw(Synth.scrape(0.035, 1500 * z, 0.22)))
+				o.append(Synth.raw(Synth.clack(2600 * z, 0.4, 0.012, 380), 0.035))
+			"pump":
+				# flicked shut, then the spin's whoosh and the hammer coming back
+				o.append(Synth.raw(Synth.clack(1900 * z, 1.0, 0.03, 220)))
+				o.append(_N("white", "bandpass", 1400, 1.3, 0.42, _E(0.04, 0.16, 0.14), 3200))
+				o.append(Synth.raw(Synth.clack(4200, 0.18, 0.008, 900), 0.52))
+				o.append(Synth.raw(Synth.clack(3100, 0.24, 0.012, 600), 0.56))
+		return o
 	if FOLEY_SIZE.has(w) and part in ["out", "in", "charge", "drop", "shell", "pump", "open", "close"]:
 		var z: float = float(FOLEY_SIZE[w]) * U.rand(0.96, 1.04)
 		match part:

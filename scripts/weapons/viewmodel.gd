@@ -53,6 +53,16 @@ var _flying: Array = []
 var hand_shell: Node3D = null
 ## bolt action: last cycle point (for the casing)
 var _prev_bolt_k := 0.0
+## revolver (Ranger): the twirl round the trigger finger (seconds in, -1 = not spinning), the hammer (1 = cocked),
+## which chamber is under the hammer and the cylinder's turn, and the reload state (spent rounds dumped yet)
+const TWIRL_LEN := 0.21
+var twirl_t := -1.0
+var hammer_t := 1.0
+var _hammer_wait := 0.0
+var _cyl_index := 0
+var _cyl_from := 0.0
+var _rev_dumped := false
+var _rev_phase := ""
 
 
 ## semi-implicit damped spring [x, v], sub-stepped for frame-rate independence
@@ -241,6 +251,11 @@ func set_weapon(id: String, instant := false) -> void:
 	equip_t = 1.0 if instant else 0.0
 	inspect_t = 0
 	_reset_parts()
+	if m.revolver:
+		twirl_t = -1.0 if instant else -0.12  # spins into the hand as it comes up
+		hammer_t = 1.0
+		_rev_dumped = false
+		_rev_phase = ""
 
 
 func _reset_parts() -> void:
@@ -293,6 +308,15 @@ func on_fire(id: String, ads: bool, reduced: bool) -> void:
 		bolt_t = 1
 	if id == "jackBlaster":
 		jack_t = 1
+	if current.revolver:
+		# hammer falls, the cylinder turns to the next chamber as it's cocked again; from the hip it spins
+		# round the trigger finger and comes back up cocked
+		_cyl_from = (p.cyl as Node3D).rotation.z
+		_cyl_index = (_cyl_index + 1) % WeaponModel.REV_CHAMBERS
+		hammer_t = 0.0
+		_hammer_wait = 0.03
+		if not ads and not reduced:
+			twirl_t = 0.0
 
 
 func on_land(strength: float) -> void:
@@ -373,11 +397,14 @@ func update(dt: float, c: Dictionary) -> void:
 	var rv := reload_vis
 	if rv > 0.001:
 		var tilt := [0.2, -0.1, 0.55]
-		if m.real:
+		if m.real and not m.revolver:
 			# real guns roll the other way: magwell / loading port turned toward you, pulled in to the middle
 			tilt = [0.28, 0.32, -0.6]
 			pos.x -= 0.05 * rv
 			pos.y += 0.035 * rv
+		if m.revolver:
+			var rp := _rev_pose(ws)
+			tilt = [rp.x, rp.y, rp.z]
 		match current_id if not m.real else "":
 			"crayonCannon": tilt = [0.5, -0.2, 0.2]
 			"bubbleBlaster": tilt = [0.15, 0.3, -0.7]
@@ -440,7 +467,9 @@ func update(dt: float, c: Dictionary) -> void:
 			flash.visible = false
 	# left hand follows the magazine during reloads
 	var lg := m.left_grip
-	if m.real:
+	if m.revolver:
+		_revolver(ws, rv, dt)
+	elif m.real:
 		_real_reload(ws, rf, rv, c)
 	elif rv > 0.01 and parts.has("mag"):
 		var target: Vector3 = (parts.mag as Node3D).position + Vector3(-0.02, -0.04, 0.02)
@@ -452,6 +481,8 @@ func update(dt: float, c: Dictionary) -> void:
 	# ammo indicators
 	if ws:
 		m.update_ammo_indicator(ws.mag / ws.cfg.magSize, ws.mag)
+	if m.revolver:
+		_twirl(dt, m)
 
 
 ## Hold a gadget ("gadget:<id>") instead of the weapon; "" = none.
@@ -819,6 +850,149 @@ func _update_flying(dt: float) -> void:
 		n.basis = n.basis * Basis.from_euler(sp * dt)
 		keep.append(f)
 	_flying = keep
+
+# ------------------------------------------------------------------ revolver (Ranger)
+## Extra gun tilt (pitch, yaw, roll) while reloading: muzzle up to dump the spent brass, rolled to show the open
+## cylinder while the rounds go in, then a wrist flick that snaps the cylinder home.
+func _rev_pose(ws: WeaponState) -> Vector3:
+	var ph := ws.shell_phase() if ws else ""
+	var t := ws.shell_t() if ws else 0.0
+	var lp := Vector3(0.22, 0.0, 0.18)
+	match ph:
+		"open":
+			var up := U.smoothstep(0.18, 0.45, t) * (1 - U.smoothstep(0.78, 1.0, t))
+			return Vector3(0.85 * up, 0.05 * up, 0.1 * U.smoothstep(0, 0.3, t)).lerp(lp, U.smoothstep(0.78, 1.0, t))
+		"shells":
+			return lp + Vector3(0, 0, sin(t * PI) * 0.04)
+		"close":
+			var flick := -sin(PI * clampf(t / 0.35, 0, 1)) * 0.6
+			return lp * (1 - U.smoothstep(0.0, 0.45, t)) + Vector3(0, 0, flick)
+	return Vector3.ZERO
+
+
+## Hammer, cylinder, crane, ejector and the left hand for the revolver (every frame).
+func _revolver(ws: WeaponState, rv: float, dt: float) -> void:
+	var m := current
+	var p := m.parts
+	var n := WeaponModel.REV_CHAMBERS
+	var lg := m.left_grip
+	var reloading: bool = ws != null and ws.reloading
+	var ph := ws.shell_phase() if reloading else ""
+	var t := ws.shell_t() if reloading else 0.0
+	var mag := int(ws.mag) if ws else n
+	# hammer: falls on the shot, thumbed back (turning the cylinder) unless the gun is empty
+	if _hammer_wait > 0:
+		_hammer_wait -= dt
+	elif hammer_t < 1 and (mag > 0 or reloading):
+		hammer_t = minf(1, hammer_t + dt / 0.12)
+	var hk := U.smoothstep(0, 1, hammer_t)
+	(p.hammer as Node3D).rotation.x = lerpf(-0.12, 0.55, hk)
+	var target := -_cyl_index * TAU / n
+	(p.cyl as Node3D).rotation.z = lerpf(_cyl_from, target, hk) if hammer_t < 1 else target
+	if hammer_t >= 1:
+		_cyl_from = target
+	# crane: out to the left while reloading, snapped home on the close
+	var swing := 0.0
+	var push := 0.0
+	match ph:
+		"open":
+			swing = U.smoothstep(0.0, 0.25, t)
+			push = U.smoothstep(0.48, 0.6, t) * (1 - U.smoothstep(0.72, 0.86, t))
+			if t >= 0.6 and not _rev_dumped:
+				_rev_dump(mag)
+		"shells":
+			swing = 1.0
+		"close":
+			swing = 1.0 - U.smoothstep(0.02, 0.28, t)
+			swing -= sin(PI * clampf((t - 0.28) / 0.14, 0, 1)) * 0.06  # bounces on the frame
+	(p.crane as Node3D).rotation.z = 1.6 * swing
+	(p.rod as Node3D).position.z = push * 0.034
+	# rounds: live and spent ones sit in the cylinder; after the dump only the live ones (and each new one)
+	for j in n:
+		var ch: Node3D = p["ch%d" % j]
+		var live := posmod(j - _cyl_index, n) < mag
+		ch.visible = live or not _rev_dumped
+		ch.position.z = WeaponModel.REV_BACK + (push * 0.03 if not live else 0.0)
+	if not reloading:
+		_rev_dumped = false
+		if _rev_phase == "close" or _rev_phase == "shells":
+			twirl_t = 0.0  # cylinder home: give it a spin
+			hammer_t = minf(hammer_t, 0.0)
+			_hammer_wait = 0.05
+	_rev_phase = ph
+	# left hand: thumbs the cylinder out, palms the ejector rod, fetches rounds one at a time, flicks it home
+	var hand := lg
+	var hand_rot := Vector3.ZERO
+	if hand_shell:
+		hand_shell.visible = false
+	var pouch := lg + Vector3(-0.14, -0.55, 0.0)
+	var cyl_side := m.chamber_point(0, -0.05) + Vector3(-0.05, -0.01, 0)
+	match ph:
+		"open":
+			var rod_tip: Vector3 = m.chamber_point(0, -0.2) + Vector3(0, -0.026, 0)
+			if t < 0.3:
+				hand = lg.lerp(cyl_side, U.smoothstep(0, 0.3, t))
+			elif t < 0.6:
+				hand = cyl_side.lerp(rod_tip + Vector3(0, 0, -0.02 + push * 0.03), U.smoothstep(0.3, 0.5, t))
+			else:
+				hand = (rod_tip + Vector3(0, 0, push * 0.03)).lerp(pouch, U.smoothstep(0.7, 1.0, t))
+			hand_rot = Vector3(0.6, 0, 0.3)
+		"shells":
+			# the next empty chamber, in firing order
+			var slot := m.chamber_point(posmod(_cyl_index + mag, n), 0.05)
+			var mouth := m.chamber_point(posmod(_cyl_index + mag, n), 0.0)
+			_ensure_hand_shell()
+			hand_shell.visible = t < 0.86
+			if t < 0.55:
+				hand = pouch.lerp(slot, U.smoothstep(0, 0.55, t))
+			elif t < 0.86:
+				hand = slot.lerp(mouth + Vector3(0, 0, -0.012), U.smoothstep(0.55, 0.84, t))
+			else:
+				hand = mouth.lerp(pouch, U.smoothstep(0.86, 1.0, t) * 0.4)
+			hand += Vector3(0, -0.035, 0.03)  # fingertips (the round) at the chamber, the hand just behind
+			hand_rot = Vector3(1.0, 0, 0.2)
+		"close":
+			hand = pouch.lerp(cyl_side, U.smoothstep(0, 0.2, t)).lerp(lg, U.smoothstep(0.35, 1.0, t))
+			hand_rot = Vector3(0.5, 0, 0.3)
+	var k2 := clampf(rv * 1.2, 0, 1)
+	hand_l.position = lg.lerp(hand, k2)
+	hand_l.rotation = hand_rot * k2
+
+
+## The empty brass falls out the back of the cylinder (muzzle up, ejector pushed).
+func _rev_dump(mag: int) -> void:
+	_rev_dumped = true
+	var n := WeaponModel.REV_CHAMBERS
+	var xf := holder.transform * current.transform
+	for j in n:
+		if posmod(j - _cyl_index, n) < mag:
+			continue
+		var c := _casing_node("pistol")
+		if c == null:
+			return
+		c.transform = Transform3D(xf.basis, xf * current.chamber_point(j, 0.02))
+		c.visible = true
+		var v: Vector3 = xf.basis * Vector3(U.rand(-0.4, 0.4), U.rand(-0.3, 0.1), U.rand(0.5, 1.1)) + Vector3(0, -0.6, 0)
+		_flying.append([c, v, Vector3(U.rand(-12, 12), U.rand(-8, 8), U.rand(-12, 12)), 0.75, false])
+
+
+## Spin round the trigger finger: the whole gun turns a full circle about the ring guard, muzzle down first;
+## the hands stay where they are.
+func _twirl(dt: float, m: WeaponModel) -> void:
+	var ang := 0.0
+	if twirl_t > -0.5 and twirl_t < TWIRL_LEN + 1.0:
+		twirl_t += dt
+		if twirl_t >= TWIRL_LEN:
+			twirl_t = -1.0
+		elif twirl_t > 0:
+			ang = -TAU * U.smoothstep(0, 1, twirl_t / TWIRL_LEN)
+	var piv := WeaponModel.REV_PIVOT
+	var tw := Transform3D(Basis(Vector3.RIGHT, ang), piv) * Transform3D(Basis(), -piv)
+	m.transform = tw
+	var inv := tw.affine_inverse()
+	hand_r.transform = inv * Transform3D(U.euler(0.25, 0, 0), m.right_grip)
+	hand_l.transform = inv * hand_l.transform
+
 
 ## World-space approx of the muzzle for tracers (the viewmodel lives in its own world).
 static func muzzle_world(cam_xf: Transform3D, ads: float) -> Vector3:

@@ -29,6 +29,14 @@ var charge_cycles := false
 var shell_port := Vector3.ZERO
 ## bolt action: the bolt cycles after each shot
 var bolt_action := false
+## revolver (Ranger): swing-out cylinder on a crane, rounds per chamber, hammer; the viewmodel twirls it
+var revolver := false
+## revolver geometry: chamber count, how far the chambers sit from the cylinder axis, where the cylinder's back
+## face is (cylinder space) and the ring the gun spins round (model space)
+const REV_CHAMBERS := 5
+const REV_RR := 0.026
+const REV_BACK := 0.05
+const REV_PIVOT := Vector3(0, -0.022, -0.045)
 
 static var _seam_mat: StandardMaterial3D
 
@@ -890,6 +898,102 @@ func _b_tumbleweed() -> void:
 	shell_port = Vector3(0, -0.04, -0.12)
 	_eject_at(Vector3(0.03, 0.1, -0.1))
 	_finalize(Vector3(0, 0.062, -0.47), Vector3(0, -0.1, 0.07), Vector3(0, -0.13, 0.035), Vector3(0, -0.11, 0))
+
+
+func _b_ranger() -> void:
+	# five-shot gunslinger revolver: nickel frame, blued octagonal barrel with a sunset-orange top rib, walnut
+	# grip with a gold star, a big teal ring guard to spin it on, a fluted cylinder that swings out to the left
+	var k := GunKit.new()
+	var nickel := GunKit.mat("steel")
+	var blued := GunKit.mat("gunmetal")
+	var dark := GunKit.mat("dark")
+	var port := GunKit.mat("port")
+	var brass := GunKit.mat("brass")
+	var gold := Mats.metal("#ffd166", 0.25)
+	var sunset := GunKit.accent("#e76f51")
+	var teal := GunKit.accent("#2a9d8f")
+	var walnut := Mats.plastic("#8a4b2a", {"rough": 0.5})
+	var bore_y := 0.072
+	var cyl_y := bore_y - REV_RR
+	var cyl_z := -0.07
+	# frame: top strap over the cylinder, recoil shield behind it, barrel shank in front, floor under it
+	k.add(self, nickel, GunKit.box(0.03, 0.014, 0.13, 0.005), Vector3(0, 0.097, cyl_z))
+	k.add(self, dark, GunKit.box(0.008, 0.004, 0.11, 0.001), Vector3(0, 0.1045, cyl_z))
+	k.add(self, nickel, GunKit.box(0.054, 0.095, 0.024, 0.008), Vector3(0, 0.052, -0.005))
+	k.add(self, nickel, GunKit.box(0.046, 0.07, 0.024, 0.008), Vector3(0, 0.06, -0.132))
+	k.add(self, nickel, GunKit.box(0.04, 0.022, 0.15, 0.006), Vector3(0, 0.006, cyl_z))
+	# the cylinder latch you thumb to swing it out
+	k.add(self, sunset, GunKit.box(0.007, 0.012, 0.022, 0.003), Vector3(-0.028, 0.06, 0.002))
+	# blued octagonal barrel, sunset top rib, ejector shroud underneath, orange tip and a gold blade sight
+	k.add(self, blued, GunKit.tube(0.018, 0.3, 8), Vector3(0, bore_y, -0.295))
+	k.add(self, sunset, GunKit.box(0.012, 0.011, 0.3, 0.003), Vector3(0, bore_y + 0.021, -0.295))
+	k.add(self, blued, GunKit.tube(0.011, 0.16, 12), Vector3(0, cyl_y, -0.225))
+	k.add(self, GunKit.mat("tip"), GunKit.tube(0.0195, 0.016, 8), Vector3(0, bore_y, -0.44))
+	k.add(self, port, GunKit.tube(0.008, 0.004), Vector3(0, bore_y, -0.449))
+	k.add(self, gold, GunKit.box(0.006, 0.022, 0.03, 0.002), Vector3(0, bore_y + 0.03, -0.42))
+	# ring guard (the finger the gun spins round sits in here) and the trigger
+	k.add(self, teal, Geo.torus(0.032, 0.0075, 8, 24), REV_PIVOT, Vector3(0, PI / 2, 0))
+	k.add(self, gold, GunKit.box(0.008, 0.032, 0.01, 0.003), Vector3(0, -0.012, -0.038), Vector3(-0.3, 0, 0))
+	# raked walnut grip with gold stars, nickel backstrap, teal butt cap
+	var rake := -0.42
+	k.add(self, walnut, GunKit.box(0.046, 0.15, 0.06, 0.018), Vector3(0, -0.075, 0.046), Vector3(rake, 0, 0))
+	k.add(self, nickel, GunKit.box(0.04, 0.15, 0.012, 0.004), Vector3(0, -0.072, 0.08), Vector3(rake, 0, 0))
+	for s in [-1.0, 1.0]:
+		k.add(self, gold, Geo.cylinder(0.013, 0.013, 0.004, 5), Vector3(s * 0.024, -0.075, 0.046), Vector3(0, 0, PI / 2))
+	k.add(self, teal, GunKit.box(0.05, 0.022, 0.068, 0.008), Vector3(0, -0.143, 0.077), Vector3(rake, 0, 0))
+	# hammer: cocked back at rest, snaps forward when it fires
+	var hammer := Node3D.new()
+	hammer.position = Vector3(0, 0.08, 0.008)
+	hammer.rotation = Vector3(0.55, 0, 0)
+	add_child(hammer)
+	parts.hammer = hammer
+	k.add(hammer, nickel, GunKit.box(0.016, 0.05, 0.016, 0.004), Vector3(0, 0.02, 0.004))
+	k.add(hammer, dark, GunKit.ridges(4, 0.004, 0.006, 0.02), Vector3(0, 0.046, 0.022), Vector3(PI / 2, 0, 0))
+	k.add(hammer, sunset, GunKit.box(0.02, 0.01, 0.022, 0.004), Vector3(0, 0.046, 0.012))
+	# the crane swings the cylinder out to the left, pivoting on a pin low on the left of the frame
+	var crane := Node3D.new()
+	crane.position = Vector3(-0.02, cyl_y - 0.03, cyl_z)
+	add_child(crane)
+	parts.crane = crane
+	k.add(crane, nickel, GunKit.box(0.01, 0.034, 0.014, 0.003), Vector3(0.01, 0.015, -0.056))
+	var cyl := Node3D.new()
+	cyl.position = Vector3(0.02, 0.03, 0)
+	crane.add_child(cyl)
+	parts.cyl = cyl
+	k.add(cyl, nickel, GunKit.tube(0.042, 0.1, 20))
+	k.add(cyl, nickel, GunKit.tube(0.008, 0.008), Vector3(0, 0, REV_BACK + 0.002))
+	for i in REV_CHAMBERS:
+		var a := PI / 2 + i * TAU / REV_CHAMBERS
+		var b := a + PI / REV_CHAMBERS
+		k.add(cyl, dark, GunKit.box(0.011, 0.007, 0.064, 0.003), Vector3(cos(b) * 0.04, sin(b) * 0.04, -0.004), Vector3(0, 0, b - PI / 2))
+		k.add(cyl, port, GunKit.tube(0.0085, 0.004), Vector3(cos(a) * REV_RR, sin(a) * REV_RR, -0.0505))
+		# a round in each chamber (brass case, rim and primer show at the back)
+		var rnd := Node3D.new()
+		rnd.name = "ch%d" % i
+		rnd.position = Vector3(cos(a) * REV_RR, sin(a) * REV_RR, REV_BACK)
+		cyl.add_child(rnd)
+		parts["ch%d" % i] = rnd
+		k.add(rnd, brass, GunKit.tube(0.0082, 0.046, 10), Vector3(0, 0, -0.023))
+		k.add(rnd, brass, GunKit.tube(0.0098, 0.004, 12), Vector3(0, 0, 0.001))
+		k.add(rnd, GunKit.mat("copper"), GunKit.tube(0.0032, 0.002, 8), Vector3(0, 0, 0.0035))
+	# ejector rod: rides with the cylinder; a push shoves the rounds out the back
+	var rod := Node3D.new()
+	cyl.add_child(rod)
+	parts.rod = rod
+	k.add(rod, nickel, GunKit.tube(0.0055, 0.1, 10), Vector3(0, 0, -0.1))
+	k.add(rod, sunset, GunKit.tube(0.009, 0.014, 12), Vector3(0, 0, -0.154))
+	k.bake()
+	real = true
+	revolver = true
+	_finalize(Vector3(0, bore_y, -0.45), Vector3(0, -0.07, 0.055), Vector3(0, -0.105, 0.02), Vector3(0, -0.104, 0))
+
+
+## Model-space spot behind chamber i of the revolver's cylinder (where a round goes in / comes out).
+func chamber_point(i: int, back := 0.0) -> Vector3:
+	var a := PI / 2 + i * TAU / REV_CHAMBERS
+	var crane: Node3D = parts.crane
+	var cyl: Node3D = parts.cyl
+	return crane.transform * (cyl.transform * Vector3(cos(a) * REV_RR, sin(a) * REV_RR, REV_BACK + back))
 
 
 func _limb(sign: float, teal: Material, pink: Material) -> Node3D:

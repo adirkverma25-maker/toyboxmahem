@@ -12,7 +12,7 @@ static func run(g, only := "") -> void:
 			shots = a.trim_prefix("--shots=")
 	await tree.create_timer(1.0).timeout
 	var bad := 0
-	var ids: Array = [only] if only != "" else ["plasti9", "foamFury", "brickbreaker", "rapidRascal", "jackBlaster", "sizzler", "tumbleweed", "popcornPopper", "walloper", "bubbleBlaster", "thunderspring", "crayonCannon"]
+	var ids: Array = [only] if only != "" else ["plasti9", "foamFury", "brickbreaker", "rapidRascal", "jackBlaster", "sizzler", "tumbleweed", "popcornPopper", "walloper", "bubbleBlaster", "thunderspring", "crayonCannon", "ranger"]
 	for wid in ids:
 		g.start_match("normal", "training")
 		g.training_gun = wid
@@ -65,14 +65,14 @@ static func run(g, only := "") -> void:
 		# reload from empty and photograph the stages
 		g.input._pressed[Binds.kb["reload"][0]] = true
 		await tree.process_frame
-		var stages := [0.08, 0.25, 0.45, 0.6, 0.78, 0.95] if not ws.cfg.has("reloadPerShell") else [0.2, 0.5, 0.8]
+		var stages := [0.08, 0.25, 0.45, 0.6, 0.78, 0.95] if not ws.cfg.has("reloadPerShell") else [0.06, 0.14, 0.5, 0.86, 0.95]
 		var si := 0
 		var t0: float = g.time
 		var frames := 0
 		while ws.reloading and frames < 1500:
 			await tree.process_frame
 			frames += 1
-			var f: float = ws.reload_progress() if not ws.cfg.has("reloadPerShell") else (g.time - t0) / (0.25 + float(ws.cfg.reloadPerShell) * ceilf(float(ws.cfg.magSize) / int(ws.cfg.get("shellRounds", 1))) + 0.3)
+			var f: float = ws.reload_progress() if not ws.cfg.has("reloadPerShell") else (g.time - t0) / (float(ws.cfg.get("shellOpen", 0.25)) + float(ws.cfg.reloadPerShell) * ceilf(float(ws.cfg.magSize) / int(ws.cfg.get("shellRounds", 1))) + float(ws.cfg.get("shellClose", 0.3)))
 			if si < stages.size() and f >= stages[si]:
 				if shots != "":
 					g._shot(shots.path_join("gun_%s_reload_%d.png" % [wid, si]))
@@ -130,6 +130,66 @@ static func run(g, only := "") -> void:
 				seen.append(int(tws.mag))
 		print("[gun] tumbleweed reload counts: %s" % str(seen))
 		if seen != [0, 3, 6, 9]:
+			bad += 1
+	# Ranger: 1 head / 2 body on a Light, 2 head / 3 body on a Medium, 2 head / 4 body on a Heavy (12 m away),
+	# and the reload thumbs the rounds in one at a time
+	if only == "" or only == "ranger":
+		g.start_match("normal", "training")
+		g.training_gun = "ranger"
+		while g.match_.phase != "playing":
+			await tree.process_frame
+		var rp: Actor = g.player.actor
+		rp.health = 0
+		g._respawn(rp)
+		var rd: Actor = null
+		for o in g.actors:
+			if o != rp:
+				rd = o
+				break
+		g.bot_by_actor[rd].hold_still = true
+		rp.teleport(Vector3(0, 0.3, 14))
+		rp.yaw = 0
+		rp.pitch = 0
+		var rws: WeaponState = rp.weapon()
+		var want := {"light": [1, 2], "medium": [2, 3], "heavy": [2, 4]}
+		var got := {}
+		for cls in want:
+			var res := []
+			for head in [true, false]:
+				if not rd.alive:
+					rd.spawn(Vector3(0, 0.3, 2), 0.0, g.time)
+				rd.set_class(cls)
+				rd.respawn_at = -1.0
+				rd.teleport(Vector3(0, 0.3, 2))
+				rd.health = rd.max_health
+				rd.shield = 0
+				rd.spawn_protect_until = 0
+				await tree.process_frame
+				var taps := 0
+				while rd.alive and taps < 8:
+					var aim: Vector3 = rd.head_pos() if head else rd.chest_pos()
+					g.combat.fire(rp, rws, rp.eye_pos(), (aim - rp.eye_pos()).normalized(), rp.eye_pos(), 0.0)
+					taps += 1
+					for i in 2:
+						await tree.process_frame
+				res.append(taps)
+			got[cls] = res
+		print("[gun] ranger taps to pop at 12 m [head, body]: %s (want %s)" % [str(got), str(want)])
+		if str(got) != str(want):
+			bad += 1
+		rd.spawn(Vector3(0, 0.3, 2), 0.0, g.time)
+		rd.respawn_at = -1.0
+		rws.mag = 0
+		g.input._pressed[Binds.kb["reload"][0]] = true
+		var rseen: Array = []
+		var rfr := 0
+		while (rws.reloading or rfr < 3) and rfr < 1200:
+			await tree.process_frame
+			rfr += 1
+			if rseen.is_empty() or rseen[rseen.size() - 1] != int(rws.mag):
+				rseen.append(int(rws.mag))
+		print("[gun] ranger reload counts: %s" % str(rseen))
+		if rseen != [0, 1, 2, 3, 4, 5]:
 			bad += 1
 	# Sizzler: 50 up close, then burns 6 x 3
 	if only == "" or only == "sizzler":

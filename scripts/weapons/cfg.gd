@@ -184,8 +184,8 @@ const WEAPONS := {
 	},
 	"tumbleweed": {
 		"id": "tumbleweed", "name": "TUMBLEWEED", "category": "Burst pistol", "slotHint": 1,
-		"blurb": "Three shells, three bullets each. One pull fires a 3-bullet burst for 30 a bullet (90 a burst), and you load it by hand a shell (3 bullets) at a time.",
-		"damage": 27, "headMult": 1.5, "pellets": 1, "magSize": 9, "reserve": 27, "rpm": 170, "auto": false,
+		"blurb": "Three shells, three bullets each. One pull fires a 3-bullet burst for 33 a bullet (99 a burst), and you load it by hand a shell (3 bullets) at a time.",
+		"damage": 33, "headMult": 1.5, "pellets": 1, "magSize": 9, "reserve": 27, "rpm": 170, "auto": false,
 		"burst": {"count": 3, "gap": 0.05},
 		"reloadTime": 2.0, "reloadPerShell": 0.5, "shellRounds": 3, "effectiveRange": 30, "falloffEnd": 65, "minDamageMult": 0.6,
 		"adsZoom": 1.3, "adsTime": 0.14, "adsMoveMult": 0.85,
@@ -211,6 +211,24 @@ const WEAPONS := {
 		"kick": {"back": 0.04, "up": 0.015, "roll": 0.015, "shake": 0.04},
 		"colors": {"main": "#c08a3e", "accent": "#ff4fd8", "glow": "#ffe0f6", "tracer": "#e8e2d6"},
 		"botRange": [8, 50],
+	},
+	## 2.1: a five-shot gunslinger revolver. Spins round the trigger finger after every hip shot (the hammer cocks
+	## as it comes round), swing-out cylinder loaded a round at a time. 60 body / 120 head: a headshot pops a
+	## Light, two pop a Medium or a Heavy; body shots take 2 / 3 / 4.
+	"ranger": {
+		"id": "ranger", "name": "RANGER", "category": "Five-shot twirling revolver", "slotHint": 1,
+		"blurb": "Five rounds, fanned out fast: it spins round your finger after every shot. 60 a hit, 120 to the head, so one headshot pops a Light and two pop anyone. The cylinder swings out and you thumb the rounds in one at a time.",
+		"damage": 60, "headMult": 2.0, "pellets": 1, "magSize": 5, "reserve": 30, "rpm": 200, "auto": false,
+		"reloadTime": 2.6, "reloadPerShell": 0.34, "shellOpen": 0.55, "shellClose": 0.42,
+		"effectiveRange": 35, "falloffEnd": 70, "minDamageMult": 0.7,
+		"adsZoom": 1.35, "adsTime": 0.16, "adsMoveMult": 0.8,
+		"projectile": {"kind": "hitscan", "tracer": "heavy"},
+		"spread": {"hip": 1.4, "ads": 0.12, "move": 1.2, "air": 3.0, "bloomPerShot": 0.55, "bloomMax": 2.2, "bloomDecay": 6},
+		"recoil": {"kind": "random", "pitch": 2.6, "pitchGrowth": 0, "pitchMax": 2.6, "yaw": 0.5, "yawGrowth": 0, "yawBias": 0.1},
+		"recoveryRate": 11, "recoveryDelay": 0.08, "adsRecoilMult": 0.8,
+		"kick": {"back": 0.1, "up": 0.12, "roll": 0.05, "shake": 0.13},
+		"colors": {"main": "#e76f51", "accent": "#2a9d8f", "glow": "#ffd166", "tracer": "#ffb703"},
+		"botRange": [4, 35],
 	},
 	"sizzler": {
 		"id": "sizzler", "name": "SIZZLER", "category": "Burning semi-auto shotgun", "slotHint": 1,
@@ -263,18 +281,19 @@ const WEAPON_SCOPES := {
 	"sizzler": ["iron", "dot"],
 	"tumbleweed": ["iron", "dot"],
 	"slingshot": ["bare", "eagle"],
+	"ranger": ["iron", "dot", "ring"],
 }
 
 ## Every weapon draws its own reticle shape inside whatever scope is fitted.
 const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
-	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot",
+	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
-	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot",
+	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger",
 ]
 
 const MOVE := {
@@ -306,20 +325,20 @@ const MOVE := {
 ## Light: quick and fragile, movement tricks. Medium: tougher and slower, no Dash or Spring Hook, no grenades.
 const CLASSES := {
 	"light": {
-		"name": "Light", "health": 120.0, "speed": 1.1, "melee": "sword", "melees": ["sword"],
+		"name": "Light", "health": 110.0, "speed": 1.1, "melee": "sword", "melees": ["sword"],
 		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed"],
 		"abilities": ["dash", "grapple"],
 		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad"],
 	},
 	"medium": {
-		"name": "Medium", "health": 170.0, "speed": 0.9, "melee": "spear", "melees": ["spear"],
-		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "slingshot", "starlightZapper"],
+		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear"],
+		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "slingshot", "starlightZapper", "ranger"],
 		"abilities": ["shield", "cloak", "vortex"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade"],
 	},
 	## 2.0: the big, slow wrecker
 	"heavy": {
-		"name": "Heavy", "health": 220.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
+		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
 		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler"],
 		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade"],
@@ -412,10 +431,10 @@ const GADGETS := {
 ## Melee (the melee key): every toy swings its class's toy weapon. Anyone whose body is in the zone gets hit:
 ## within `range` (plus their body radius) and inside `arcDeg` (total width) of where you're facing.
 const MELEE := {
-	"sword": {"id": "sword", "name": "Toy Sword", "damage": 50.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.35, "knockback": 5.0, "color": "#c9d6e3"},
+	"sword": {"id": "sword", "name": "Toy Sword", "damage": 55.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.35, "knockback": 5.0, "color": "#c9d6e3"},
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
 	## Heavies only: 60 a hit, 0.6 s swing, two hits break a wall
-	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 60.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
+	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 63.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
 }
 
 
