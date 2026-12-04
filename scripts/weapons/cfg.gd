@@ -231,16 +231,17 @@ const WEAPONS := {
 		"botRange": [4, 35],
 	},
 	## 2.0 Beta 6: a reel-in harpoon gun. Every harpoon that hits a toy drags it a few metres toward you
-	## (a weaker Winch Claw: no stun) and glitches it for half a second. 65 body / 120 head.
+	## (a weaker Winch Claw: no stun) and glitches it for half a second. 70 body / 140 head, no spread at all
+	## (hip, moving or jumping: it goes exactly where the crosshair is), a fast harpoon, five loaded one at a time.
 	"harpoon": {
 		"id": "harpoon", "name": "HARPOONER", "category": "Reel-in harpoon gun", "slotHint": 1,
-		"blurb": "Fires a barbed harpoon on a line. Every hit hooks the toy, reels it 3.5 m toward you and glitches it for half a second. 65 a hit, 120 to the head. Four harpoons, slid in one at a time.",
-		"damage": 65, "headMult": 120.0 / 65.0, "pellets": 1, "magSize": 4, "reserve": 24, "rpm": 85, "auto": false,
-		"reloadTime": 2.6, "reloadPerShell": 0.5, "shellOpen": 0.35, "shellClose": 0.35,
+		"blurb": "Fires a barbed harpoon on a line, dead straight from the hip: no spread at all. Every hit hooks the toy, reels it 3.5 m toward you and glitches it for half a second. 70 a hit, 140 to the head. Five harpoons, slid in one at a time.",
+		"damage": 70, "headMult": 2.0, "pellets": 1, "magSize": 5, "reserve": 30, "rpm": 100, "auto": false,
+		"reloadTime": 2.6, "reloadPerShell": 0.38, "shellOpen": 0.3, "shellClose": 0.3,
 		"effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
 		"adsZoom": 1.4, "adsTime": 0.18, "adsMoveMult": 0.8,
-		"projectile": {"kind": "projectile", "visual": "harpoon", "speed": 95, "gravity": 4.0, "radius": 0.08, "life": 0.42},
-		"spread": {"hip": 1.2, "ads": 0.0, "move": 0.8, "air": 2.0, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
+		"projectile": {"kind": "projectile", "visual": "harpoon", "speed": 130, "gravity": 3.0, "radius": 0.09, "life": 0.42},
+		"spread": {"hip": 0, "ads": 0, "move": 0, "air": 0, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
 		"recoil": {"kind": "random", "pitch": 2.4, "pitchGrowth": 0, "pitchMax": 2.4, "yaw": 0.4, "yawGrowth": 0, "yawBias": 0},
 		"recoveryRate": 8, "recoveryDelay": 0.06, "adsRecoilMult": 0.85,
 		"kick": {"back": 0.14, "up": 0.08, "roll": 0.04, "shake": 0.14},

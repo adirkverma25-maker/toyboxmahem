@@ -191,7 +191,7 @@ static func run(g, only := "") -> void:
 		print("[gun] ranger reload counts: %s" % str(rseen))
 		if rseen != [0, 1, 2, 3, 4, 5]:
 			bad += 1
-	# Harpooner: 65 body / 120 head, each hit reels the toy ~3.5 m in (never nearer than 2.5 m) and glitches it 0.5 s
+	# Harpooner: 70 body / 140 head, each hit reels the toy ~3.5 m in (never nearer than 2.5 m) and glitches it 0.5 s
 	if only == "" or only == "harpoon":
 		g.start_match("normal", "training")
 		g.training_gun = "harpoon"
@@ -238,9 +238,9 @@ static func run(g, only := "") -> void:
 			var dmg: float = hd.max_health - hd.health
 			var pulled: float = d0 - hd.pos.distance_to(hp.pos)
 			res.append([roundi(dmg), snappedf(pulled, 0.1), glitched])
-			if roundi(dmg) != (120 if head else 65) or pulled < 2.8 or pulled > 4.0 or not glitched:
+			if roundi(dmg) != (140 if head else 70) or pulled < 2.8 or pulled > 4.0 or not glitched:
 				bad += 1
-		print("[gun] harpoon [damage, pulled m, glitched] body / head at 12 m: %s (want 65 / 120, ~3.5 m, true)" % str(res))
+		print("[gun] harpoon [damage, pulled m, glitched] body / head at 12 m: %s (want 70 / 140, ~3.5 m, true)" % str(res))
 		# point blank: no pull closer than 2.5 m
 		hd.health = hd.max_health
 		hd.teleport(Vector3(0, 0.3, 11.5))
@@ -307,8 +307,8 @@ static func run(g, only := "") -> void:
 		print("[gun] sizzler at 10 m: shot %.0f, total %.0f (no burn)" % [first, hp0 - dummy.health])
 		if absf((hp0 - dummy.health) - first) > 0.5:
 			bad += 1
-	# bow and slingshot: no spread at all, moving, jumping or aiming
-	for cid in ["plungerBow", "slingshot"]:
+	# bow, slingshot and harpoon: no spread at all, moving, jumping or aiming
+	for cid in ["plungerBow", "slingshot", "harpoon"]:
 		var cw := WeaponState.new(cid)
 		var worst := maxf(cw.spread(0.0, 1.3, true), cw.spread(1.0, 1.3, true))
 		print("[gun] %s spread: %.2f deg at worst" % [cid, worst])
