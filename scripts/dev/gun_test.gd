@@ -12,7 +12,7 @@ static func run(g, only := "") -> void:
 			shots = a.trim_prefix("--shots=")
 	await tree.create_timer(1.0).timeout
 	var bad := 0
-	var ids: Array = [only] if only != "" else ["plasti9", "foamFury", "brickbreaker", "rapidRascal", "jackBlaster", "sizzler", "tumbleweed", "popcornPopper", "walloper", "bubbleBlaster", "thunderspring", "crayonCannon", "ranger"]
+	var ids: Array = [only] if only != "" else ["plasti9", "foamFury", "brickbreaker", "rapidRascal", "jackBlaster", "sizzler", "tumbleweed", "popcornPopper", "walloper", "bubbleBlaster", "thunderspring", "crayonCannon", "ranger", "harpoon"]
 	for wid in ids:
 		g.start_match("normal", "training")
 		g.training_gun = wid
@@ -190,6 +190,69 @@ static func run(g, only := "") -> void:
 				rseen.append(int(rws.mag))
 		print("[gun] ranger reload counts: %s" % str(rseen))
 		if rseen != [0, 1, 2, 3, 4, 5]:
+			bad += 1
+	# Harpooner: 65 body / 120 head, each hit reels the toy ~3.5 m in (never nearer than 2.5 m) and glitches it 0.5 s
+	if only == "" or only == "harpoon":
+		g.start_match("normal", "training")
+		g.training_gun = "harpoon"
+		while g.match_.phase != "playing":
+			await tree.process_frame
+		var hp: Actor = g.player.actor
+		hp.health = 0
+		g._respawn(hp)
+		var hd: Actor = null
+		for o in g.actors:
+			if o != hp:
+				hd = o
+				break
+		g.bot_by_actor[hd].hold_still = true
+		var hws: WeaponState = hp.weapon()
+		var res := []
+		for head in [false, true]:
+			if not hd.alive:
+				hd.spawn(Vector3(0, 0.3, 2), 0.0, g.time)
+			hd.respawn_at = -1.0
+			hd.set_class("heavy")
+			hp.teleport(Vector3(0, 0.3, 14))
+			hp.yaw = 0
+			hp.pitch = 0
+			hd.teleport(Vector3(0, 0.3, 2))
+			hd.health = hd.max_health
+			hd.shield = 0
+			hd.spawn_protect_until = 0
+			hd.glitched_until = 0
+			for i in 10:
+				await tree.process_frame
+			var d0: float = hd.pos.distance_to(hp.pos)
+			var aim: Vector3 = hd.head_pos() if head else hd.chest_pos()
+			hws.mag = hws.cfg.magSize
+			g.combat.fire(hp, hws, hp.eye_pos(), (aim - hp.eye_pos()).normalized(), hp.eye_pos(), 0.0)
+			var t0: float = g.time
+			var glitched := false
+			while g.time - t0 < 0.35:
+				await tree.process_frame
+				glitched = glitched or hd.glitched_until > g.time
+			var t1: float = g.time
+			while g.time - t1 < 0.5:
+				await tree.process_frame
+			var dmg: float = hd.max_health - hd.health
+			var pulled: float = d0 - hd.pos.distance_to(hp.pos)
+			res.append([roundi(dmg), snappedf(pulled, 0.1), glitched])
+			if roundi(dmg) != (120 if head else 65) or pulled < 2.8 or pulled > 4.0 or not glitched:
+				bad += 1
+		print("[gun] harpoon [damage, pulled m, glitched] body / head at 12 m: %s (want 65 / 120, ~3.5 m, true)" % str(res))
+		# point blank: no pull closer than 2.5 m
+		hd.health = hd.max_health
+		hd.teleport(Vector3(0, 0.3, 11.5))
+		for i in 10:
+			await tree.process_frame
+		var c0: float = hd.pos.distance_to(hp.pos)
+		g.combat.fire(hp, hws, hp.eye_pos(), (hd.chest_pos() - hp.eye_pos()).normalized(), hp.eye_pos(), 0.0)
+		for i in 40:
+			await tree.process_frame
+		var c1: float = hd.pos.distance_to(hp.pos)
+		print("[gun] harpoon at %.1f m: ends %.1f m away (never pulled inside 2.5 m)" % [c0, c1])
+		if c1 < 2.3:
 			bad += 1
 	# Sizzler: 50 up close, then burns 6 x 3
 	if only == "" or only == "sizzler":

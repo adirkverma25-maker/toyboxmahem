@@ -156,11 +156,11 @@ func _ev_pickup(p: Dictionary) -> void:
 
 
 ## Winch Claw caught a guest's toy: they reel themselves in (and are stunned) in their game.
-func _remote_reel(a: Actor, to: Vector3, stun: float) -> bool:
+func _remote_reel(a: Actor, to: Vector3, stun: float, speed: float) -> bool:
 	var r = g.remotes.get(a)
 	if r == null or r.net_id == "":
 		return false
-	send_ev({"e": "reel", "seat": r.seat, "to": Snapshot.v3(to), "stun": Snapshot.r2(stun)}, r.net_id)
+	send_ev({"e": "reel", "seat": r.seat, "to": Snapshot.v3(to), "stun": Snapshot.r2(stun), "sp": Snapshot.r2(speed)}, r.net_id)
 	return true
 
 

@@ -240,6 +240,10 @@ func update(dt: float, now: float) -> void:
 			want = 1
 		if input.act_pressed("gadget"):
 			want = 0 if a.hand == 1 else 1
+			if Cfg.GADGETS.get(a.gadget, {}).has("remote") and combat.has_remote(a):
+				# a Remote Charge is out: the gadget key blows it, no need to take anything out
+				want = -1
+				Abilities.try_gadget(a, now, {"combat": combat, "phys": deps.phys, "audio": audio})
 		var step := (1 if input.act_pressed("swap") else 0) + signi(input.wheel)
 		if step != 0 and a.gadget != "":
 			want = posmod(a.hand + step, 2)

@@ -1474,7 +1474,7 @@ func _player_input(dt: float, now: float, frozen: bool, blocked := false) -> voi
 		return
 	if not frozen:
 		pl.update(dt, now)
-		if pl.gadget_aiming and pl.actor.alive and Cfg.GADGETS.get(pl.actor.gadget, {}).has("projectile"):
+		if pl.gadget_aiming and pl.actor.alive and Cfg.GADGETS.get(pl.actor.gadget, {}).has("projectile") and not combat.has_remote(pl.actor):
 			var th := Abilities.gadget_throw(pl.actor)
 			grenade_arc.show_arc(phys, pl.actor.gadget, th[0], th[1])
 		else:

@@ -29,6 +29,14 @@ static func try_gadget(a: Actor, now: float, deps: Dictionary) -> bool:
 		return false
 	var g: Dictionary = Cfg.GADGETS[a.gadget]
 	var cd: float = g.cooldown
+	if g.has("remote"):
+		if deps.combat.has_remote(a):
+			# the charge is out: blow it, from wherever we are; now the full recharge starts
+			a.gadget_ready_at = now + cd
+			deps.combat.throw_gadget(a, a.gadget, a.eye_pos(), Vector3.ZERO)
+			deps.audio.punch(false, _src(a))
+			return true
+		cd = float(g.remote.ready)  # thrown: it can be blown as soon as it's out
 	if g.get("deploy", "") == "portal" and not deps.combat.has_portal_mark(a):
 		cd = 1.0  # placing the mark; the full recharge starts when the portal opens
 	a.gadget_ready_at = now + cd

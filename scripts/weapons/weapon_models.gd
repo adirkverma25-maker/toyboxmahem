@@ -1163,3 +1163,62 @@ static func build_optic(kind: String, sight_y: float, color: String, accent: Str
 		o.add_child(m(Geo.cylinder(0.01, 0.01, 0.014, 10), trim, Vector3(s * (r + 0.012), 0, 0), Vector3(0, 0, PI / 2)))
 	o.position = Vector3(0, sight_y, 0)
 	return o
+
+
+func _b_harpoon() -> void:
+	# toy speargun: a deep-sea-blue barrel with a steel muzzle block, two black rubber bands stretched back to
+	# the loaded harpoon on the top track, a rope reel under the barrel with a crank, a chunky grip and a short
+	# stock. Harpoons are slid in through a loading gate under the receiver, one at a time.
+	var k := GunKit.new()
+	var blue := GunKit.accent("#0077b6")
+	var yellow := GunKit.accent("#ffb703")
+	var gm := GunKit.mat("gunmetal")
+	var steel := GunKit.mat("steel")
+	var poly := GunKit.mat("polymer")
+	var rubber := GunKit.mat("rubber")
+	var port := GunKit.mat("port")
+	var rope := Mats.plastic("#f4e9cd", {"rough": 0.8})
+	# receiver and barrel
+	k.add(self, poly, GunKit.box(0.07, 0.08, 0.24, 0.014), Vector3(0, 0.015, -0.03))
+	k.add(self, blue, GunKit.box(0.072, 0.03, 0.2, 0.01), Vector3(0, 0.05, -0.04))
+	k.add(self, blue, GunKit.tube(0.024, 0.46), Vector3(0, 0.02, -0.37))
+	k.add(self, gm, GunKit.box(0.03, 0.012, 0.5, 0.004), Vector3(0, 0.048, -0.36))  # spear track
+	# muzzle block with the band anchors and a yellow tip
+	k.add(self, steel, GunKit.box(0.1, 0.07, 0.05, 0.012), Vector3(0, 0.03, -0.6))
+	k.add(self, yellow, GunKit.box(0.102, 0.016, 0.052, 0.005), Vector3(0, 0.068, -0.6))
+	for s in [-1.0, 1.0]:
+		k.add(self, steel, GunKit.tube(0.009, 0.02), Vector3(s * 0.052, 0.03, -0.6), Vector3(0, PI / 2, 0))
+		# the bands, stretched from the muzzle back to the wishbone on the harpoon
+		k.add(self, rubber, GunKit.tube(0.008, 0.36), Vector3(s * 0.034, 0.055, -0.43), Vector3(0, -s * 0.06, 0))
+	# reel under the barrel: spool, rope wraps, crank
+	k.add(self, gm, GunKit.box(0.02, 0.05, 0.03, 0.004), Vector3(0, -0.02, -0.28))
+	k.add(self, yellow, Geo.cylinder(0.04, 0.04, 0.05, 18).rotate_basis(Basis(Vector3.BACK, PI / 2)), Vector3(0, -0.06, -0.28))
+	k.add(self, rope, Geo.cylinder(0.032, 0.032, 0.054, 18).rotate_basis(Basis(Vector3.BACK, PI / 2)), Vector3(0, -0.06, -0.28))
+	k.add(self, steel, GunKit.box(0.006, 0.04, 0.008, 0.002), Vector3(0.032, -0.075, -0.28))
+	k.add(self, poly, GunKit.tube(0.007, 0.02), Vector3(0.04, -0.093, -0.28), Vector3(0, PI / 2, 0))
+	# loading gate, sights
+	k.add(self, port, GunKit.box(0.03, 0.004, 0.08, 0.001), Vector3(0, -0.026, -0.12))
+	k.add(self, gm, GunKit.box(0.04, 0.03, 0.02, 0.004), Vector3(0, 0.09, 0.04))
+	k.add(self, gm, GunKit.box(0.01, 0.03, 0.012, 0.003), Vector3(0, 0.08, -0.58))
+	k.add(self, GunKit.mat("dot"), Geo.sphere(0.0045, 8, 6), Vector3(0, 0.097, -0.585))
+	# grip, trigger guard, stock
+	k.add(self, poly, GunKit.box(0.058, 0.15, 0.08, 0.018), Vector3(0, -0.1, 0.1), Vector3(-0.3, 0, 0))
+	k.add(self, yellow, GunKit.box(0.06, 0.03, 0.082, 0.008), Vector3(0, -0.16, 0.12), Vector3(-0.3, 0, 0))
+	k.add(self, gm, Geo.torus(0.032, 0.006, 6, 16, PI), Vector3(0, -0.03, 0.04), Vector3(0, PI / 2, PI))
+	k.add(self, gm, GunKit.box(0.01, 0.03, 0.01, 0.003), Vector3(0, -0.025, 0.04), Vector3(-0.2, 0, 0))
+	k.add(self, blue, GunKit.tube(0.016, 0.16), Vector3(0, 0.015, 0.17))
+	k.add(self, poly, GunKit.box(0.055, 0.1, 0.12, 0.016), Vector3(0, 0.0, 0.24))
+	k.add(self, rubber, GunKit.box(0.057, 0.11, 0.02, 0.008), Vector3(0, -0.002, 0.31))
+	# the loaded harpoon (hidden while the gun is empty / just after a shot)
+	var sp := Node3D.new()
+	add_child(sp)
+	parts.spear = sp
+	k.add(sp, steel, GunKit.tube(0.008, 0.7), Vector3(0, 0.062, -0.38))
+	k.add(sp, steel, Geo.cone(0.02, 0.08, 8).rotate_basis(Basis(Vector3.RIGHT, -PI / 2)), Vector3(0, 0.062, -0.77))
+	for s in [-1.0, 1.0]:
+		k.add(sp, steel, GunKit.box(0.006, 0.03, 0.05, 0.001), Vector3(0, 0.062 + s * 0.016, -0.72), Vector3(s * 0.5, 0, 0))
+	k.add(sp, rubber, GunKit.box(0.07, 0.01, 0.012, 0.003), Vector3(0, 0.066, -0.26))  # band wishbone
+	k.bake()
+	real = true
+	shell_port = Vector3(0, -0.03, -0.12)
+	_finalize(Vector3(0, 0.062, -0.8), Vector3(0, -0.1, 0.095), Vector3(0, -0.07, -0.28), Vector3(0, -0.11, 0))

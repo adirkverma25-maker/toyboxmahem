@@ -230,6 +230,25 @@ const WEAPONS := {
 		"colors": {"main": "#e76f51", "accent": "#2a9d8f", "glow": "#ffd166", "tracer": "#ffb703"},
 		"botRange": [4, 35],
 	},
+	## 2.0 Beta 6: a reel-in harpoon gun. Every harpoon that hits a toy drags it a few metres toward you
+	## (a weaker Winch Claw: no stun) and glitches it for half a second. 65 body / 120 head.
+	"harpoon": {
+		"id": "harpoon", "name": "HARPOONER", "category": "Reel-in harpoon gun", "slotHint": 1,
+		"blurb": "Fires a barbed harpoon on a line. Every hit hooks the toy, reels it 3.5 m toward you and glitches it for half a second. 65 a hit, 120 to the head. Four harpoons, slid in one at a time.",
+		"damage": 65, "headMult": 120.0 / 65.0, "pellets": 1, "magSize": 4, "reserve": 24, "rpm": 85, "auto": false,
+		"reloadTime": 2.6, "reloadPerShell": 0.5, "shellOpen": 0.35, "shellClose": 0.35,
+		"effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
+		"adsZoom": 1.4, "adsTime": 0.18, "adsMoveMult": 0.8,
+		"projectile": {"kind": "projectile", "visual": "harpoon", "speed": 95, "gravity": 4.0, "radius": 0.08, "life": 0.42},
+		"spread": {"hip": 1.2, "ads": 0.0, "move": 0.8, "air": 2.0, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 2.4, "pitchGrowth": 0, "pitchMax": 2.4, "yaw": 0.4, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 8, "recoveryDelay": 0.06, "adsRecoilMult": 0.85,
+		"kick": {"back": 0.14, "up": 0.08, "roll": 0.04, "shake": 0.14},
+		"colors": {"main": "#0077b6", "accent": "#ffb703", "glow": "#90e0ef", "tracer": "#ffb703"},
+		"botRange": [5, 36],
+		## a hit: reel the toy `pull` m toward the shooter (never closer than `stop`) at `speed`, glitched `glitch` s
+		"hook": {"pull": 3.8, "stop": 2.5, "speed": 14.0, "glitch": 0.5},
+	},
 	"sizzler": {
 		"id": "sizzler", "name": "SIZZLER", "category": "Burning semi-auto shotgun", "slotHint": 1,
 		"blurb": "Four hot shells, as fast as you can click. Up close a shot hits for 50 and sets them burning for 3 more every half second, six times (68 in all). Useless past 12 m.",
@@ -282,18 +301,19 @@ const WEAPON_SCOPES := {
 	"tumbleweed": ["iron", "dot"],
 	"slingshot": ["bare", "eagle"],
 	"ranger": ["iron", "dot", "ring"],
+	"harpoon": ["iron", "dot", "ring"],
 }
 
 ## Every weapon draws its own reticle shape inside whatever scope is fitted.
 const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
-	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot",
+	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
-	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger",
+	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon",
 ]
 
 const MOVE := {
@@ -339,9 +359,9 @@ const CLASSES := {
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
-		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler"],
+		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon"],
 		"abilities": ["winch", "hide", "rush"],
-		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade"],
+		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge"],
 	},
 }
 const CLASS_ORDER := ["light", "medium", "heavy"]
@@ -414,6 +434,15 @@ const GADGETS := {
 		"drill": {"delay": 2.0, "sparks": false},
 		"explosion": {"radius": 4.2, "maxDamage": 100.0, "selfDamageMult": 0.5, "pieceDamage": 1000.0},
 		"colors": {"main": "#e85d04", "accent": "#1d1d1f", "glow": "#ffb347", "tracer": "#e85d04"}},
+	## Heavy: a charge you throw (it sticks where it lands) and blow later from anywhere with the gadget key.
+	## One out at a time; the cooldown starts when it goes off. Unblown charges fizzle after remote.life s.
+	"remoteCharge": {"id": "remoteCharge", "gadget": true, "name": "Remote Charge", "short": "Remote", "cooldown": 15.0,
+		"blurb": "Throw it and it sticks where it lands. Press the gadget key again, from anywhere, to blow it: a big blast that tears through walls and floors. One out at a time; it fizzles after 90 seconds.",
+		"damage": 0.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "mine", "speed": 14.0, "gravity": 18.0, "radius": 0.16, "life": 4.0},
+		"remote": {"life": 90.0, "ready": 0.6},
+		"explosion": {"radius": 4.2, "maxDamage": 105.0, "selfDamageMult": 0.5, "pieceDamage": 900.0},
+		"colors": {"main": "#3a3f47", "accent": "#ff3b30", "glow": "#ff6b6b", "tracer": "#3a3f47"}},
 	## Heavy: a big hex-wire wall (the Medium's Mesh Shield, wider and tougher, as a gadget)
 	"barricade": {"id": "barricade", "gadget": true, "name": "Barricade", "short": "Barricade", "cooldown": 24.0,
 		"blurb": "Stands up a big hex-wire wall in front of you for 20 seconds: 3.6 m wide, soaks 500 enemy damage. You and your team shoot straight through it.",

@@ -222,7 +222,7 @@ func _on_event(ev: Dictionary) -> void:
 			pr.stunned_until = g.time + float(ev.stun)
 			pr.stun_start = g.time
 			pr.glitched_until = maxf(pr.glitched_until, g.time + float(ev.stun))
-			pr.start_reel(Snapshot.vec(ev.to), g.time)
+			pr.start_reel(Snapshot.vec(ev.to), g.time, float(ev.get("sp", -1.0)))
 		"impulse":
 			var pa: Actor = g.player.actor if g.player else null
 			if pa == null or int(ev.seat) != me:

@@ -51,6 +51,8 @@ var _dropped := false
 var _casings := {}
 var _flying: Array = []
 var hand_shell: Node3D = null
+## when the harpoon gun last fired (its loaded harpoon is gone until the next one slides up)
+var _spear_shot_t := -10.0
 ## bolt action: last cycle point (for the casing)
 var _prev_bolt_k := 0.0
 ## revolver (Ranger): the twirl round the trigger finger (seconds in, -1 = not spinning), the hammer (1 = cocked),
@@ -277,6 +279,7 @@ func cancel_inspect() -> void:
 
 func on_fire(id: String, ads: bool, reduced: bool) -> void:
 	var cfg: Dictionary = Cfg.WEAPONS[id]
+	_spear_shot_t = time
 	var k := 0.55 if ads else 1.0
 	var mot := 0.5 if reduced else 1.0
 	kick_z[1] += cfg.kick.back * 28 * k * mot
@@ -658,6 +661,11 @@ func _real_reload(ws: WeaponState, rf: float, rv: float, c: Dictionary) -> void:
 		_prev_rf = 0.0
 	if hand_shell:
 		hand_shell.visible = false
+	if p.has("spear"):
+		var loaded: bool = ws == null or ws.mag > 0
+		if reloading and ws.cfg.has("reloadPerShell") and ws.shell_phase() == "shells" and ws.shell_t() > 0.9:
+			loaded = true
+		(p.spear as Node3D).visible = loaded and time - _spear_shot_t > 0.32
 	var pouch := lg + Vector3(-0.12, -0.6, -0.02)
 	if reloading and ws.cfg.has("reloadPerShell"):
 		# shells, one by one, into the port under the receiver
@@ -787,7 +795,12 @@ func _ensure_hand_shell() -> void:
 		return
 	hand_shell = Node3D.new()
 	var k := GunKit.new()
-	if current.casing == "shell" or int(Cfg.WEAPONS[current_id].get("shellRounds", 1)) > 1:
+	if current_id == "harpoon":
+		# a spare harpoon, held point-forward
+		var st := GunKit.mat("steel")
+		k.add(hand_shell, st, GunKit.tube(0.008, 0.42), Vector3(0, 0, -0.12))
+		k.add(hand_shell, st, Geo.cone(0.02, 0.07, 8).rotate_basis(Basis(Vector3.RIGHT, -PI / 2)), Vector3(0, 0, -0.36))
+	elif current.casing == "shell" or int(Cfg.WEAPONS[current_id].get("shellRounds", 1)) > 1:
 		k.round_at(hand_shell, Vector3(0, 0, 0.03), 0.013, 0.07, true)
 	else:
 		k.round_at(hand_shell, Vector3(0, 0, 0.025), 0.0075, 0.05)

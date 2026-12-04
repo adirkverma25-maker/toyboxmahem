@@ -638,7 +638,8 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 			b.queue_redraw()
 	# weapon / slots: the gadget in hand shows that instead of the gun
 	var gleft := maxi(0, ceili(a.gadget_ready_at - now))
-	var hkey := "%d|%s|%d|%s" % [a.hand, a.gadget, gleft, GInput.using_pad]
+	_remote_out = Cfg.GADGETS.get(a.gadget, {}).has("remote") and p.deps.has("combat") and (p.deps.combat as Combat).has_remote(a)
+	var hkey := "%d|%s|%d|%s|%s" % [a.hand, a.gadget, gleft, GInput.using_pad, _remote_out]
 	if a.hand != 0:
 		if "hand|" + hkey != last_weapon_key:
 			last_weapon_key = "hand|" + hkey
@@ -888,6 +889,10 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 
 
 ## The two hand slots under the ammo: weapon, gadget (with its recharge).
+## a Remote Charge is out (its pill says how to blow it)
+var _remote_out := false
+
+
 func _fill_slots(a: Actor, gleft: int) -> void:
 	for c in w_slots.get_children():
 		c.queue_free()
@@ -895,6 +900,9 @@ func _fill_slots(a: Actor, gleft: int) -> void:
 	var gname: String = Cfg.GADGETS[a.gadget].short if Cfg.GADGETS.has(a.gadget) else ""
 	if gname != "" and gleft > 0:
 		gname += " %d" % gleft
+	elif _remote_out:
+		var gk := GInput.action_name("gadget", true)
+		gname = "[color=#ff6b6b]%s: BLOW IT[/color]" % (gk if gk != "unbound" else "Gadget")
 	var names := [wname, gname]
 	var acts := ["weapon1", "weapon2"]
 	for i in 2:

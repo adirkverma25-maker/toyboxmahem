@@ -15,7 +15,7 @@ const PERSONALITIES := {
 	"mechaMax": {"aggression": 0.25, "caution": 0.85, "jumpiness": 0.1, "speed": 0.95, "favorite": ["thunderspring", "brickbreaker", "plungerBow", "slingshot"], "dashUse": 0.2, "headshotBias": 0.45},
 	"blockhead": {"aggression": 0.55, "caution": 0.45, "jumpiness": 0.35, "speed": 1.0, "favorite": ["crayonCannon", "brickbreaker"], "dashUse": 0.3, "headshotBias": 0.1},
 	"sergeantSnap": {"aggression": 0.45, "caution": 0.6, "jumpiness": 0.25, "speed": 1.0, "favorite": ["popcornPopper", "jackBlaster", "ranger"], "dashUse": 0.3, "headshotBias": 0.35},
-	"dinaMite": {"aggression": 0.9, "caution": 0.2, "jumpiness": 0.55, "speed": 1.04, "favorite": ["crayonCannon", "bubbleBlaster", "sizzler"], "dashUse": 0.7, "headshotBias": 0.1},
+	"dinaMite": {"aggression": 0.9, "caution": 0.2, "jumpiness": 0.55, "speed": 1.04, "favorite": ["crayonCannon", "bubbleBlaster", "sizzler", "harpoon"], "dashUse": 0.7, "headshotBias": 0.1},
 	"sparky": {"aggression": 0.6, "caution": 0.35, "jumpiness": 0.7, "speed": 1.1, "favorite": ["starlightZapper", "rapidRascal"], "dashUse": 0.6, "headshotBias": 0.2},
 	"duchessDazzle": {"aggression": 0.35, "caution": 0.7, "jumpiness": 0.4, "speed": 1.0, "favorite": ["thunderspring", "plungerBow", "walloper"], "dashUse": 0.3, "headshotBias": 0.5},
 	"nitroNina": {"aggression": 0.8, "caution": 0.25, "jumpiness": 0.6, "speed": 1.12, "favorite": ["rapidRascal", "jackBlaster"], "dashUse": 0.9, "headshotBias": 0.15},
@@ -547,6 +547,14 @@ func _use_abilities(now: float) -> void:
 	var t := target
 	var deps := _ability_deps()
 	var ws := a.weapon()
+	# a Remote Charge out: blow it when an enemy is right by it (not when we are)
+	if a.gadget == "remoteCharge" and now >= a.gadget_ready_at and now >= _reaction_until:
+		var rc = w.combat.remote_of(a)
+		if rc != null and rc.stuck and (rc.pos as Vector3).distance_to(a.chest_pos()) > 4.5:
+			for o in w.actors.call():
+				if o.alive and a.is_enemy(o) and (o.chest_pos() as Vector3).distance_to(rc.pos) < 3.2:
+					Abilities.try_gadget(a, now, deps)
+					break
 	if t and _target_visible and t.alive:
 		var dist := t.pos.distance_to(a.pos)
 		var to := Vector3(t.pos.x - a.pos.x, 0, t.pos.z - a.pos.z).normalized()
@@ -556,6 +564,10 @@ func _use_abilities(now: float) -> void:
 			var gc: Dictionary = Cfg.GADGETS[a.gadget]
 			if gc.has("mine"):
 				if state == "retreat" or role == "holder" or dist < 9:
+					Abilities.try_gadget(a, now, deps)
+			elif gc.has("remote"):
+				# throw it toward them (blown below when someone walks near it)
+				if not deps.combat.has_remote(a) and dist > 6 and dist < 22 and facing > 0.9:
 					Abilities.try_gadget(a, now, deps)
 			elif gc.has("heal"):
 				if a.health < a.max_health * 0.6:

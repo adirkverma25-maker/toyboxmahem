@@ -4,7 +4,7 @@ extends Node3D
 ## (port of src/combat/Combat.ts, solo/host path).
 ## Events: damage, kill, shot, explosion, hit (see Game for the payload keys).
 
-const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8}
+const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8, "harpoon": 24}
 const STUCK := 40
 const PAINT := ["#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#8338ec", "#ff8c42"]
 
@@ -67,6 +67,17 @@ var _pending := {}
 
 
 ## Suction-cup arrow, pointing down +Z (cup at the front).
+## A barbed harpoon along +Z (tip forward, as projectiles fly): steel shaft, a broad head with two swept-back
+## barbs, a line eye at the back.
+static func harpoon_geometry() -> Geo:
+	var g := Geo.cylinder(0.018, 0.018, 0.85, 8).rotate_basis(Basis(Vector3.RIGHT, PI / 2))
+	g.merge(Geo.cone(0.045, 0.2, 8).rotate_basis(Basis(Vector3.RIGHT, PI / 2)).translate(0, 0, 0.52))
+	for s in [-1.0, 1.0]:
+		g.merge(Geo.box(0.012, 0.075, 0.13).rotate_basis(Basis(Vector3.RIGHT, -s * 0.5)).translate(0, s * 0.04, 0.38))
+	g.merge(Geo.torus(0.03, 0.008, 6, 12).translate(0, 0, -0.44))
+	return g
+
+
 static func arrow_geometry() -> Geo:
 	var g := Geo.cylinder(0.028, 0.028, 0.9, 8).rotate_basis(Basis(Vector3.RIGHT, PI / 2))
 	g.merge(Geo.cylinder(0.1, 0.035, 0.1, 14).rotate_basis(Basis(Vector3.RIGHT, PI / 2)).translate(0, 0, 0.5))
@@ -141,6 +152,7 @@ func _init(p: Phys, effects: Effects, aud, ev: Emitter, actor_list: Callable, lo
 		"grenade": Geo.sphere(0.13, 12, 9).to_mesh(white_std.call(0.45)),
 		"mine": Geo.cylinder(0.2, 0.22, 0.09, 16).rotate_basis(Basis(Vector3.RIGHT, PI / 2)).to_mesh(white_std.call(0.4)),
 		"drill": Geo.cone(0.09, 0.5, 8).rotate_basis(Basis(Vector3.RIGHT, -PI / 2)).to_mesh(white_std.call(0.35)),
+		"harpoon": harpoon_geometry().to_mesh(white_std.call(0.3)),
 	}
 	for k in PROJ_POOL:
 		_mm[k] = _make_mm(meshes[k], PROJ_POOL[k], k != "bolt" and k != "bubble" and k != "slug" and k != "bullet")
@@ -433,7 +445,7 @@ func _spawn_projectile(shooter: Actor, cfg: Dictionary, origin: Vector3, d: Vect
 	p.hits = {}
 	p.power = power * (pow(charge, cfg.charge.curve) if cfg.has("charge") else 1.0)
 	match spec.visual:
-		"arrow": p.color = cfg.colors.accent
+		"arrow", "harpoon": p.color = cfg.colors.accent
 		"crayon": p.color = U.pick(PAINT)
 		"bubble": p.color = U.pick(["#e0aaff", "#9be7ff", "#ffc6ff", "#caffbf"])
 		_: p.color = cfg.colors.tracer
@@ -448,6 +460,11 @@ func _spawn_projectile(shooter: Actor, cfg: Dictionary, origin: Vector3, d: Vect
 	var vmm: MultiMesh = _mm[spec.visual]
 	vmm.visible_instance_count = maxi(vmm.visible_instance_count, p.idx + 1)
 	p.whistle = audio.whistle(origin) if spec.visual == "crayon" else null
+	if spec.visual == "harpoon":
+		# the line pays out behind it (and reels the toy in on a hit: see _hook)
+		var rope := {"from": shooter, "to": null, "end": origin, "t": 0.0, "life": 9.0, "proj": p, "born": now, "rope": true}
+		_chains.append(rope)
+		p.rope = rope
 
 
 func update(dt: float) -> void:
@@ -484,7 +501,15 @@ func update(dt: float) -> void:
 			p.life -= dt
 			p.arm -= dt
 			var boom: bool = p.life <= 0
-			if p.cfg.has("drill"):
+			if p.cfg.has("remote"):
+				if boom:
+					# never blown: it fizzles out
+					p.stuck = false
+					p.active = false
+					fx.soft.emit(p.pos, Vector3(0, 0.6, 0), Color("#9a9a9a"), 0.5, 0.8, {"grow": 1.5, "alpha": 0.5})
+					_hide(buf, p.idx)
+					continue
+			elif p.cfg.has("drill"):
 				# drilling: sparks, then the blast
 				boom = boom or p.arm <= 0
 				if p.cfg.drill.get("sparks", true) and randf() < 0.6:
@@ -526,7 +551,7 @@ func update(dt: float) -> void:
 			var prev: Vector3 = p.prev
 			var world := phys.raycast(prev, d, seg_len + p.radius)
 			var wt: float = world.dist if not world.is_empty() else INF
-			var hit := {} if cfg.has("mine") or cfg.has("drill") else _trace_actors(prev, d, minf(seg_len, wt), p.shooter, p.radius, p.hits)
+			var hit := {} if cfg.has("mine") or cfg.has("drill") or cfg.has("remote") else _trace_actors(prev, d, minf(seg_len, wt), p.shooter, p.radius, p.hits)
 			var shield := barriers.trace(prev, d, minf(minf(seg_len + p.radius, wt), hit.t if not hit.is_empty() else INF), p.shooter)
 			if not shield.is_empty():
 				var point: Vector3 = prev + d * shield.t
@@ -556,7 +581,19 @@ func update(dt: float) -> void:
 						fx.energy_hit(point, cfg.colors.glow)
 					if p.visual == "arrow" and p.charge > 0.85:
 						_kick(target, d.x * 2.5, d.y * 2.5, d.z * 2.5)
+					if p.visual == "harpoon":
+						_rope_done(p, target)
+						fx.hit_spark(point, cfg.colors.glow, false, true)
 				done = true
+			elif not world.is_empty() and cfg.has("remote"):
+				# a Remote Charge sticks and waits for its owner's word
+				p.pos = world.point + world.normal * 0.05
+				p.normal = world.normal
+				p.vel = Vector3.ZERO
+				p.stuck = true
+				p.arm = 0.0
+				p.life = cfg.remote.life
+				audio.impact("metal", p.pos, 0.7)
 			elif not world.is_empty() and (cfg.has("mine") or cfg.has("drill")):
 				# a mine sticks where it lands; a drill bites into what it hits
 				p.pos = world.point + world.normal * (0.05 if cfg.has("mine") else -0.1)
@@ -580,6 +617,9 @@ func update(dt: float) -> void:
 					fx.impacts.add(world.point, world.normal, 0.3, "#3a1b5c", 6, 0.5)
 					if randf() < 0.5:
 						audio.zap(world.point)
+				elif p.visual == "harpoon":
+					audio.impact("metal", world.point, 1.1)
+					fx.impact(world.point, world.normal, world.mat, {"decal": true})
 				elif p.visual == "arrow":
 					_stick_arrow(world.point, d, p.color)
 					audio.impact(world.mat, world.point, 0.7)
@@ -598,13 +638,15 @@ func update(dt: float) -> void:
 		if not done and p.life <= 0:
 			if p.visual == "bubble":
 				fx.bubble_burst(p.pos, p.color)
-			if cfg.has("explosion") and not cfg.has("mine") and not cfg.has("drill"):
+			if cfg.has("explosion") and not cfg.has("mine") and not cfg.has("drill") and not cfg.has("remote"):
 				explode(p.pos, Vector3.UP, p, null)
 			done = true
 		if p.whistle:
 			p.whistle.move(p.pos)
 		if done:
 			p.active = false
+			if p.visual == "harpoon":
+				_rope_done(p, null)
 			if p.whistle:
 				p.whistle.stop()
 			p.whistle = null
@@ -615,7 +657,7 @@ func update(dt: float) -> void:
 		var sp := vel.length()
 		var stretch := 1.0
 		match p.visual:
-			"arrow": stretch = 1.0
+			"arrow", "harpoon": stretch = 1.0
 			"bubble": stretch = 1 + minf(0.4, sp * 0.004)
 			"bolt": stretch = 1 + minf(3, sp * 0.02)
 			"slug", "bullet": stretch = 1 + minf(6, sp * 0.02)
@@ -713,6 +755,13 @@ func throw_gadget(shooter: Actor, gid: String, origin: Vector3, dir: Vector3, au
 	if cfg.has("heal"):
 		heal_burst(shooter, auth)
 		return
+	if cfg.has("remote"):
+		# a zero direction = the owner pressed the key again: blow the charge that's out (this goes over the
+		# network like a throw, so every game blows its copy)
+		if dir.length() < 0.01:
+			detonate(shooter)
+			return
+		detonate(shooter, false)  # only one out: an old one just fizzles
 	if cfg.has("mine"):
 		# only so many mines out at once: the oldest one goes
 		var mine := []
@@ -729,6 +778,34 @@ func throw_gadget(shooter: Actor, gid: String, origin: Vector3, dir: Vector3, au
 	_auth = auth
 	_spawn_projectile(shooter, cfg, origin, dir, origin, 1.0, 1.0, auth)
 	_auth = "full"
+
+
+## The Remote Charge `owner` has out (null if none).
+func remote_of(owner: Actor):
+	for x in _projectiles:
+		if x.active and x.shooter == owner and x.cfg.has("remote"):
+			return x
+	return null
+
+
+func has_remote(owner: Actor) -> bool:
+	return remote_of(owner) != null
+
+
+## Blow `owner`'s Remote Charge where it is (boom = false: just remove it).
+func detonate(owner: Actor, boom := true) -> void:
+	var p = remote_of(owner)
+	if p == null:
+		return
+	p.active = false
+	p.stuck = false
+	_hide(_buf[p.visual], p.idx)
+	_dirty[p.visual] = true
+	if boom:
+		_auth = p.auth
+		explode(p.pos, p.normal, p, null)
+		_auth = "full"
+		_flush_claims()
 
 
 ## A blinding pop at `at`: enemies within r who can see it are flashed (a 2-point hit carries it, so it goes
@@ -1218,6 +1295,8 @@ func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vec
 		return
 	if weapon == "winch" and attacker:
 		_reel(target, attacker, dir)
+	if Cfg.WEAPONS.has(weapon) and Cfg.WEAPONS[weapon].has("hook") and attacker and attacker != target:
+		_hook(target, attacker, Cfg.WEAPONS[weapon].hook)
 	var shield_dmg := minf(target.shield, amount)
 	target.shield -= shield_dmg
 	var health_dmg := minf(target.health, amount - shield_dmg)
@@ -1371,9 +1450,37 @@ func _reel(target: Actor, attacker: Actor, dir: Vector3) -> void:
 	target.stunned_until = now + st
 	target.stun_start = now
 	target.glitched_until = maxf(target.glitched_until, now + st)
-	if on_remote_reel.is_valid() and on_remote_reel.call(target, to, st):
+	if on_remote_reel.is_valid() and on_remote_reel.call(target, to, st, float(cfg.speed)):
 		return
 	target.start_reel(to, now)
+
+
+## A harpoon hit (with full authority): a weaker Winch Claw. The toy is reeled `pull` m toward the shooter
+## (never nearer than `stop`), no stun, and glitched for a moment. A guest's own toy is reeled by its game.
+func _hook(target: Actor, attacker: Actor, hk: Dictionary) -> void:
+	target.glitched_until = maxf(target.glitched_until, now + float(hk.glitch))
+	var flat := Vector3(attacker.pos.x - target.pos.x, 0, attacker.pos.z - target.pos.z)
+	var dist := flat.length()
+	var pull := minf(float(hk.pull), dist - float(hk.stop))
+	if pull < 0.3:
+		return
+	var to := target.pos + flat / dist * pull
+	if on_remote_reel.is_valid() and on_remote_reel.call(target, to, 0.0, float(hk.speed)):
+		return
+	target.start_reel(to, now, float(hk.speed))
+
+
+## The harpoon stopped: its line stays on the toy it hooked while it's reeled in, or whips back on a miss.
+func _rope_done(p: Dictionary, target) -> void:
+	var rope = p.get("rope")
+	if rope == null:
+		return
+	p.rope = null
+	rope.proj = null
+	rope.end = p.pos
+	rope.to = target
+	rope.life = rope.t + (0.32 if target else 0.16)
+	rope.back_at = rope.t
 
 
 ## Wrecking Rush, every frame while it runs: walls and props in front break, enemies in front are bowled over
@@ -1505,6 +1612,15 @@ func _update_vortices(dt: float) -> void:
 			o.pull_until = now + 0.25
 
 
+var _rope_m: StandardMaterial3D
+
+
+func _rope_mat() -> StandardMaterial3D:
+	if _rope_m == null:
+		_rope_m = Mats.plastic("#f4e9cd", {"rough": 0.8})
+	return _rope_m
+
+
 func _update_chains(dt: float) -> void:
 	if _chains.is_empty():
 		return
@@ -1520,7 +1636,8 @@ func _update_chains(dt: float) -> void:
 			continue
 		if not c.has("node"):
 			var mi := MeshInstance3D.new()
-			mi.mesh = Geo.cylinder(0.05, 0.05, 1.0, 6).to_mesh(_chain_mat)
+			var thick := 0.012 if c.get("rope", false) else 0.05
+			mi.mesh = Geo.cylinder(thick, thick, 1.0, 6).to_mesh(_rope_mat() if c.get("rope", false) else _chain_mat)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			var claw := MeshInstance3D.new()
@@ -1530,11 +1647,25 @@ func _update_chains(dt: float) -> void:
 			c.claw = claw
 			c.node.tree_exiting.connect(func(): if is_instance_valid(claw): claw.queue_free())
 		var p0 := from.chest_pos() + from.forward() * 0.4
+		if c.get("rope", false):
+			# from the gun, not the chest
+			var fwd3 := Vector3(-sin(from.yaw) * cos(from.pitch), sin(from.pitch), -cos(from.yaw) * cos(from.pitch))
+			p0 = from.eye_pos() + fwd3 * 0.7 + Vector3(0, -0.22, 0)
+			(c.claw as MeshInstance3D).visible = false
 		var to: Actor = c.to
 		var p1: Vector3 = to.chest_pos() if to and to.alive else c.end
 		# out, then back in on a miss
 		var k: float = minf(1.0, c.t / 0.12)
-		if to == null:
+		if c.get("rope", false):
+			# a harpoon line: follows the harpoon in flight, then the toy it hooked, or whips back on a miss
+			if c.proj != null:
+				p1 = (c.proj.pos as Vector3) + (c.proj.offset as Vector3)
+				k = 1.0
+			elif to:
+				k = 1.0
+			else:
+				k = maxf(0.0, 1.0 - (c.t - float(c.get("back_at", c.t))) / 0.16)
+		elif to == null:
 			k = minf(1.0, c.t / 0.12) if c.t < 0.15 else maxf(0.0, 1.0 - (c.t - 0.15) / 0.15)
 		var tip := p0.lerp(p1, k)
 		var len := maxf(0.01, p0.distance_to(tip))

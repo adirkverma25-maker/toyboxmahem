@@ -69,6 +69,8 @@ var stun_start := -9.0
 ## being reeled in by a Winch Claw toward reel_to (until reel_until)
 var reel_to := Vector3.ZERO
 var reel_until := 0.0
+## how fast the reel drags (Winch Claw 22, a harpoon slower)
+var reel_speed := 22.0
 ## caught in a Gravity Vortex: dragged toward pull_to at pull_speed until pull_until (refreshed while inside)
 var pull_to := Vector3.ZERO
 var pull_until := 0.0
@@ -397,7 +399,8 @@ func _zip_step(intent: Intent, dt: float, now: float, ev: Dictionary) -> void:
 
 
 ## Winch Claw: dragged in a straight line to `to` (it ends there, or after a second if something's in the way).
-func start_reel(to: Vector3, now: float) -> void:
+func start_reel(to: Vector3, now: float, speed := -1.0) -> void:
+	reel_speed = speed if speed > 0 else float(Cfg.ABILITIES.winch.speed)
 	end_zip()
 	rush_t = 0.0
 	grapple = null
@@ -590,7 +593,7 @@ func move(intent: Intent, dt: float, now: float, ev: Dictionary = {}) -> void:
 			# along the ground toward them (lifted if they stand higher; gravity if lower: never into the floor)
 			var flat := Vector3(rt.x, maxf(rt.y, 0.0), rt.z)
 			var fl := flat.length()
-			vel = flat / maxf(fl, 1e-3) * minf(float(Cfg.ABILITIES.winch.speed), fl / maxf(dt, 1e-3))
+			vel = flat / maxf(fl, 1e-3) * minf(reel_speed, fl / maxf(dt, 1e-3))
 			if rt.y < -0.2 and not grounded:
 				vel.y = minf(vel.y, 0.0) - Cfg.MOVE.gravity * dt * 3.0
 			pos += cc_move(vel * dt, rt.y < 0.2)

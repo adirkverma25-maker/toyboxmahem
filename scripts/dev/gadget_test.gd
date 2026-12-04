@@ -62,8 +62,8 @@ static func run(g) -> void:
 	if not (on_gadget and aimed and thrown and wheel_g and wheel_w and f_gadget and pa.hand == 0):
 		bad += 1
 	for gid in Cfg.GADGETS:
-		if not Cfg.GADGETS[gid].has("projectile"):
-			continue  # placed gadgets, the infuser and the drill are checked below
+		if not Cfg.GADGETS[gid].has("projectile") or Cfg.GADGETS[gid].has("remote"):
+			continue  # placed gadgets, the infuser, the drill and the Remote Charge are checked below
 		pa.teleport(Vector3(0, 0.3, 10))
 		pa.yaw = 0
 		pa.pitch = -0.15
@@ -101,6 +101,44 @@ static func run(g) -> void:
 		if not dummy.alive:
 			dummy.spawn(Vector3(0, 0.3, 4), PI, g.time)  # a real respawn (collider back on)
 		dummy.respawn_at = -1.0
+	# Remote Charge: thrown, it sticks and waits (no proximity, no timer); F blows it from 30 m away
+	pa.gadget = "remoteCharge"
+	pa.gadget_ready_at = 0
+	pa.hand = 0
+	pa.teleport(Vector3(8, 0.3, 10))
+	pa.yaw = 0
+	pa.pitch = -0.15
+	if not dummy.alive:
+		dummy.spawn(Vector3(8, 0.3, 6.5), PI, g.time)
+	dummy.respawn_at = -1.0
+	dummy.teleport(Vector3(8, 0.3, 6.5))
+	dummy.health = dummy.max_health
+	dummy.shield = 0
+	dummy.spawn_protect_until = 0
+	await tree.process_frame
+	Abilities.try_gadget(pa, g.time, {"combat": g.combat, "phys": g.phys, "audio": g.audio})
+	var rc_t0: float = g.time
+	while g.time - rc_t0 < 3.0:
+		await tree.process_frame
+	var rcp = g.combat.remote_of(pa)
+	var rc_waited: bool = rcp != null and rcp.stuck and dummy.health == dummy.max_health
+	var rc_at: Vector3 = rcp.pos if rcp != null else Vector3.ZERO
+	dummy.teleport(Vector3(rc_at.x, 0.3, rc_at.z + 0.8))
+	pa.teleport(Vector3(8, 0.3, 36))
+	dummy.health = dummy.max_health
+	await tree.process_frame
+	tap.call("gadget")
+	for i in 3:
+		await tree.process_frame
+	var rc_lost: float = dummy.max_health - dummy.health if dummy.alive else dummy.max_health
+	var rc_gone: bool = not g.combat.has_remote(pa)
+	var rc_cd: float = pa.gadget_ready_at - g.time
+	print("[gadget] remoteCharge: stuck and waited 3 s %s, F from 30 m blew it %s (dummy lost %.0f), still in hand-slot 0 %s, recharge %.0f s" % [rc_waited, rc_gone, rc_lost, pa.hand == 0, rc_cd])
+	if not rc_waited or not rc_gone or rc_lost <= 0 or pa.hand != 0 or rc_cd < 13:
+		bad += 1
+	if not dummy.alive:
+		dummy.spawn(Vector3(0, 0.3, 4), PI, g.time)
+	dummy.respawn_at = -1.0
 	# two frags on a hard wall panel
 	var D: Destruction = g.destruction
 	var panel := -1
