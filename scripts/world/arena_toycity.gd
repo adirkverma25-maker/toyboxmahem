@@ -218,6 +218,54 @@ static func _slab_with_hole(B: Builder, mn: Array, mx: Array, hole: Array, mat: 
 		B.box([hx1, mn[1], hz0], [mx[0], mx[1], hz1], mat, surf, opts)
 
 
+## Storey floor panels line up on this grid (edges at FLOOR_GRID0 + FLOOR_PANEL * k), so every panel holds a 2 x 2
+## block of nav sample columns (-33.2 + 1.6k) well inside it and each node knows which panel it stands on.
+const FLOOR_PANEL := 3.2
+const FLOOR_GRID0 := -32.4
+
+
+## A storey floor: the stairwell strip `keep` (x0, z0, x1, z1, with the flight's `hole` in it) stays solid, the
+## rest is cut into breakable "floor" panels (group `group`). Without destruction it's all plain boxes.
+static func _floor(B: Builder, mn: Array, mx: Array, keep: Array, hole: Array, mat: Material, group: String, opts := {}) -> void:
+	if B.destruction == null:
+		_slab_with_hole(B, mn, mx, hole, mat, "wood", opts)
+		return
+	var kx0: float = clampf(keep[0], mn[0], mx[0])
+	var kz0: float = clampf(keep[1], mn[2], mx[2])
+	var kx1: float = clampf(keep[2], mn[0], mx[0])
+	var kz1: float = clampf(keep[3], mn[2], mx[2])
+	_slab_with_hole(B, [kx0, mn[1], kz0], [kx1, mx[1], kz1], hole, mat, "wood", opts)
+	var rects := [
+		[mn[0], mn[2], mx[0], kz0], [mn[0], kz1, mx[0], mx[2]],  # full-width bands either side of the strip
+		[mn[0], kz0, kx0, kz1], [kx1, kz0, mx[0], kz1],  # beside it
+	]
+	var po := opts.duplicate()
+	po.uv_origin = [mn[0], mn[1], mn[2]]
+	for r in rects:
+		if r[2] - r[0] < 0.05 or r[3] - r[1] < 0.05:
+			continue
+		var xs := _cuts(r[0], r[2])
+		var zs := _cuts(r[1], r[3])
+		for i in xs.size() - 1:
+			for k in zs.size() - 1:
+				B.breakable_box([xs[i], mn[1], zs[k]], [xs[i + 1], mx[1], zs[k + 1]], mat, "floor", group, "wood", po)
+
+
+## Panel edges between a and b: the floor grid lines, skipping any that would leave a sliver under 0.7 m.
+static func _cuts(a: float, b: float) -> Array:
+	var out := [a]
+	var k := ceili((a - FLOOR_GRID0) / FLOOR_PANEL)
+	while true:
+		var c := FLOOR_GRID0 + k * FLOOR_PANEL
+		if c > b - 0.7:
+			break
+		if c > a + 0.7:
+			out.append(c)
+		k += 1
+	out.append(b)
+	return out
+
+
 ## One wall from a0 to a1 along `axis` ("x" or "z"), between c0..c1 across it, y0..y1, with doorways cut in.
 ## doors: [[centre, width, height], ...]
 ## With a `group`, the solid stretches are breakable "hard" panels about PANEL wide (lintels over the doors and
@@ -416,7 +464,14 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 		_wall(B, "x", x0, x1, z1 - WT, z1, b0, b1, [], wall, trim, sg, "home")
 		_wall(B, "z", z0 + WT, z1 - WT, x0, x0 + WT, b0, b1, [], wall, trim, sg, "home")
 		_wall(B, "z", z0 + WT, z1 - WT, x1 - WT, x1, b0, b1, [], wall, trim, sg, "home")
-	# ---- storey floors (each with the opening of the flight that arrives there) and the roof with its hatch
+	# ---- storey floors (each with the opening of the flight that arrives there) and the roof with its hatch.
+	# Storey floors break in panels, except the stairwell strip (both lanes, a landing's length past the flights).
+	var along := [INF, -INF]
+	for f in flights:
+		along[0] = minf(along[0], minf(f.p0, f.p1) - 1.2)
+		along[1] = maxf(along[1], maxf(f.p0, f.p1) + 1.2)
+	var across := [minf(sa, sc) - 0.3, maxf(sa, sc) + 0.3]
+	var keep := [along[0], across[0], along[1], across[1]] if st.axis == "x" else [across[0], along[0], across[1], along[1]]
 	for j in range(1, levels.size()):
 		var y: float = levels[j]
 		var hole: Array = hole_of.call(flights[j - 1])
@@ -428,7 +483,7 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 			B.box([hole[0] - 0.1, y, hole[1]], [hole[0], y + 0.12, hole[3]], hm, "")
 			B.box([hole[2], y, hole[1]], [hole[2] + 0.1, y + 0.12, hole[3]], hm, "")
 		else:
-			_slab_with_hole(B, [x0 + WT, y - SL, z0 + WT], [x1 - WT, y, z1 - WT], hole, floor_m, "wood", {"tile": 1.0 / 6})
+			_floor(B, [x0 + WT, y - SL, z0 + WT], [x1 - WT, y, z1 - WT], keep, hole, floor_m, "%s-fl%d" % [key, j], {"tile": 1.0 / 6})
 			if j == 1:
 				# the arcade's ceiling strip along the outer edge
 				match d.arcade:
@@ -446,11 +501,11 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 			if st.axis == "x":
 				var fx: float = lerpf(x0 + WT, x1 - WT, fr)
 				var fz: float = (z1 - WT - 1.0) if stairs_low else (z0 + WT + 1.0)
-				B.breakable_box([fx - 1.1, y, fz - 0.5], [fx + 1.1, y + 1.1, fz + 0.5], fm, "soft", key + "-f", "wood", {"round": 0.08})
+				B.breakable_box([fx - 1.1, y, fz - 0.5], [fx + 1.1, y + 1.1, fz + 0.5], fm, "soft", key + "-f", "wood", {"round": 0.08, "rests": true})
 			else:
 				var fz2: float = lerpf(z0 + WT, z1 - WT, fr)
 				var fx2: float = (x1 - WT - 1.0) if stairs_low else (x0 + WT + 1.0)
-				B.breakable_box([fx2 - 0.5, y, fz2 - 1.1], [fx2 + 0.5, y + 1.1, fz2 + 1.1], fm, "soft", key + "-f", "wood", {"round": 0.08})
+				B.breakable_box([fx2 - 0.5, y, fz2 - 1.1], [fx2 + 0.5, y + 1.1, fz2 + 1.1], fm, "soft", key + "-f", "wood", {"round": 0.08, "rests": true})
 	# ---- arcade columns along the open edge
 	var cols := []
 	match d.arcade:

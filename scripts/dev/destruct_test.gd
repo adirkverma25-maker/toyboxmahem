@@ -4,7 +4,9 @@ extends RefCounted
 ##  - there are hard and soft pieces;
 ##  - a hard wall that blocks a route breaks under explosions, the route then goes through the hole, and a bot
 ##    walks through it;
-##  - bullets don't hurt hard walls; one pistol shot breaks glass (when the map has glass).
+##  - bullets don't hurt hard walls; one pistol shot breaks glass (when the map has glass);
+##  - (maps with buildings) one frag opens a storey floor panel: the toy standing on it drops to the storey
+##    below, furniture on it comes down, its nav node closes and the drop route through the hole opens.
 ## Prints "[destruct] N failures" and quits.
 
 static func run(g) -> void:
@@ -20,7 +22,7 @@ static func run(g) -> void:
 	var D: Destruction = g.destruction
 	var nav: NavGraph = g.nav
 	var bad := 0
-	var count := {"glass": 0, "soft": 0, "hard": 0}
+	var count := {"glass": 0, "soft": 0, "hard": 0, "floor": 0}
 	for p in D.pieces:
 		count[p.cls] += 1
 	print("[destruct] pieces: %s" % str(count))
@@ -162,6 +164,9 @@ static func run(g) -> void:
 			if not crossed:
 				bad += 1
 
+	if count.floor > 0:
+		bad += await _floor_test(g, shots)
+
 	# bullets vs hard walls, pistol vs glass
 	var pa: Actor = g.player.actor
 	var hard_id := -1
@@ -191,6 +196,166 @@ static func run(g) -> void:
 			bad += 1
 	print("[destruct] %d failures" % bad)
 	tree.quit(bad)
+
+
+static func _floor_test(g, shots: String) -> int:
+	var tree: SceneTree = g.get_tree()
+	var D: Destruction = g.destruction
+	var nav: NavGraph = g.nav
+	var bad := 0
+	# a drop link A -> M that needs panel P, where a node N on P sits right above M: take the one whose walk
+	# down the stairs is longest
+	var pick := {}
+	for a in nav.nodes:
+		if not nav.node_open(a.id):
+			continue
+		for l in a.links:
+			var nd = l.get("needs")
+			if nd == null or nd.size() != 1 or D.is_broken(nd[0]):
+				continue
+			if not nav.node_open(l.to):
+				continue
+			var before := _length(nav, nav.path(a.id, l.to))
+			if before < INF and before > pick.get("before", 0.0):
+				pick = {"a": a.id, "m": l.to, "panel": nd[0], "before": before}
+	if pick.is_empty():
+		print("[destruct] FAIL: no drop links through floor panels")
+		return 1
+	var pc: Dictionary = D.pieces[pick.panel]
+	var center: Vector3 = (pc.mn + pc.mx) / 2
+	var top: float = pc.mx.y
+	var on := -1
+	for n in nav.nodes:
+		if n.get("under", -1) == pick.panel:
+			on = n.id
+			break
+	# furniture resting on the panel
+	var resting := []
+	for q in D.pieces:
+		if q.rests and (q.supports as PackedInt32Array).has(pick.panel):
+			resting.append(q.id)
+	# a toy stands on it
+	var bot = null
+	for b in g.bots:
+		if b.actor.alive:
+			bot = b
+			break
+	var stand: Vector3 = nav.nodes[on].pos if on >= 0 else Vector3(center.x, top, center.z)
+	if bot:
+		bot.hold_still = true
+		bot.actor.teleport(stand + Vector3(0, 0.05, 0))
+	var pa: Actor = g.player.actor
+	if shots != "":
+		# stand on the same storey 3-5 m away, with a clear view of the panel, looking down at it
+		var cam: Vector3 = nav.nodes[pick.a].pos
+		var best_d := 0.0
+		for n in nav.nodes:
+			var np: Vector3 = n.pos
+			var dd := Vector2(np.x - center.x, np.z - center.z).length()
+			if absf(np.y - top) > 0.2 or n.get("under", -1) == pick.panel or not nav.node_open(n.id) or dd < 3.0 or dd > 5.0 or dd < best_d:
+				continue
+			if g.phys.los(np + Vector3(0, 1.6, 0), Vector3(center.x, top + 0.1, center.z), true):
+				best_d = dd
+				cam = np
+		pa.teleport(cam)
+		var look := (Vector3(center.x, top, center.z) - pa.eye_pos()).normalized()
+		pa.yaw = atan2(-look.x, -look.z)
+		pa.pitch = asin(look.y)
+	for i in 30:
+		await tree.process_frame
+	if shots != "":
+		g._shot(shots.path_join("floor_before.png"))
+	# a frag lands on it (not in the middle, so it doesn't lean on the falloff)
+	var frag := {"cfg": Cfg.GADGETS.fragGrenade, "color": "#ffb347", "shooter": pa, "power": 1.0}
+	var y0: float = bot.actor.pos.y if bot else 0.0
+	# a spot on the panel clear of furniture and of the toy
+	var bp := Vector3(center.x, top, center.z)
+	var best := -1.0
+	for i in 7:
+		for k in 7:
+			var c := Vector3(lerpf(pc.mn.x + 0.3, pc.mx.x - 0.3, i / 6.0), top, lerpf(pc.mn.z + 0.3, pc.mx.z - 0.3, k / 6.0))
+			if not D.pieces_in_sphere(c + Vector3(0, 0.25, 0), 0.2).all(func(q): return q == pick.panel):
+				continue
+			var dd := Vector2(c.x - stand.x, c.z - stand.z).length()
+			var score := minf(dd, 1.2) - Vector2(c.x - center.x, c.z - center.z).length() * 0.3
+			if score > best:
+				best = score
+				bp = c
+	g.combat.explode(bp, Vector3.UP, frag, null)
+	await tree.process_frame
+	var broke := D.is_broken(pick.panel)
+	print("[destruct] floor panel broke on one frag: %s (panel %s..%s, hp %.0f)" % [broke, pc.mn, pc.mx, pc.hp])
+	if not broke:
+		return 1
+	if shots != "":
+		for i in 10:
+			await tree.process_frame
+		g._shot(shots.path_join("floor_breaking.png"))
+	# (the blast can knock it onto the next panel: put it back over the hole)
+	if bot:
+		bot.actor.teleport(stand + Vector3(0, 0.05, 0))
+	var t0: float = g.time
+	while g.time - t0 < 1.5:
+		await tree.process_frame
+	if shots != "":
+		g._shot(shots.path_join("floor_hole.png"))
+	if bot:
+		var fell: bool = bot.actor.pos.y < y0 - 1.5
+		print("[destruct] toy on the panel fell to the storey below: %s (%.1f -> %.1f)" % [fell, y0, bot.actor.pos.y])
+		if not fell:
+			bad += 1
+		bot.hold_still = false
+	for r in resting:
+		if not D.is_broken(r):
+			print("[destruct] FAIL: furniture %d resting on the panel is still standing" % r)
+			bad += 1
+	if on >= 0 and nav.node_open(on):
+		print("[destruct] FAIL: the nav node on the panel is still open")
+		bad += 1
+	var after := _length(nav, nav.path(pick.a, pick.m))
+	print("[destruct] floor: route down %.1f m -> %.1f m (%d furniture came down)" % [pick.before, after, resting.size()])
+	if after > 6.0:
+		print("[destruct] FAIL: no drop route through the hole")
+		bad += 1
+	elif bot and bot.actor.alive:
+		# a bot takes the drop: walks off the edge of the hole and lands on the storey below
+		var goal: Vector3 = nav.nodes[pick.m].pos
+		bot.actor.teleport(nav.nodes[pick.a].pos)
+		bot.state = "patrol"
+		bot.target = null
+		bot._think_at = 99.0
+		bot._has_goal = false
+		bot._set_goal(goal)
+		var t1: float = g.time
+		var down := false
+		while g.time - t1 < 6.0:
+			bot._think_at = 99.0
+			bot.state = "patrol"
+			bot.target = null
+			if bot.actor.pos.y < goal.y + 0.5 and bot.actor.grounded:
+				down = true
+				break
+			await tree.process_frame
+		print("[destruct] bot dropped through the hole: %s" % down)
+		if not down:
+			bad += 1
+	# the Wrecking Rush doesn't dig through the floor it charges over
+	var rushed := -1
+	for q in D.pieces:
+		if q.floor and not q.broken:
+			rushed = q.id
+			break
+	if rushed >= 0:
+		var rq: Dictionary = D.pieces[rushed]
+		var hp0: float = rq.hp
+		pa.teleport(Vector3((rq.mn.x + rq.mx.x) / 2, rq.mx.y, (rq.mn.z + rq.mx.z) / 2))
+		pa.rush_dir = Vector3.FORWARD
+		pa.rush_smash_at = 0.0
+		g.combat.rush_tick(pa)
+		if D.pieces[rushed].hp < hp0:
+			print("[destruct] FAIL: Wrecking Rush damaged the floor under it")
+			bad += 1
+	return bad
 
 
 static func _length(nav: NavGraph, route: Array) -> float:

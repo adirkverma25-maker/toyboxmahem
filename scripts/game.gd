@@ -131,8 +131,9 @@ func _init_game() -> void:
 		connectors.append([z.a, z.b, true])
 	await nav.build_async(arena.bounds, "%s-%d" % [map.id, hash("%s|%d|%d" % [str(connectors), phys.static_fingerprint(), destruction.fingerprint()])], 1.6, connectors)
 	var hy: float = map.highY
-	spawn_points = nav.spawn_points(22, func(n): return n.open >= 6 and n.pos.y < hy - 1)
-	shelf_spawns = nav.spawn_points(10, func(n): return n.pos.y > hy and n.open >= 3)
+	# never on a breakable floor panel (it could be gone by the time someone spawns there)
+	spawn_points = nav.spawn_points(22, func(n): return n.open >= 6 and n.pos.y < hy - 1 and n.get("under", -1) < 0)
+	shelf_spawns = nav.spawn_points(10, func(n): return n.pos.y > hy and n.open >= 3 and n.get("under", -1) < 0)
 	await _step("Filling the toy box", 0.65)
 	fx = Effects.new()
 	r.world.add_child(fx)
@@ -738,11 +739,12 @@ func _register_events() -> void:
 
 
 # ------------------------------------------------------------------ match lifecycle
-## A wall or prop broke: routes through it open (bots re-plan on their next think), arrows in it fall out.
+## A wall, prop or floor panel broke: routes through it open / over it close (bots re-plan on their next think),
+## arrows and mines in it fall out, gadgets standing on it fold away.
 func _on_piece_broken(id: int) -> void:
 	nav.open_piece(id)
 	var p: Dictionary = destruction.pieces[id]
-	combat.clear_stuck_in(AABB(p.mn, p.mx - p.mn).grow(0.6))
+	combat.piece_gone(AABB(p.mn, p.mx - p.mn).grow(0.6 if not p.floor else 0.25))
 	if host:
 		host.piece_broken(id)
 

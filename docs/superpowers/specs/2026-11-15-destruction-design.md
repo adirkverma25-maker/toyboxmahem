@@ -28,7 +28,7 @@ Destruction comes first because the new art has to be made of breakable pieces.
 - Every match starts with the map fully intact.
 
 ## Non-goals (this phase)
-- **Floors, roofs, stairs and ramps never break.** Dropping through floors is "plan B", for later.
+- **Roofs, stairs and ramps never break.** Storey floors inside buildings do since 2.0 Beta 5 (see "Floor destruction" below).
 - **No structural collapse or building-falls-down physics.**
 - **Bots don't deliberately blast walls.** That comes with the gadgets (breach drill, mines).
 - **No new art style.** The pieces use the current materials; the realism pass reskins them later.
@@ -138,3 +138,12 @@ Destruction comes first because the new art has to be made of breakable pieces.
 - Crack decal look, chunk counts and sizes, sound recipes.
 - Whether bots re-path immediately when a wall opens or on their next repath.
 - HP tuning after playtesting the numbers above.
+
+
+## Floor destruction (2.0 Beta 5)
+- Every storey floor inside a building (`ArenaToyCity._building`, so Toy City and Restored Reels) is cut into "floor" pieces (`Destruction.CLASSES.floor`: 750 HP, blasts and the pickaxe only) on a 3.2 m grid (`FLOOR_GRID0` -32.4), so each panel holds a 2 x 2 block of nav sample columns. The stairwell strip (both lanes, 1.2 m past the flights) stays solid, and so do the ground floor and the roofs (pads, zip ends, hill zones and rooftop props stand on them).
+- One frag or explosive mine landing on a panel opens it; the pickaxe takes three hits; the Wrecking Rush never digs into the floor under it. Furniture rests on the panels (`rests` looks at floor pieces across groups) and comes down with them. Toys standing over a hole fall to the storey below.
+- Nav: floor pieces stay solid while the graph is built. Each node remembers the panel under it (`under`, closed once that breaks), and drop links from the nodes round a panel into the node under it (`needs` = the panel) open once it breaks. Spawn points never sit on a panel.
+- When a piece breaks, `Combat.piece_gone` drops arrows, unsticks mines and sticky bombs (they fall and stick again), and folds away turrets, launch pads and portals standing on it.
+- Online: same `break` events and `bk` lists as walls (protocol 127, piece ids changed).
+- Test: `--screen=destruct` (one frag opens a panel, the toy on it drops, the furniture comes down, the node closes, the drop route opens and a bot takes it, the rush leaves floors alone); `--shots=` saves `floor_before/breaking/hole.png`.

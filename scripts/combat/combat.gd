@@ -1087,6 +1087,19 @@ func stuck_in(box: AABB) -> int:
 	return c
 
 
+## A piece broke (box = its bounds, grown a little): arrows in it go, mines and sticky bombs on it drop (they
+## stick again where they land), turrets / launch pads / portals standing on it fold away.
+func piece_gone(box: AABB) -> void:
+	clear_stuck_in(box)
+	for p in _projectiles:
+		if p.active and p.stuck and box.has_point(p.pos):
+			p.stuck = false
+			p.vel = Vector3.ZERO
+	for d in _deployed.duplicate():
+		if _deployed.has(d) and box.has_point(d.pos + Vector3(0, 0.05, 0)):
+			_undeploy(d)
+
+
 ## The wall these arrows were stuck in is gone: drop them.
 func clear_stuck_in(box: AABB) -> void:
 	var any := false
@@ -1373,7 +1386,8 @@ func rush_tick(a: Actor) -> void:
 	if destruction and now >= a.rush_smash_at:
 		a.rush_smash_at = now + 0.08
 		for e in destruction.blast_hits(front, 1.3, float(cfg.pieceDamage)):
-			_piece_hit(e.id, e.dmg, "blast", e.point, e.normal)
+			if not destruction.pieces[e.id].floor:  # through walls, not through the floor you're charging over
+				_piece_hit(e.id, e.dmg, "blast", e.point, e.normal)
 	for o in actors.call():
 		if not o.alive or not a.is_enemy(o) or a.rush_hit.has(o.id):
 			continue

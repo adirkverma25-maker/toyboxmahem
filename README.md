@@ -48,7 +48,7 @@ Up to 8 players per room. Everyone needs the same version of the game.
 
 ## Modes
 
-Walls, cover and glass can be shot and blown apart: blast your own way into a building. Every window breaks with one shot, and a frag grenade or explosive mine blows a hole in the wall it hits.
+Walls, cover and glass can be shot and blown apart: blast your own way into a building. Every window breaks with one shot, and a frag grenade or explosive mine blows a hole in the wall it hits. The floors inside buildings break too: a frag or mine on the floor (or three swings of the pickaxe) opens a hole, and anyone standing on it drops to the storey below.
 
 ## Classes
 

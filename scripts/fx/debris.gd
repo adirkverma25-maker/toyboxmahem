@@ -59,7 +59,7 @@ func burst(mn: Vector3, mx: Vector3, color: Color, cls: String, dir: Vector3) ->
 	var ext := mx - mn
 	var vol := ext.x * ext.y * ext.z
 	var n := clampi(4 + int(vol * 2.0), 4, 8)
-	var scale := 0.35 if cls == "hard" else (0.25 if cls == "soft" else 0.14)
+	var scale := 0.35 if cls == "hard" or cls == "floor" else (0.25 if cls == "soft" else 0.14)
 	for k in n:
 		var i := _take()
 		var s := Vector3(U.rand(0.5, 1.2), U.rand(0.4, 1.0), U.rand(0.4, 1.0)) * scale

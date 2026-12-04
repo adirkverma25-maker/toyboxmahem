@@ -4,11 +4,13 @@ extends RefCounted
 ## 1. Sample walkable surfaces on a grid (multi-level: floor, under the bed, bed top, desk, ramps...).
 ## 2. Link neighbours with a walk test (step height, slopes, drops, wall + head clearance).
 ## 3. Keep the strongly connected region so bots never path to places they can't leave.
-## Nodes: {id, pos, links: [{to, cost, jump, pad, zip, blockers}], open, blockers}. The built graph is cached
-## per map in user://. Breakable pieces are left out of the walk tests; each node/link remembers which standing
-## pieces are in its way (`blockers`) and stays closed until they're all broken.
+## Nodes: {id, pos, links: [{to, cost, jump, pad, zip, blockers, needs}], open, blockers, under}. The built graph
+## is cached per map in user://. Breakable pieces are left out of the walk tests; each node/link remembers which
+## standing pieces are in its way (`blockers`) and stays closed until they're all broken. Floor panels stay in:
+## a node on one remembers it (`under`) and closes when it breaks, and drop links into the room below (`needs`
+## = the panel) open only once it has.
 
-const CACHE_VERSION := 6
+const CACHE_VERSION := 7
 static var NONE := PackedInt32Array()
 
 var phys: Phys
@@ -85,6 +87,46 @@ func _find_blockers() -> void:
 			l.blockers = _ids(_space.intersect_shape(q, 8))
 
 
+## Floor panels: the one under each node, then drop links from the nodes round a panel into the room under it.
+func _find_floors() -> void:
+	var q := PhysicsRayQueryParameters3D.new()
+	q.collision_mask = Phys.PIECE
+	q.hit_from_inside = false
+	for n in nodes:
+		var p: Vector3 = n.pos
+		q.from = p + Vector3(0, 0.05, 0)
+		q.to = p - Vector3(0, 0.25, 0)
+		var h := _space.intersect_ray(q)
+		var id := destruction.piece_of(h.collider) if not h.is_empty() else -1
+		n.under = id if id >= 0 and destruction.pieces[id].floor else -1
+	for n in nodes:
+		if n.under < 0:
+			continue
+		# the node straight below (the next surface down, open or not: path() checks that when it's used)
+		var below := -1
+		var by := -INF
+		for bi in _hash.get(_key(n.pos.x, n.pos.z), []):
+			var bp: Vector3 = nodes[bi].pos
+			if absf(bp.x - n.pos.x) < 0.3 and absf(bp.z - n.pos.z) < 0.3 and bp.y < n.pos.y - 1.5 and bp.y > by:
+				by = bp.y
+				below = bi
+		if below < 0:
+			continue
+		for l in n.links:
+			var a: Dictionary = nodes[l.to]
+			if a.under == n.under or absf(a.pos.y - n.pos.y) > 0.3 or l.pad >= 0 or l.zip >= 0:
+				continue
+			var dup := false
+			for al in a.links:
+				if al.to == below:
+					dup = true
+					break
+			if not dup:
+				var bpos: Vector3 = nodes[below].pos
+				a.links.append({"to": below, "cost": (a.pos as Vector3).distance_to(bpos) + 1.5, "jump": false, "pad": -1, "zip": -1,
+					"blockers": NONE, "needs": PackedInt32Array([n.under])})
+
+
 func _ids(hits: Array) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for h in hits:
@@ -105,7 +147,21 @@ func clear_of(blockers) -> bool:
 
 
 func node_open(id: int) -> bool:
-	return clear_of(nodes[id].get("blockers"))
+	var n: Dictionary = nodes[id]
+	var u: int = n.get("under", -1)
+	return clear_of(n.get("blockers")) and (u < 0 or not destruction.is_broken(u))
+
+
+## True when every piece listed is broken (a drop through a floor needs the panel gone).
+func all_broken(needs) -> bool:
+	if needs == null or needs.is_empty():
+		return true
+	if destruction == null:
+		return false
+	for id in needs:
+		if not destruction.is_broken(id):
+			return false
+	return true
 
 
 func open_piece(_id: int) -> void:
@@ -181,6 +237,7 @@ func build(bounds: AABB, cache_key := "", step := 1.6, connectors := []) -> void
 		n.open = n.links.size()
 	if destruction:
 		_find_blockers()
+		_find_floors()
 	print("[nav] %d nodes in %d ms" % [nodes.size(), Time.get_ticks_msec() - t0])
 	if cache_key != "":
 		_save_cache(cache_key)
@@ -195,8 +252,8 @@ func _save_cache(k: String) -> void:
 	for n in nodes:
 		var links := []
 		for l in n.links:
-			links.append([l.to, snappedf(l.cost, 0.001), 1 if l.jump else 0, Array(l.get("blockers", NONE))])
-		out.append([snappedf(n.pos.x, 0.0001), snappedf(n.pos.y, 0.0001), snappedf(n.pos.z, 0.0001), links, Array(n.get("blockers", NONE))])
+			links.append([l.to, snappedf(l.cost, 0.001), 1 if l.jump else 0, Array(l.get("blockers", NONE)), Array(l.get("needs", NONE))])
+		out.append([snappedf(n.pos.x, 0.0001), snappedf(n.pos.y, 0.0001), snappedf(n.pos.z, 0.0001), links, Array(n.get("blockers", NONE)), n.get("under", -1)])
 	var f := FileAccess.open(_cache_path(k), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(out))
@@ -213,8 +270,8 @@ func _load_cache(k: String) -> bool:
 		var d: Array = data[i]
 		var links := []
 		for l in d[3]:
-			links.append({"to": int(l[0]), "cost": float(l[1]), "jump": l[2] == 1, "pad": -1, "zip": -1, "blockers": _ints(l[3] if l.size() > 3 else [])})
-		nodes.append({"id": i, "pos": Vector3(d[0], d[1], d[2]), "links": links, "open": links.size(), "blockers": _ints(d[4] if d.size() > 4 else [])})
+			links.append({"to": int(l[0]), "cost": float(l[1]), "jump": l[2] == 1, "pad": -1, "zip": -1, "blockers": _ints(l[3] if l.size() > 3 else []), "needs": _ints(l[4] if l.size() > 4 else [])})
+		nodes.append({"id": i, "pos": Vector3(d[0], d[1], d[2]), "links": links, "open": links.size(), "blockers": _ints(d[4] if d.size() > 4 else []), "under": int(d[5]) if d.size() > 5 else -1})
 	_rehash()
 	return true
 
@@ -421,7 +478,7 @@ func path(start: int, goal: int) -> Array:
 			var to: int = l.to
 			if closed[to]:
 				continue
-			if not clear_of(l.get("blockers")) or not node_open(to):
+			if not clear_of(l.get("blockers")) or not node_open(to) or not all_broken(l.get("needs")):
 				continue
 			var ng: float = g[c] + l.cost
 			if ng < g[to]:

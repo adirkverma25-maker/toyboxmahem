@@ -8,6 +8,8 @@ const CLASSES := {
 	"glass": {"hp": 8.0, "bullet": 1.0, "blast": 1.0, "pick": 1.0},
 	"soft": {"hp": 220.0, "bullet": 1.0, "blast": 3.0, "pick": 1.0},
 	"hard": {"hp": 700.0, "bullet": 0.0, "blast": 1.0, "pick": 1.0},
+	## storey floor panels: blasts and the pickaxe only (one frag landing on a panel opens it, the pickaxe takes three)
+	"floor": {"hp": 750.0, "bullet": 0.0, "blast": 1.0, "pick": 1.0},
 }
 ## at or below this share of max HP a piece shows cracks
 const CRACKED := 0.6
@@ -59,7 +61,8 @@ func add_piece(mn: Vector3, mx: Vector3, mat: Material, cls: String, group: Stri
 	pieces.append({"id": id, "mn": mn, "mx": mx, "mat": mat, "cls": cls, "group": group, "surf": surf,
 		"hp": hp, "max_hp": hp, "broken": false, "body": body,
 		"round": float(opts.get("round", 0.0)), "tile": float(opts.get("tile", 1.0 / 3)), "uv_origin": opts.get("uv_origin", mn),
-		"rests": bool(opts.get("rests", false)), "studs": float(opts.get("studs", 0.0)), "supports": PackedInt32Array()})
+		"rests": bool(opts.get("rests", false)), "studs": float(opts.get("studs", 0.0)), "supports": PackedInt32Array(),
+		"floor": cls == "floor"})
 	if not _groups.has(group):
 		_groups[group] = {"node": null, "ids": []}
 	_groups[group].ids.append(id)
@@ -74,14 +77,18 @@ func build() -> void:
 	_dirty.clear()
 
 
-## For every "rests" piece: the pieces whose tops it sits on.
+## For every "rests" piece: the pieces whose tops it sits on (its own group's, or a floor panel under it).
 func _find_supports() -> void:
+	var floors: Array = []
+	for p in pieces:
+		if p.floor:
+			floors.append(p.id)
 	for p in pieces:
 		if not p.rests:
 			continue
 		var sup := PackedInt32Array()
 		var mates: Array = _groups[p.group].ids
-		for qi in mates:
+		for qi in mates + (floors if not p.floor else []):
 			var q: Dictionary = pieces[qi]
 			if q.id == p.id or q.cls == "glass" or absf(q.mx.y - p.mn.y) > 0.06:  # glass never holds anything up
 				continue
@@ -289,10 +296,11 @@ func blast_hits(center: Vector3, radius: float, max_damage: float) -> Array:
 	return hits
 
 
-## While the nav graph is built, standing pieces leave the WORLD layer so walk tests ignore them.
+## While the nav graph is built, standing pieces leave the WORLD layer so walk tests ignore them (floor panels
+## stay: the graph needs them to stand on, and each node remembers the panel under it).
 func set_nav_mode(on: bool) -> void:
 	for p in pieces:
-		if not p.broken:
+		if not p.broken and not p.floor:
 			(p.body as StaticBody3D).collision_layer = Phys.PIECE if on else Phys.WORLD | Phys.PIECE
 
 

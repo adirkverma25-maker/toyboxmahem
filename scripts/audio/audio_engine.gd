@@ -268,7 +268,7 @@ func _prewarm() -> void:
 	for m in ["plastic", "wood", "fabric", "carpet", "metal", "cardboard", "glass"]:
 		impact(m, o)
 		footstep(m, o)
-	for c in ["glass", "soft", "hard"]:
+	for c in ["glass", "soft", "hard", "floor"]:
 		break_piece(c, o)
 	hitmarker(false, false)
 	hitmarker(true, false)
@@ -511,7 +511,13 @@ static func _r_break(cls: String) -> Array:
 			o.append(_N("pink", "bandpass", 700 * p, 1.2, 0, _E(0.001, 0.18, 0.9)))
 			o.append(_T("sine", 220 * p, 90, 0, 0.18, _E(0.002, 0.16, 0.7)))
 			o.append(_N("pink", "bandpass", 1600 * p, 2, 0.05, _E(0.001, 0.08, 0.4)))
-		"hard":
+		"hard", "floor":
+			if cls == "floor":
+				# a floor giving way: a deeper boom and a long rumble of planks and plaster coming down
+				o.append(_T("sine", 52 * p, 28, 0, 0.7, _E(0.004, 0.7, 1.0)))
+				o.append(_N("brown", "lowpass", 500 * p, 0.7, 0.06, _E(0.02, 0.9, 0.8), 160))
+				for i in 5:
+					o.append(_T("sine", U.rand(150, 260), 90, U.rand(0.12, 0.6), 0.14, _E(0.002, 0.12, 0.5)))
 			o.append(_T("sine", 75 * p, 38, 0, 0.45, _E(0.003, 0.4, 1.0)))
 			o.append(_N("brown", "lowpass", 900 * p, 0.8, 0, _E(0.004, 0.5, 1.0), 200))
 			for i in 6:
@@ -765,7 +771,7 @@ func weapon_switch() -> void:
 
 # ------------------------------------------------------------------ impacts & bodies
 func break_piece(cls: String, pos: Vector3) -> void:
-	_play("break:" + cls, func(): return _r_break(cls), 0.9 if cls == "hard" else 0.7, pos, "SFX", 6)
+	_play("break:" + cls, func(): return _r_break(cls), 0.9 if cls == "hard" or cls == "floor" else 0.7, pos, "SFX", 6)
 
 
 func impact(mat: String, pos: Vector3, vol := 1.0) -> void:
