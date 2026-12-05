@@ -326,7 +326,7 @@ func _autotest() -> void:
 			await get_tree().process_frame
 		var bad := 0
 		var shot_i := 0
-		var blds: Dictionary = ArenaRome.BUILDINGS if Maps.selected().id == "rome" else ArenaToyCity.BUILDINGS
+		var blds: Dictionary = {"rome": ArenaRome.BUILDINGS, "valley": ArenaValley.BUILDINGS}.get(Maps.selected().id, ArenaToyCity.BUILDINGS)
 		for key in blds:
 			var d: Dictionary = blds[key]
 			var levels := [0.0, 3.6]
@@ -390,6 +390,29 @@ func _autotest() -> void:
 						c2 += 1
 				reach.append(c2)
 			print("[interiors] %s reachable per level %s" % [key, reach])
+			if route.is_empty() and start >= 0 and roof_id >= 0 and seen.has(roof_id):
+				# diagnostics: walk an unblocked route and name the pieces that close it
+				var par := {start: -1}
+				var q2 := [start]
+				while q2.size():
+					var cur2: int = q2.pop_front()
+					for l in nav.nodes[cur2].links:
+						if not par.has(l.to):
+							par[l.to] = cur2
+							q2.append(l.to)
+				var k2 := roof_id
+				while k2 >= 0:
+					var pc: int = par[k2]
+					var why := []
+					if not nav.node_open(k2):
+						why.append("node blockers %s under %s" % [str(nav.nodes[k2].get("blockers")), str(nav.nodes[k2].get("under", -1))])
+					if pc >= 0:
+						for l in nav.nodes[pc].links:
+							if l.to == k2 and not nav.clear_of(l.get("blockers")):
+								why.append("link blockers %s" % str(l.blockers))
+					for w in why:
+						print("[interiors]   closed at %s: %s" % [str(nav.nodes[k2].pos), w])
+					k2 = pc
 			for id in saved:
 				nav.nodes[id].links += saved[id]
 			var ok: bool = route.size() > 0 and not counts.has(0)
@@ -412,6 +435,27 @@ func _autotest() -> void:
 						_shot(shots + "/inside_%s_%d.png" % [key, li])
 					shot_i += 1
 		print("[interiors] %d failures" % bad)
+		get_tree().quit()
+		return
+	if screen == "views":
+		# photograph the map from the vantage points in its "views" list ([eye, look-at] pairs; needs --shots)
+		await get_tree().create_timer(1.0).timeout
+		start_match("normal", "training")
+		while match_.phase != "playing":
+			await get_tree().process_frame
+		var vi := 0
+		for v in map.get("views", []):
+			var eye: Vector3 = v[0]
+			var dv: Vector3 = (v[1] as Vector3) - eye
+			for f in 12:
+				player.actor.teleport(eye - Vector3(0, 1.5, 0))
+				player.actor.vel = Vector3.ZERO
+				player.actor.yaw = atan2(-dv.x, -dv.z)
+				player.actor.pitch = atan2(dv.y, Vector2(dv.x, dv.z).length())
+				await get_tree().process_frame
+			if shots != "":
+				_shot(shots + "/view_%s_%d.png" % [map.id, vi])
+			vi += 1
 		get_tree().quit()
 		return
 	if screen == "traversal":

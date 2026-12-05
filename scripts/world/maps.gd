@@ -1,11 +1,26 @@
 class_name Maps
-## The three maps: builder, background life, jump pads + ziplines, objective spots, sky.
+## The maps: builder, background life, jump pads + ziplines, objective spots, sky.
 
-const MAP_ORDER := ["bedroom", "rome", "toycity"]
+const MAP_ORDER := ["bedroom", "rome", "toycity", "valley"]
 
 
 static func get_map(id: String) -> Dictionary:
 	match id:
+		"valley":
+			return {
+				"id": "valley", "name": "Brookhollow",
+				"blurb": "New. A model valley: a cottage town on the valley floor, a brook under an old stone bridge, a water mill, a chapel tower and rocky tors up on the hills.",
+				"loading": "Filling the brook",
+				"build": ArenaValley.build,
+				"ambient": func(_arena, _phys, _fx, audio): return ValleyAmbient.new(audio),
+				"pads": ArenaValley.pads(), "zips": ArenaValley.zips(),
+				"hillSites": ArenaValley.hill_sites(), "sectors": ArenaValley.sectors(), "homes": ArenaValley.HOMES.duplicate(),
+				"highY": 7.0, "blockDrops": false,
+				"sky": {"background": "#6fa6d6", "fog": ["#cfe0ec", 120.0, 320.0], "env": 0.55, "exposure": 0.95, "hemi": ["#fff4e0", "#6f8a55", 0.9]},
+				"menuCam": {"r": 34.0, "h": 26.0},
+				"ffaIntro": "Seven toys start up high: on the tors, the bell tower and the rooftops. Jump pads and ziplines get you up there.",
+				"views": ArenaValley.VIEWS,
+			}
 		"rome":
 			return {
 				"id": "rome", "name": "Restored Reels",

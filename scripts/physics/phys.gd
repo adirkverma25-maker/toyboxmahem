@@ -54,9 +54,19 @@ func static_fingerprint() -> int:
 					size = "%.2f/%.2f" % [(sh as CylinderShape3D).radius, (sh as CylinderShape3D).height]
 				elif sh is SphereShape3D:
 					size = "%.2f" % (sh as SphereShape3D).radius
+				elif sh is ConcavePolygonShape3D:
+					size = "tri%d" % hash((sh as ConcavePolygonShape3D).get_faces())
 				parts.append("%s%s%s" % [t.origin.snapped(Vector3.ONE * 0.01), t.basis.get_euler().snapped(Vector3.ONE * 0.001), size])
 	parts.sort()
 	return hash("|".join(parts))
+
+
+## Static triangle mesh (terrain). faces: 3 points per triangle, either winding (both sides collide).
+func trimesh(faces: PackedVector3Array, mat: String) -> CollisionShape3D:
+	var sh := ConcavePolygonShape3D.new()
+	sh.backface_collision = true
+	sh.set_faces(faces)
+	return _add(sh, Vector3.ZERO, Basis(), mat)
 
 
 ## Static box. `half` are half extents.

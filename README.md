@@ -2,7 +2,7 @@
 
 # Toybox Mayhem
 
-A first-person arena shooter where living toys battle across a kid's bedroom, a tabletop Toy City and Restored Reels (a film studio's model of ancient Rome). Play against bots, or online with up to 8 friends.
+A first-person arena shooter where living toys battle across a kid's bedroom, a tabletop Toy City, Restored Reels (a film studio's model of ancient Rome) and Brookhollow (a model valley with a cottage town, a brook, an old stone bridge and rocky tors on the hills). Play against bots, or online with up to 8 friends.
 
 **[⬇ Download for Windows (ToyboxMayhem-Setup.exe)](https://github.com/adirkverma25-maker/toyboxmahem/releases/latest/download/ToyboxMayhem-Setup.exe)**
 

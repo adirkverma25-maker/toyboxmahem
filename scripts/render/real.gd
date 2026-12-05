@@ -96,17 +96,19 @@ static func surface(base: StandardMaterial3D, id: String, scale := 2.0, strength
 
 
 static var _ground_shader: Shader
+static var _terrain_shader: Shader
 
 ## The ground of a tabletop map: `paint` is the drawn board (colours, road markings, patterns) and `splat` the same
 ## layout drawn in pure channels: red / green / blue pixels take real scan layers[0] / [1] / [2]
 ## ({id, scale (m per repeat), tint}), black pixels keep the paint. Both cover `rect` (x0, z0, width, depth) in world
 ## space. Low quality: the paint alone. The mesh must lie flat in world space (normal +y, no node rotation).
-static func ground(paint: Texture2D, splat: Texture2D, layers: Array, rect: Rect2, paint_rough := 0.85) -> Material:
+## terrain: the mesh has hills (real vertex normals, tangents follow the slope; UVs must map the paint).
+static func ground(paint: Texture2D, splat: Texture2D, layers: Array, rect: Rect2, paint_rough := 0.85, terrain := false) -> Material:
 	if not _hq():
 		return Mats.textured(paint, paint_rough)
-	if _ground_shader == null:
-		_ground_shader = Shader.new()
-		_ground_shader.code = """
+	if (_terrain_shader if terrain else _ground_shader) == null:
+		var sh := Shader.new()
+		sh.code = """
 shader_type spatial;
 uniform sampler2D paint : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D splat : filter_linear, repeat_disable;
@@ -129,9 +131,7 @@ varying vec3 wpos;
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	NORMAL = vec3(0.0, 1.0, 0.0);
-	TANGENT = vec3(1.0, 0.0, 0.0);
-	BINORMAL = vec3(0.0, 0.0, -1.0);
+	VERTEX_BODY
 }
 
 void fragment() {
@@ -147,9 +147,14 @@ void fragment() {
 	ROUGHNESS = paint_rough * (1.0 - s) + texture(r0, u0).r * w.r + texture(r1, u1).r * w.g + texture(r2, u2).r * w.b;
 	NORMAL_MAP = vec3(0.5, 0.5, 1.0) * (1.0 - s) + texture(n0, u0).rgb * w.r + texture(n1, u1).rgb * w.g + texture(n2, u2).rgb * w.b;
 }
-"""
+""".replace("VERTEX_BODY", "TANGENT = normalize(vec3(1.0, 0.0, 0.0) - NORMAL * NORMAL.x); BINORMAL = cross(NORMAL, TANGENT);" if terrain
+			else "NORMAL = vec3(0.0, 1.0, 0.0); TANGENT = vec3(1.0, 0.0, 0.0); BINORMAL = vec3(0.0, 0.0, -1.0);")
+		if terrain:
+			_terrain_shader = sh
+		else:
+			_ground_shader = sh
 	var m := ShaderMaterial.new()
-	m.shader = _ground_shader
+	m.shader = _terrain_shader if terrain else _ground_shader
 	m.set_shader_parameter("paint", paint)
 	m.set_shader_parameter("splat", splat)
 	m.set_shader_parameter("board", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
