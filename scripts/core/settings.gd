@@ -128,6 +128,15 @@ func use_profile(id: String, seed_from_current := false) -> void:
 		changed.emit(k)
 
 
+## Copy the current settings and career stats to another account (an Epic profile's first sign-in).
+func copy_to_profile(id: String) -> void:
+	var keep := ns
+	ns = id
+	Store.set_json(_skey(), data)
+	Store.set_json(_tkey(), stats)
+	ns = keep
+
+
 func reset() -> void:
 	var keep := {}
 	for k in ["map", "primary", "secondary", "scopes", "abilities", "class", "loadouts", "binds"]:

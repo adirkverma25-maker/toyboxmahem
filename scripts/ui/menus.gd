@@ -66,6 +66,12 @@ func _process(_dt: float) -> void:
 	var z := clampf(minf(win.y / 900.0, win.x / 1500.0), 0.7, 1.35) * UI.px(self)
 	root.scale = Vector2(z, z)
 	root.size = size / z
+	if preview.has("rig") and is_instance_valid(preview.rig):
+		var rig: ToyRig = preview.rig
+		var ts := Time.get_ticks_msec() / 1000.0
+		rig.update(_dt, IDLE_POSE, ts)
+		rig.neck.rotation.x = 0.0
+		rig.rotation.y = 0.45 + sin(ts * 0.35) * 0.3
 	if preview.has("model") and is_instance_valid(preview.model):
 		var t := Time.get_ticks_msec()
 		(preview.model as Node3D).rotation = Vector3(sin(t * 0.0008) * 0.12, PI / 2 + sin(t * 0.0006) * 0.7, 0)
@@ -73,6 +79,9 @@ func _process(_dt: float) -> void:
 
 func _clear() -> void:
 	preview = {}
+	tab = ""
+	if input and input.capturing():
+		input.cancel_capture()
 	for c in root.get_children():
 		root.remove_child(c)
 		c.queue_free()
@@ -120,16 +129,46 @@ func open_after_load() -> void:
 		resume_mode = ""
 		cb.start.call(difficulty, mode)
 		return
+	if Epic.busy():
+		# started by the Epic Games Launcher (or a saved Epic sign-in): wait for it before choosing an account
+		epic_wait()
+		return
 	if Accounts.needs_choice():
 		login("register")
 		return
 	main()
 
 
+func epic_wait() -> void:
+	current = "epic"
+	var v := _screen(500)
+	v.add_child(UI.title("Signing in", 38))
+	v.add_child(UI.para("Signing in with Epic Games..."))
+	var skip := UI.btn("Play without signing in", "ghost", true, func():
+		if Epic.settled.is_connected(_epic_settled):
+			Epic.settled.disconnect(_epic_settled)
+		if Accounts.needs_choice():
+			login("register")
+		else:
+			main())
+	v.add_child(_actions([skip]))
+	if not Epic.settled.is_connected(_epic_settled):
+		Epic.settled.connect(_epic_settled, CONNECT_ONE_SHOT)
+
+
+func _epic_settled() -> void:
+	if current != "epic" and current != "login" and current != "main":
+		return
+	if Epic.signed_in() or not Accounts.needs_choice():
+		main()
+	else:
+		login("register")
+
+
 # ------------------------------------------------------------------ accounts
-func login(tab := "login", back_to := "") -> void:
+func login(which := "login", back_to := "") -> void:
 	current = "login"
-	var reg := tab == "register"
+	var reg := which == "register"
 	var v := _screen(520)
 	v.add_child(UI.title("Create an account" if reg else "Log in"))
 	v.add_child(UI.para("Your account keeps your coins, unlocked blasters, stats, loadout and controls."))
@@ -174,6 +213,8 @@ func login(tab := "login", back_to := "") -> void:
 		Accounts.play_as_guest()
 		main()
 	v.add_child(_actions([UI.btn("Create account" if reg else "Log in", "primary", true, submit), UI.btn("Back" if back_to != "" else "Play as guest", "ghost", true, guest)]))
+	if Epic.available() and not Epic.signed_in():
+		v.add_child(_epic_button(err))
 	var saved := Accounts.saved_names()
 	if saved.size() and not reg:
 		v.add_child(UI.label("Accounts on this computer", UI.BODY, 15, Color(UI.PAPER, 0.8)))
@@ -188,90 +229,711 @@ func login(tab := "login", back_to := "") -> void:
 	_focus_later(user)
 
 
-# ------------------------------------------------------------------ main
+# ------------------------------------------------------------------ lobby shell
+## The tabs across the top of the lobby (Q / E or the controller bumpers switch them).
+const TABS := [["play", "Play"], ["loadout", "Loadout"], ["career", "Career"], ["settings", "Settings"]]
+const CLASS_COL := {"light": "#1fb5ad", "medium": "#5ac8fa", "heavy": "#ff7a1a"}
+const MAP_PIC := "res://assets/ui/maps/%s.jpg"
+## the lobby toy's pose: standing, blaster held low
+const IDLE_POSE := {"speed": 0.0, "grounded": true, "vy": 0.0, "crouch": 0.0, "aimPitch": -0.3, "reload": 0.0, "fireKick": 0.0, "hit": 0.0, "dashing": false, "sliding": false}
+## the open tab ("" = a screen without the tab bar)
+var tab := ""
+var loadout_slot := "weapon"
+
+
+## The lobby frame: shaded top and bottom edges over the map flyover, the tab bar with your coins and profile,
+## and a Lobby button bottom-left on every tab but Play. in_match = opened from the pause menu: a dim screen with
+## a heading and Back instead of the tabs. Returns the content area under the bar.
+func _shell(t: String, in_match := false, heading := "") -> Control:
+	_clear()
+	tab = "" if in_match else t
+	if in_match:
+		root.add_child(UI.dim_backdrop())
+	else:
+		if current != "main":
+			# every tab but the lobby itself: wash the map out so the panels read
+			var wash := ColorRect.new()
+			wash.color = Color(UI.INK, 0.6)
+			wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			root.add_child(wash)
+		root.add_child(_shade(true, 200, 0.92))
+		root.add_child(_shade(false, 280, 0.88))
+	var body := Control.new()
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	body.offset_top = 96
+	root.add_child(body)
+	var bar := UI.hbox(4)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	bar.offset_left = 36
+	bar.offset_right = -36
+	bar.offset_top = 14
+	bar.offset_bottom = 84
+	root.add_child(bar)
+	if in_match:
+		var hl := UI.title(heading, 46)
+		hl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.add_child(hl)
+		var bk := UI.btn("Back", "ghost", true, func(): _go_back())
+		bk.set_meta("is_back", true)
+		bk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.add_child(bk)
+		return body
+	bar.add_child(_logo_small())
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 30
+	bar.add_child(gap)
+	bar.add_child(_keycap("LB" if GInput.using_pad else "Q"))
+	for tb in TABS:
+		bar.add_child(_tab_btn(tb[1], tb[0] == t, func(): open_tab(tb[0])))
+	bar.add_child(_keycap("RB" if GInput.using_pad else "E"))
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(fill)
+	var coins := UI.panel(UI.slant(Color(UI.INK, 0.8), 0.22, 2, Color(1, 1, 1, 0.14), Vector4(20, 8, 20, 6)))
+	coins.add_child(UI.rich(UI.coin_bb(Progress.coins), 22))
+	coins.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coins.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(coins)
+	var gap2 := Control.new()
+	gap2.custom_minimum_size.x = 8
+	bar.add_child(gap2)
+	bar.add_child(_profile_btn())
+	if current != "main":
+		body.offset_bottom = -70
+		var bk := UI.btn("Lobby", "ghost", true, main)
+		bk.set_meta("is_back", true)
+		root.add_child(bk)
+		_pin(bk, 0.0, 1.0, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
+		bk.offset_left = 36
+		bk.offset_top = -20
+		bk.offset_bottom = -20
+	return body
+
+
+func open_tab(id: String) -> void:
+	match id:
+		"play":
+			main()
+		"loadout":
+			collection("main")
+		"career":
+			career()
+		"settings":
+			settings_screen("main")
+
+
+## Next / previous tab (Q / E, the bumpers). False when no tab bar is showing.
+func tab_step(d: int) -> bool:
+	if tab == "":
+		return false
+	var ids: Array = TABS.map(func(x): return x[0])
+	open_tab(ids[wrapi(ids.find(tab) + d, 0, ids.size())])
+	return true
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if tab == "" or not (e is InputEventKey) or not e.pressed or e.echo or Engine.has_meta("dev_noinput"):
+		return
+	if input and input.capturing():
+		return
+	var k := (e as InputEventKey).physical_keycode
+	if k == KEY_Q or k == KEY_E:
+		get_viewport().set_input_as_handled()
+		tab_step(-1 if k == KEY_Q else 1)
+
+
+## A fade from ink at one edge of the screen (keeps the bar and the buttons readable over the map).
+func _shade(top: bool, h: float, a: float) -> TextureRect:
+	var g := Gradient.new()
+	g.set_color(0, Color(UI.INK, a if top else 0.0))
+	g.set_color(1, Color(UI.INK, 0.0 if top else a))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 4
+	gt.height = 64
+	var tr := TextureRect.new()
+	tr.texture = gt
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+	if top:
+		tr.offset_bottom = h
+	else:
+		tr.offset_top = -h
+	return tr
+
+
+## Left-to-right fade (the pause menu's backing).
+func _shade_h(a0: float, a1: float) -> TextureRect:
+	var g := Gradient.new()
+	g.set_color(0, Color(UI.INK, a0))
+	g.set_color(1, Color(UI.INK, a1))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 64
+	gt.height = 4
+	var tr := TextureRect.new()
+	tr.texture = gt
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.mouse_filter = Control.MOUSE_FILTER_STOP
+	tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return tr
+
+
+func _logo_small() -> Control:
+	var h := UI.hbox(10)
+	for p in [["TOYBOX", UI.SUN, UI.ORANGE], ["MAYHEM", UI.TEAL, Color("#0f7a74")]]:
+		var l := UI.label(p[0], UI.DISPLAY, 36, p[1])
+		l.add_theme_color_override("font_outline_color", UI.INK)
+		l.add_theme_constant_override("outline_size", 6)
+		l.add_theme_color_override("font_shadow_color", p[2])
+		l.add_theme_constant_override("shadow_offset_y", 3)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(l)
+	return h
+
+
+## A little key / button cap ("Q", "LB").
+static func _keycap(text: String) -> Control:
+	var p := UI.panel(UI.sb(Color(UI.INK, 0.85), 4, 2, Color(1, 1, 1, 0.35), Vector4(7, 1, 7, 1)))
+	p.add_child(UI.label(text, UI.BOLD, 14, Color(UI.PAPER, 0.85)))
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+## A tab: plain display text, the open one sunny with a thick underline.
+static func _tab_btn(text: String, on: bool, f: Callable, size := 30) -> Button:
+	var b := Button.new()
+	b.text = text.to_upper()
+	b.focus_mode = Control.FOCUS_ALL
+	b.add_theme_font_override("font", UI.DISPLAY)
+	b.add_theme_font_size_override("font_size", size)
+	var pad := Vector4(16, 10, 16, 6)
+	var n := UI.sb(Color(0, 0, 0, 0), 0, 0, Color.TRANSPARENT, pad)
+	var a := UI.sb(Color(0, 0, 0, 0), 0, 0, Color.TRANSPARENT, pad)
+	a.border_width_bottom = 5
+	a.border_color = UI.SUN
+	var hv := UI.sb(Color(1, 1, 1, 0.08), 0, 0, Color.TRANSPARENT, pad)
+	hv.border_width_bottom = 5
+	hv.border_color = Color(1, 1, 1, 0.5)
+	b.add_theme_stylebox_override("normal", a if on else n)
+	b.add_theme_stylebox_override("hover", a if on else hv)
+	b.add_theme_stylebox_override("pressed", a)
+	b.add_theme_stylebox_override("focus", UI._focus_ring(4))
+	b.add_theme_color_override("font_color", UI.SUN if on else Color(UI.PAPER, 0.72))
+	b.add_theme_color_override("font_hover_color", UI.SUN if on else UI.PAPER)
+	b.add_theme_color_override("font_focus_color", UI.SUN if on else UI.PAPER)
+	b.add_theme_color_override("font_pressed_color", UI.SUN)
+	b.add_theme_color_override("font_hover_pressed_color", UI.SUN)
+	UI._wire(b, f)
+	return b
+
+
+## Your name and account kind, top right; opens the account card.
+func _profile_btn() -> Button:
+	var acct := Accounts.current()
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_ALL
+	var pad := Vector4(20, 6, 20, 6)
+	var n := UI.slant(Color(UI.INK, 0.8), 0.22, 2, Color(1, 1, 1, 0.14), pad)
+	var hv := UI.slant(UI.GRAPE3, 0.22, 2, UI.SUN, pad)
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", hv)
+	b.add_theme_stylebox_override("pressed", hv)
+	b.add_theme_stylebox_override("focus", UI._focus_ring(4, 0.22))
+	var kind := "GUEST" if acct.guest else ("EPIC GAMES" if acct.get("epic", false) else "LOCAL ACCOUNT")
+	var nm: String = str(acct.name).to_upper()
+	var v := UI.vbox(0)
+	v.add_child(UI.label(kind, UI.BOLD, 12, Color(UI.PAPER, 0.65)))
+	v.add_child(UI.label(nm, UI.DISPLAY, 24, UI.SUN))
+	b.add_child(v)
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = pad.x
+	v.offset_right = -pad.z
+	v.offset_top = pad.y
+	v.offset_bottom = -pad.w
+	var w := maxf(UI.DISPLAY.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, UI.BOLD.get_string_size(kind, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+	b.custom_minimum_size = Vector2(w + pad.x + pad.z + 8, 64)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UI._wire(b, account_screen)
+	return b
+
+
+## Who's playing: switch account, log out, Epic sign-in / out.
+func account_screen() -> void:
+	current = "account"
+	var acct := Accounts.current()
+	var v := _screen(560)
+	v.add_child(UI.title("Account", 40))
+	var who_line := "Playing as a guest" if acct.guest else ("Signed in with Epic Games" if acct.get("epic", false) else "Local account on this computer")
+	v.add_child(UI.label(who_line.to_upper(), UI.BOLD, 13, Color(UI.PAPER, 0.7)))
+	v.add_child(UI.label(str(acct.name).to_upper(), UI.DISPLAY, 34, UI.SUN))
+	v.add_child(UI.rich(UI.coin_bb(Progress.coins) + "    [color=#fff8ecaa]%d / %d achievements[/color]" % [Achievements.unlocked_ids().size(), Achievements.LIST.size()], 18))
+	var err := UI.label("", UI.BOLD, 15, Color("#ff8fa3"))
+	var acts := []
+	if acct.get("epic", false) and Epic.available():
+		if Epic.signed_in():
+			acts.append(UI.btn("Sign out", "", true, func():
+				await Epic.sign_out()
+				main()))
+		elif not Epic.busy():
+			acts.append(UI.btn("Sign in again", "", true, func():
+				await Epic.sign_in_with_portal()
+				main()))
+	else:
+		acts.append(UI.btn("Log in" if acct.guest else "Switch account", "", true, func(): login("login", "main")))
+		if not acct.guest:
+			acts.append(UI.btn("Log out", "", true, func():
+				Accounts.logout()
+				main()))
+	var bk := UI.btn("Back", "ghost", true, main)
+	bk.set_meta("is_back", true)
+	acts.append(bk)
+	v.add_child(_actions(acts))
+	if Epic.available() and not Epic.signed_in() and not acct.get("epic", false):
+		v.add_child(_epic_button(err))
+	v.add_child(err)
+	_focus_later(acts[0])
+
+
+func _player_name() -> String:
+	var n: String = Settings.get_v("playerName")
+	if n == "" or n == "You":
+		n = str(Accounts.current().name)
+	return n
+
+
+# ------------------------------------------------------------------ lobby (Play tab)
 func main() -> void:
 	current = "main"
-	_clear()
-	var st: Dictionary = Settings.stats
-	var acc := roundi(float(st.shotsHit) / float(st.shotsFired) * 100) if st.shotsFired else 0
-	var acct := Accounts.current()
-	# left column: logo + buttons
-	var col := UI.vbox(0)
-	col.custom_minimum_size.x = 440
-	root.add_child(col)
-	_pin(col, 0.06, 0.5, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BOTH)
-	var logo := Control.new()
-	logo.custom_minimum_size = Vector2(440, 210)
-	var l1 := UI.label("Toybox", UI.DISPLAY, 116, UI.SUN)
-	l1.add_theme_color_override("font_outline_color", UI.INK)
-	l1.add_theme_constant_override("outline_size", 6)
-	l1.add_theme_color_override("font_shadow_color", UI.ORANGE)
-	l1.add_theme_constant_override("shadow_offset_y", 6)
-	var l2 := UI.label("Mayhem", UI.DISPLAY, 98, UI.TEAL)
-	l2.add_theme_color_override("font_outline_color", UI.INK)
-	l2.add_theme_constant_override("outline_size", 6)
-	l2.add_theme_color_override("font_shadow_color", Color("#0f7a74"))
-	l2.add_theme_constant_override("shadow_offset_y", 6)
-	l1.position = Vector2(0, 0)
-	l2.position = Vector2(34, 96)
-	logo.add_child(l1)
-	logo.add_child(l2)
-	logo.rotation = deg_to_rad(-4)
-	var burst := Burst.new()
-	burst.text = "%d toy blasters, %d maps" % [Cfg.WEAPON_ORDER.size(), Maps.MAP_ORDER.size()]
-	burst.position = Vector2(400, -30)
-	burst.size = Vector2(118, 118)
-	logo.add_child(burst)
-	col.add_child(logo)
-	var play_b := UI.btn("Play", "primary", false, play)
-	var online_b := UI.btn("Multiplayer", "", false, func(): online_screen())
-	var train_b := UI.btn("Training", "", false, func(): cb.start.call(difficulty, "training"))
-	for b in [play_b, online_b, train_b, UI.btn("Loadout and unlocks", "", false, func(): collection("main")), UI.btn("Settings", "", false, func(): settings_screen("main")),
-			UI.btn("Controls", "", false, func(): controls("main")), UI.btn("Credits", "", false, credits)]:
-		b.custom_minimum_size.y = 58
-		var wrap := MarginContainer.new()
-		wrap.add_theme_constant_override("margin_top", 10)
-		wrap.add_child(b)
-		col.add_child(wrap)
-	# account bar (top right)
-	var ab := UI.card(Vector4(18, 10, 14, 10))
-	var abh := UI.hbox(14)
-	var who := UI.vbox(0)
-	who.add_child(UI.label(("Playing as" if acct.guest else "Logged in as").to_upper(), UI.BODY, 12, Color(UI.PAPER, 0.7)))
-	who.add_child(UI.label(acct.name, UI.DISPLAY, 22, UI.SUN))
-	abh.add_child(who)
-	abh.add_child(UI.rich(UI.coin_bb(Progress.coins), 20))
-	abh.add_child(UI.btn("Log in" if acct.guest else "Switch account", "ghost", true, func(): login("login", "main")))
-	if not acct.guest:
-		abh.add_child(UI.btn("Log out", "ghost", true, func():
-			Accounts.logout()
-			main()))
-	for c in abh.get_children():
-		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ab.add_child(abh)
-	root.add_child(ab)
-	_pin(ab, 0.96, 0.04, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
-	# career card (bottom right)
-	var cc := UI.card(Vector4(18, 16, 18, 12))
-	cc.custom_minimum_size.x = 250
-	var cv := UI.vbox(6)
-	cv.add_child(UI.label("Your toy record", UI.DISPLAY, 22, UI.SUN))
-	var g := UI.grid(2, 10, 2)
-	for row in [["Matches", st.matches], ["Wins", st.wins], ["Pops", st.kills], ["Times popped", st.deaths], ["Accuracy", "%d%%" % acc], ["Best streak", st.bestStreak], ["Blasters unlocked", "%d / %d" % [Progress.owned.size(), Cfg.WEAPON_ORDER.size()]]]:
-		var dt := UI.label(row[0], UI.BODY, 15, Color(UI.PAPER, 0.75))
-		dt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var dd := UI.label(str(row[1]), UI.BOLD, 15)
-		dd.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		g.add_child(dt)
-		g.add_child(dd)
-	cv.add_child(g)
-	cc.add_child(cv)
-	root.add_child(cc)
-	_pin(cc, 0.96, 0.96, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
-	var hint := UI.label("Plays with a mouse and keyboard or a controller (press any button on it to switch).", UI.BODY, 14, Color(UI.PAPER, 0.6), true)
-	root.add_child(hint)
-	_pin(hint, 0.06, 0.97, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
-	_focus_later(play_b)
+	back = "main"
+	if not Modes.MODE_ORDER.has(mode):
+		mode = "ffa"
+	var body := _shell("play")
+	# your toy on a podium, centre stage
+	var stage := _toy_stage()
+	body.add_child(stage)
+	stage.anchor_left = 0.27
+	stage.anchor_right = 0.73
+	stage.anchor_top = 0.0
+	stage.anchor_bottom = 0.84
+	stage.offset_left = 0
+	stage.offset_right = 0
+	stage.offset_top = 0
+	stage.offset_bottom = 0
+	# name plate under it
+	var cls := Loadout.cls()
+	var plate := UI.vbox(4)
+	var nm := UI.label(_player_name().to_upper(), UI.DISPLAY, 44, UI.PAPER)
+	nm.add_theme_color_override("font_outline_color", UI.INK)
+	nm.add_theme_constant_override("outline_size", 8)
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	plate.add_child(nm)
+	var tags := UI.hbox(10)
+	tags.alignment = BoxContainer.ALIGNMENT_CENTER
+	var g := Loadout.gun()
+	var gname: String = Cfg.MELEE[g].name if Cfg.MELEE.has(g) else Cfg.WEAPONS[g].name
+	tags.add_child(_tag("%s  %d HP" % [Cfg.CLASSES[cls].name.to_upper(), int(Cfg.CLASSES[cls].health)], U.col(CLASS_COL[cls]), UI.INK))
+	tags.add_child(_tag(gname.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
+	tags.add_child(_tag(Cfg.ABILITIES[Loadout.abilities()[0]].name.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
+	tags.add_child(_tag(Cfg.GADGETS[Loadout.gadget()].name.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
+	plate.add_child(tags)
+	body.add_child(plate)
+	_pin(plate, 0.5, 0.82, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_END)
+	# left: other ways to play + the achievements you're closest to
+	var left := UI.vbox(12)
+	left.custom_minimum_size.x = 400
+	left.add_child(_feature("Training Range", "Endless ammo, dummies that never shoot back, and any blaster to try.", UI.TEAL, func(): cb.start.call(difficulty, "training")))
+	left.add_child(_feature("Play with friends", "Host a room or join one with a code.", UI.PINK, func(): online_screen()))
+	left.add_child(_next_achievements())
+	body.add_child(left)
+	_pin(left, 0.0, 0.0, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_END)
+	left.offset_left = 36
+	left.offset_top = 12
+	left.offset_right = 36
+	left.offset_bottom = 12
+	# right: the chosen game and the big PLAY button
+	var right := UI.vbox(14)
+	right.custom_minimum_size.x = 450
+	right.add_child(_mode_card())
+	var go := UI.btn("Play", "primary", false, _start_match)
+	go.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	go.add_theme_font_size_override("font_size", 66)
+	go.custom_minimum_size = Vector2(450, 104)
+	right.add_child(go)
+	body.add_child(right)
+	_pin(right, 1.0, 1.0, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
+	right.offset_left = -40
+	right.offset_right = -40
+	right.offset_top = -30
+	right.offset_bottom = -30
+	var hint := UI.label("Mouse and keyboard or a controller: press any button on it to switch.", UI.BODY, 14, Color(UI.PAPER, 0.55), true)
+	body.add_child(hint)
+	_pin(hint, 0.0, 1.0, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
+	hint.offset_left = 38
+	hint.offset_right = 38
+	hint.offset_top = -24
+	hint.offset_bottom = -24
+	_focus_later(go)
+
+
+## Start the chosen game (rebuilding the world first when it's on another map).
+func _start_match() -> void:
+	if not Modes.MODE_ORDER.has(mode):
+		mode = "ffa"
+	if map_id == Maps.selected().id:
+		cb.start.call(difficulty, mode)
+		return
+	# maps are built when the world loads: save the choice and rebuild, coming straight back into the match
+	Settings.set_v("map", map_id)
+	resume_mode = mode
+	var lv := _screen(480)
+	lv.add_child(UI.title("Loading " + Maps.get_map(map_id).name, 40))
+	lv.add_child(UI.para("The match starts as soon as the map is built."))
+	cb.load_map.call(map_id, mode)
+
+
+## A small slanted label.
+static func _tag(text: String, bg: Color, fg: Color) -> Control:
+	var p := UI.panel(UI.slant(bg, 0.22, 0, Color.TRANSPARENT, Vector4(14, 4, 14, 2), 2))
+	p.add_child(UI.label(text, UI.DISPLAY, 17, fg))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+## A big tile on the lobby's left with a coloured stripe.
+func _feature(title_text: String, desc: String, col: Color, f: Callable) -> Button:
+	var b := UI.choice(title_text, desc, false, f, "", 30, 14)
+	var pad := Vector4(14, 12, 14, 12)
+	var n := UI.sb(Color(UI.INK, 0.8), 6, 0, Color.TRANSPARENT, pad)
+	n.border_width_left = 8
+	n.border_color = col
+	var h := UI.sb(Color(UI.GRAPE3, 0.95), 6, 0, Color.TRANSPARENT, pad)
+	h.border_width_left = 8
+	h.border_color = col
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", h)
+	return b
+
+
+## The three achievements you're closest to, with progress bars.
+func _next_achievements() -> Control:
+	var p := UI.panel(UI.sb(Color(UI.INK, 0.8), 6, 0, Color.TRANSPARENT, Vector4(18, 14, 18, 14)))
+	var v := UI.vbox(6)
+	var head := UI.hbox(8)
+	var ht := UI.label("NEXT ACHIEVEMENTS", UI.DISPLAY, 22, UI.SUN)
+	ht.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(ht)
+	head.add_child(UI.label("%d / %d" % [Achievements.unlocked_ids().size(), Achievements.LIST.size()], UI.BOLD, 15, Color(UI.PAPER, 0.7)))
+	v.add_child(head)
+	var cands := []
+	for d in Achievements.LIST:
+		if Achievements.is_done(d.id):
+			continue
+		var pr := Achievements.progress_of(d)
+		var k := float(pr.have) / float(pr.goal) if not pr.is_empty() and pr.goal > 0 else -1.0
+		cands.append([k, d, pr])
+	cands.sort_custom(func(a, b): return a[0] > b[0])
+	if cands.is_empty():
+		v.add_child(UI.para("Every achievement unlocked. Nice!", 15))
+	for c in cands.slice(0, 3):
+		var d: Dictionary = c[1]
+		var pr: Dictionary = c[2]
+		var row := UI.hbox(8)
+		var a := UI.label(d.name, UI.BOLD, 16)
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(a)
+		row.add_child(UI.label("%d XP" % d.xp, UI.BOLD, 13, Color(UI.SUN, 0.85)))
+		v.add_child(row)
+		if pr.is_empty():
+			v.add_child(UI.para(d.desc, 13, 0.7, 360))
+		else:
+			v.add_child(_progress(pr.have, pr.goal))
+	p.add_child(v)
+	return p
+
+
+static func _progress(have: int, goal: int) -> Control:
+	var h := UI.hbox(8)
+	var bar := ProgressBar.new()
+	bar.max_value = goal
+	bar.value = have
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 10)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_theme_stylebox_override("background", UI.slant(Color(1, 1, 1, 0.16), 0.4, 0, Color.TRANSPARENT, Vector4(), 1))
+	bar.add_theme_stylebox_override("fill", UI.slant(UI.SUN, 0.4, 0, Color.TRANSPARENT, Vector4(), 1))
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(bar)
+	var t := UI.label("%s / %s" % [UI.thousands(have), UI.thousands(goal)], UI.BODY, 13, Color(UI.PAPER, 0.75))
+	t.custom_minimum_size.x = 92
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(t)
+	return h
+
+
+## The chosen game: the map's picture, the mode, map and difficulty. Opens the game picker.
+func _mode_card() -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(450, 176)
+	b.focus_mode = Control.FOCUS_ALL
+	b.clip_contents = true
+	b.add_theme_stylebox_override("normal", UI.sb(Color(1, 1, 1, 0.22), 6))
+	b.add_theme_stylebox_override("hover", UI.sb(UI.SUN, 6))
+	b.add_theme_stylebox_override("pressed", UI.sb(UI.SUN, 6))
+	b.add_theme_stylebox_override("focus", UI._focus_ring(6))
+	var pic := _map_picture(map_id)
+	b.add_child(pic)
+	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for o in ["offset_left", "offset_top"]:
+		pic.set(o, 3)
+	for o in ["offset_right", "offset_bottom"]:
+		pic.set(o, -3)
+	var sh := _shade(false, 150, 0.95)
+	b.add_child(sh)
+	var v := UI.vbox(-2)
+	b.add_child(v)
+	_pin(v, 0.0, 1.0, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
+	v.offset_left = 18
+	v.offset_right = 18
+	v.offset_top = -12
+	v.offset_bottom = -12
+	v.add_child(UI.label("SELECTED GAME  -  CLICK TO CHANGE", UI.BOLD, 12, Color(UI.PAPER, 0.75)))
+	var mn := UI.label(str(Modes.MODES[mode].name).to_upper(), UI.DISPLAY, 36, UI.SUN)
+	mn.add_theme_color_override("font_outline_color", UI.INK)
+	mn.add_theme_constant_override("outline_size", 6)
+	v.add_child(mn)
+	v.add_child(UI.label("%s  -  %s" % [Maps.get_map(map_id).name, difficulty.capitalize()], UI.BOLD, 17))
+	var badge := _tag("CHANGE", UI.SUN, UI.INK)
+	b.add_child(badge)
+	_pin(badge, 1.0, 0.0, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
+	badge.offset_left = -14
+	badge.offset_right = -14
+	badge.offset_top = 12
+	badge.offset_bottom = 12
+	UI._wire(b, play)
+	return b
+
+
+## The map's photo (assets/ui/maps/<id>.jpg, made with --screen=mapthumb) or a plain backing without one.
+func _map_picture(id: String) -> Control:
+	var path := MAP_PIC % id
+	if ResourceLoader.exists(path):
+		var tr := TextureRect.new()
+		tr.texture = load(path)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return tr
+	var c := ColorRect.new()
+	c.color = UI.GRAPE2
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+## Your toy in its own little 3D world (a SubViewport over the map flyover), on a podium in its class colour.
+func _toy_stage() -> Control:
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	svc.add_child(vp)
+	var env := WorldEnvironment.new()
+	env.environment = Lighting.environment({"background": "#000000", "fog": ["#000000", 1000.0, 2000.0], "exposure": 1.0, "hemi": ["#fff1dc", "#5a4a80", 1.3]})
+	env.environment.background_mode = Environment.BG_CLEAR_COLOR
+	env.environment.fog_enabled = false
+	env.environment.glow_enabled = false
+	vp.add_child(env)
+	var cls := Loadout.cls()
+	var col := U.col(CLASS_COL[cls])
+	var key := DirectionalLight3D.new()
+	key.light_color = U.col("#ffe2b8")
+	key.light_energy = 2.6 * Lighting.SUN_SCALE
+	vp.add_child(key)
+	key.look_at_from_position(Vector3(2.5, 4, 3), Vector3(0, 0.8, 0), Vector3.UP)
+	var rim := OmniLight3D.new()
+	rim.light_color = col
+	rim.light_energy = 6.0
+	rim.omni_range = 6.0
+	rim.position = Vector3(-1.4, 2.2, -1.6)
+	vp.add_child(rim)
+	var cam := Camera3D.new()
+	cam.fov = 26
+	cam.near = 0.1
+	cam.far = 50
+	vp.add_child(cam)
+	cam.look_at_from_position(Vector3(0, 1.25, 6.2), Vector3(0, 0.82, 0), Vector3.UP)
+	# podium: a fat toy disc with a glowing ring
+	var disc := MeshInstance3D.new()
+	var dm := CylinderMesh.new()
+	dm.top_radius = 0.85
+	dm.bottom_radius = 0.92
+	dm.height = 0.18
+	disc.mesh = dm
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = UI.GRAPE2
+	pm.roughness = 0.45
+	disc.material_override = pm
+	disc.position.y = -0.09
+	vp.add_child(disc)
+	var ring := MeshInstance3D.new()
+	var rm := TorusMesh.new()
+	rm.inner_radius = 0.86
+	rm.outer_radius = 0.93
+	ring.mesh = rm
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = col
+	gm.emission_enabled = true
+	gm.emission = col
+	gm.emission_energy_multiplier = 2.5
+	ring.material_override = gm
+	ring.position.y = 0.0
+	vp.add_child(ring)
+	var rig := ToyRig.new(Chars.CHARACTERS.player)
+	var g := Loadout.gun()
+	if Cfg.MELEE.has(g):
+		rig.set_melee(0.0, g, 0.5, true)
+	else:
+		rig.set_weapon(WeaponModel.build(g))
+	vp.add_child(rig)
+	preview = {"rig": rig}
+	return svc
+
+
+# ------------------------------------------------------------------ game picker (from the lobby's mode card)
+## A scrolling, centred column under the tab bar. Returns the column.
+func _page(body: Control, heading: String, width := 1320.0) -> VBoxContainer:
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sc.offset_left = 36
+	sc.offset_right = -36
+	sc.offset_top = 6
+	sc.offset_bottom = -6
+	body.add_child(sc)
+	var hb := HBoxContainer.new()
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sc.add_child(hb)
+	var v := UI.vbox(12)
+	v.custom_minimum_size.x = minf(width, root.size.x - 90)
+	hb.add_child(v)
+	if heading != "":
+		v.add_child(UI.title(heading, 50))
+	return v
+
+
+static func _section(text: String) -> Control:
+	var h := UI.hbox(10)
+	var bar := ColorRect.new()
+	bar.color = UI.SUN
+	bar.custom_minimum_size = Vector2(6, 22)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(bar)
+	h.add_child(UI.label(text.to_upper(), UI.DISPLAY, 24, Color(UI.PAPER, 0.9)))
+	return h
+
+
+func play() -> void:
+	current = "play"
+	if not Modes.MODE_ORDER.has(mode):
+		mode = "ffa"
+	var body := _shell("play")
+	var v := _page(body, "Choose your game")
+	v.add_child(_section("Map"))
+	var maps := UI.grid(Maps.MAP_ORDER.size(), 14, 14)
+	var first: Control = null
+	for id in Maps.MAP_ORDER:
+		var t := _map_tile(id)
+		maps.add_child(t)
+		if id == map_id:
+			first = t
+	v.add_child(maps)
+	v.add_child(UI.para(Maps.get_map(map_id).blurb, 15, 0.8))
+	v.add_child(_section("Mode"))
+	var modes := UI.grid(4, 14, 14)
+	for id in Modes.MODE_ORDER:
+		var m: Dictionary = Modes.MODES[id]
+		modes.add_child(UI.choice(m.short, m.blurb, id == mode, func():
+			mode = id
+			play(), MODE_TAGS[id], 26, 14))
+	v.add_child(modes)
+	v.add_child(_section("Difficulty"))
+	var seg := UI.hbox(14)
+	for o in [["easy", "Easy", "Slow reactions, loose aim. Good for learning the room."], ["normal", "Normal", "Toys that fight back and use cover."], ["hard", "Hard", "Fast, accurate, and they go for heads."]]:
+		seg.add_child(UI.choice(o[1], o[2], o[0] == difficulty, func():
+			difficulty = o[0]
+			Settings.set_v("difficulty", difficulty)
+			play(), "", 26, 14))
+	v.add_child(seg)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 6
+	v.add_child(gap)
+	var ok := UI.btn("Select", "primary", false, main)
+	ok.custom_minimum_size.x = 260
+	var now := UI.btn("Play now", "", false, _start_match)
+	v.add_child(_actions([ok, now]))
+	_focus_later(first if first else ok)
+
+
+## A map tile: its photo with the name along the bottom, framed in yellow when chosen.
+func _map_tile(id: String) -> Button:
+	var chosen := id == map_id
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 186)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.focus_mode = Control.FOCUS_ALL
+	b.clip_contents = true
+	var fr := 5 if chosen else 2
+	b.add_theme_stylebox_override("normal", UI.sb(UI.SUN if chosen else Color(1, 1, 1, 0.2), 6))
+	b.add_theme_stylebox_override("hover", UI.sb(UI.SUN if chosen else UI.PAPER, 6))
+	b.add_theme_stylebox_override("pressed", UI.sb(UI.SUN, 6))
+	b.add_theme_stylebox_override("focus", UI._focus_ring(6))
+	var pic := _map_picture(id)
+	b.add_child(pic)
+	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pic.offset_left = fr
+	pic.offset_top = fr
+	pic.offset_right = -fr
+	pic.offset_bottom = -fr
+	b.add_child(_shade(false, 90, 0.95))
+	var nm := UI.label(Maps.get_map(id).name.to_upper(), UI.DISPLAY, 26, UI.SUN if chosen else UI.PAPER)
+	nm.add_theme_color_override("font_outline_color", UI.INK)
+	nm.add_theme_constant_override("outline_size", 6)
+	b.add_child(nm)
+	_pin(nm, 0.0, 1.0, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
+	nm.offset_left = 14
+	nm.offset_right = 14
+	nm.offset_top = -10
+	nm.offset_bottom = -10
+	if chosen:
+		var badge := _tag("SELECTED", UI.SUN, UI.INK)
+		b.add_child(badge)
+		_pin(badge, 1.0, 0.0, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
+		badge.offset_left = -12
+		badge.offset_right = -12
+		badge.offset_top = 12
+		badge.offset_bottom = 12
+	UI._wire(b, func():
+		map_id = id
+		play())
+	return b
 
 
 ## Pin a control at a fraction of the screen (like CSS left/top percentages); it keeps its own minimum size
@@ -289,49 +951,6 @@ static func _pin(c: Control, ax: float, ay: float, gh: Control.GrowDirection, gv
 	c.grow_vertical = gv
 
 
-## The pink starburst sticker on the logo.
-class Burst extends Control:
-	var text := ""
-	var t := 0.0
-
-	func _process(dt: float) -> void:
-		t += dt
-		queue_redraw()
-
-	func _draw() -> void:
-		var k := 0.5 - 0.5 * cos(t / 3.2 * TAU)
-		var rot := deg_to_rad(14 - 6 * k)
-		var s := 1 + 0.06 * k
-		var c := size / 2
-		draw_set_transform(c, rot, Vector2(s, s))
-		var poly := [50, 0, 61, 15, 79, 8, 80, 27, 98, 30, 89, 47, 100, 61, 82, 69, 84, 88, 66, 85, 55, 100, 43, 87, 25, 95, 22, 77, 3, 72, 12, 55, 0, 40, 18, 32, 16, 13, 35, 15]
-		var pts := PackedVector2Array()
-		var sh := PackedVector2Array()
-		for i in range(0, poly.size(), 2):
-			var p := Vector2(poly[i] / 100.0 * size.x - c.x, poly[i + 1] / 100.0 * size.y - c.y)
-			pts.append(p)
-			sh.append(p + Vector2(0, 4))
-		draw_colored_polygon(sh, Color("#a3264c"))
-		draw_colored_polygon(pts, UI.PINK)
-		var f: Font = UI.DISPLAY
-		var words := text.split(" ")
-		var lines := []
-		var cur := ""
-		for w in words:
-			var test := (cur + " " + w).strip_edges()
-			if f.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x > size.x - 28 and cur != "":
-				lines.append(cur)
-				cur = w
-			else:
-				cur = test
-		lines.append(cur)
-		var y0 := -lines.size() * 17 / 2.0 + 13
-		for i in lines.size():
-			var ts := f.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
-			draw_string(f, Vector2(-ts.x / 2, y0 + i * 17), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
-		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-
-
 func _loadout_bb() -> String:
 	var c := Loadout.cls()
 	var g := Loadout.gun()
@@ -339,59 +958,6 @@ func _loadout_bb() -> String:
 	var gname: String = Cfg.MELEE[g].name if Cfg.MELEE.has(g) else Cfg.WEAPONS[g].name
 	return "[font_size=13][color=#fff8ecbf]Class[/color][/font_size] %s     [font_size=13][color=#fff8ecbf]Weapon[/color][/font_size] %s     [font_size=13][color=#fff8ecbf]Ability[/color][/font_size] %s     [font_size=13][color=#fff8ecbf]Gadget[/color][/font_size] %s" % [
 		UI.d(Cfg.CLASSES[c].name, 17), UI.d(gname, 17), UI.d(ABILITY_INFO[ab[0]].short, 17), UI.d(Cfg.GADGETS[Loadout.gadget()].short, 17)]
-
-
-func play() -> void:
-	current = "play"
-	var cur: String = Maps.selected().id
-	var v := _screen()
-	v.add_child(UI.title("Pick a map and a mode"))
-	var maps := UI.grid(2, 10, 10)
-	for id in Maps.MAP_ORDER:
-		var md := Maps.get_map(id)
-		maps.add_child(UI.choice(md.name, md.blurb, id == map_id, func():
-			map_id = id
-			play(), "", 21, 13))
-	v.add_child(maps)
-	var modes := UI.grid(4, 10, 10)
-	for id in Modes.MODE_ORDER:
-		var m: Dictionary = Modes.MODES[id]
-		modes.add_child(UI.choice(m.short, m.blurb, id == mode, func():
-			mode = id
-			play(), MODE_TAGS[id]))
-	v.add_child(modes)
-	v.add_child(UI.label("Difficulty", UI.BODY, 15, Color(UI.PAPER, 0.8)))
-	var seg := UI.hbox(10)
-	for o in [["easy", "Easy", "Slow reactions, loose aim. Good for learning the room."], ["normal", "Normal", "Toys that fight back and use cover."], ["hard", "Hard", "Fast, accurate, and they go for heads."]]:
-		seg.add_child(UI.choice(o[1], o[2], o[0] == difficulty, func():
-			difficulty = o[0]
-			Settings.set_v("difficulty", difficulty)
-			play()))
-	v.add_child(seg)
-	var bar := UI.panel(UI.sb(Color(0, 0, 0, 0.2), 14, 0, Color.TRANSPARENT, Vector4(12, 8, 12, 8)))
-	var bh := UI.hbox(10)
-	var lb := UI.rich(_loadout_bb(), 15)
-	lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bh.add_child(lb)
-	bh.add_child(UI.btn("Change loadout", "ghost", true, func(): collection("play")))
-	bar.add_child(bh)
-	v.add_child(bar)
-	var go := UI.btn("Start match", "primary", true, func():
-		if map_id == cur:
-			cb.start.call(difficulty, mode)
-			return
-		# maps are built when the world loads: save the choice and rebuild, coming straight back here
-		Settings.set_v("map", map_id)
-		resume_mode = mode
-		var lv := _screen(440)
-		lv.add_child(UI.title("Loading " + Maps.get_map(map_id).name))
-		lv.add_child(UI.para("The match starts as soon as the map is built."))
-		cb.load_map.call(map_id, mode))
-	v.add_child(_actions([go, UI.btn("Back", "ghost", true, main)]))
-	go.set_meta("is_back", false)
-	v.get_child(v.get_child_count() - 1).get_child(1).set_meta("is_back", true)
-	_focus_later(go)
 
 
 # ------------------------------------------------------------------ online
@@ -603,153 +1169,197 @@ func loading_map(nm: String) -> void:
 func collection(back_to: String) -> void:
 	current = "collection"
 	back = back_to
-	var v := _screen()
-	var tr := UI.hbox(12)
-	var tl := UI.title("Loadout")
-	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tr.add_child(tl)
-	var wallet := UI.panel(UI.sb(Color(0, 0, 0, 0.25), 999, 0, Color.TRANSPARENT, Vector4(14, 6, 14, 6)))
-	wallet.add_child(UI.rich(UI.coin_bb(Progress.coins), 22))
-	wallet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tr.add_child(wallet)
-	v.add_child(tr)
-	v.add_child(UI.para("Pick a class, then one ability, one gadget and one weapon: a blaster or your class's melee weapon (Lights: Toy Sword, Mediums: Toy Spear, Heavies: Toy Pickaxe)." + (" Changes apply the next time you respawn." if back_to == "pause" else "")))
-	# class
+	var in_match := back_to == "pause"
+	var body := _shell("loadout", in_match, "Loadout")
 	var cls := Loadout.cls()
-	var crow := UI.grid(3, 10, 10)
+	if not Cfg.CLASSES[cls].guns.has(selected_weapon) and not (Cfg.CLASSES[cls].melees as Array).has(selected_weapon):
+		selected_weapon = Loadout.gun()
+	var cols := UI.hbox(22)
+	cols.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cols.offset_left = 36
+	cols.offset_right = -36
+	cols.offset_top = 6
+	cols.offset_bottom = -6
+	body.add_child(cols)
+	# 1. class
+	var left := UI.vbox(10)
+	left.custom_minimum_size.x = 300
+	left.add_child(_section("Class"))
 	var class_sub := {
-		"light": "fast: Dash or Spring Hook, grenades, Toy Sword",
-		"medium": "all-round: Mesh Shield, Cloak or Gravity Vortex, turret, heals, Toy Spear",
-		"heavy": "big and slow: Winch Claw, Iron Hide or Wrecking Rush, mines, Barricade, Toy Pickaxe",
+		"light": "Fast. Dash or Spring Hook, grenades, Toy Sword.",
+		"medium": "All-round. Mesh Shield, Cloak or Gravity Vortex, turret, heals, Toy Spear.",
+		"heavy": "Big and slow. Winch Claw, Iron Hide or Wrecking Rush, mines, Barricade, Toy Pickaxe.",
 	}
+	var first: Control = null
 	for c in Cfg.CLASS_ORDER:
 		var cd: Dictionary = Cfg.CLASSES[c]
-		var sub := "%d health, %s" % [cd.health, class_sub.get(c, "")]
-		crow.add_child(UI.choice(cd.name.to_upper(), sub, c == cls, func():
+		var t := _item_tile(cd.name, "%d health, speed x%.2f. %s" % [int(cd.health), cd.speed, class_sub.get(c, "")], U.col(CLASS_COL[c]), "", c == cls, func():
 			Loadout.set_cls(c)
 			selected_weapon = Loadout.gun()
 			abil_slot = 0
-			collection(back_to), "CLASS", 22))
-	v.add_child(crow)
-	if not Cfg.CLASSES[cls].guns.has(selected_weapon) and not (Cfg.CLASSES[cls].melees as Array).has(selected_weapon):
-		selected_weapon = Loadout.gun()
-	# ability: pick one
-	var ab := Loadout.abilities()
-	v.add_child(UI.rich("[font_size=12][color=#fff8ecd9]ABILITY  [%s][/color][/font_size]  [font_size=13][color=#fff8eccc]pick one[/color][/font_size]" % GInput.action_name("ability1"), 12))
-	var chips := UI.grid(2, 8, 8)
-	for id in Cfg.CLASSES[cls].abilities:
-		chips.add_child(UI.choice(Cfg.ABILITIES[id].name, ABILITY_INFO[id].desc, ab[0] == id, func():
-			Loadout.set_ability(id)
-			collection(back_to), "", 17, 12))
-	v.add_child(chips)
-	# gadget: pick one (the rest of the class's list is still being made)
+			collection(back_to), 30)
+		left.add_child(t)
+		if c == cls:
+			first = t
+	if in_match:
+		left.add_child(UI.para("Changes apply the next time you respawn.", 14, 0.8))
+	cols.add_child(left)
+	# 2. the item you're looking at
+	var ab: String = Loadout.abilities()[0]
 	var gsel := Loadout.gadget()
-	v.add_child(UI.rich("[font_size=12][color=#fff8ecd9]GADGET  [%s][/color][/font_size]  [font_size=13][color=#fff8eccc]pick one[/color][/font_size]" % GInput.action_name("gadget"), 12))
-	var gchips := UI.grid(3, 8, 8)
-	for g in Cfg.CLASSES[cls].gadgets:
-		if Cfg.GADGETS.has(g):
-			gchips.add_child(UI.choice(Cfg.GADGETS[g].name, Cfg.GADGETS[g].blurb, gsel == g, func():
-				Loadout.set_gadget(g)
-				collection(back_to), "", 17, 12))
-		else:
-			var soon := UI.choice(GADGET_NAMES.get(g, g), "Coming soon", false, func(): pass, "", 17, 12)
-			soon.modulate.a = 0.45
-			gchips.add_child(soon)
-	v.add_child(gchips)
-	# your one weapon: a blaster or the class's melee weapon
-	var eq := UI.grid(1, 10, 10)
 	var gid := Loadout.gun()
-	var is_melee := Cfg.MELEE.has(gid)
-	var gcard := UI.panel(UI.sb(Color(0, 0, 0, 0.22), 14, 3, U.col(_wcolor(gid)), Vector4(12, 8, 12, 8)))
-	var gv := UI.vbox(0)
-	gv.add_child(UI.label("WEAPON  (a blaster OR your melee weapon)", UI.BODY, 12, Color(UI.PAPER, 0.75)))
-	gv.add_child(UI.label(Cfg.MELEE[gid].name if is_melee else Cfg.WEAPONS[gid].name, UI.DISPLAY, 19))
-	gv.add_child(UI.label("Melee: left click swings" if is_melee else Cfg.SCOPES[Loadout.scope(gid)].name, UI.BODY, 13, Color(UI.PAPER, 0.85)))
-	gcard.add_child(gv)
-	gcard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	eq.add_child(gcard)
-	v.add_child(eq)
-	# weapon list (this class's blasters) + viewer
-	var colls := UI.hbox(18)
-	var wl := UI.vbox(6)
-	wl.custom_minimum_size.x = 220
-	for id in Cfg.CLASSES[cls].guns:
-		var owned: bool = Progress.owns(id)
-		var chosen: bool = id == selected_weapon
-		var bst := UI.sb(Color(1, 1, 1, 0.18) if chosen else Color(1, 1, 1, 0.07), 14, 0, Color.TRANSPARENT, Vector4(12, 9, 12, 6))
-		bst.border_width_left = 8
-		bst.border_color = U.col(_wcolor(id))
-		var b := Button.new()
-		b.text = Cfg.WEAPONS[id].name + ("" if owned else "   ● " + UI.thousands(Progress.price(id)))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_font_override("font", UI.DISPLAY)
-		b.add_theme_font_size_override("font_size", 19)
-		for s in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(s, bst)
-		b.add_theme_stylebox_override("focus", UI._focus_ring(14))
-		b.add_theme_color_override("font_color", UI.SUN if chosen else UI.PAPER)
-		b.add_theme_color_override("font_hover_color", UI.SUN)
-		b.modulate.a = 1.0 if owned or chosen else 0.62
-		UI._wire(b, func():
-			selected_weapon = id
-			collection(back_to))
-		wl.add_child(b)
-	# ...or the class's melee weapon instead of a blaster
-	wl.add_child(UI.label("MELEE (instead of a blaster)", UI.BODY, 12, Color(UI.PAPER, 0.75)))
-	for mel in Cfg.CLASSES[cls].melees:
-		var mst := UI.sb(Color(1, 1, 1, 0.18) if selected_weapon == mel else Color(1, 1, 1, 0.07), 14, 0, Color.TRANSPARENT, Vector4(12, 9, 12, 6))
-		mst.border_width_left = 8
-		mst.border_color = U.col(Cfg.MELEE[mel].color)
-		var mb := Button.new()
-		mb.text = Cfg.MELEE[mel].name.to_upper()
-		mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		mb.add_theme_font_override("font", UI.DISPLAY)
-		mb.add_theme_font_size_override("font_size", 19)
-		for st in ["normal", "hover", "pressed"]:
-			mb.add_theme_stylebox_override(st, mst)
-		mb.add_theme_stylebox_override("focus", UI._focus_ring(14))
-		mb.add_theme_color_override("font_color", UI.SUN if selected_weapon == mel else UI.PAPER)
-		mb.add_theme_color_override("font_hover_color", UI.SUN)
-		UI._wire(mb, func():
-			selected_weapon = mel
-			collection(back_to))
-		wl.add_child(mb)
-	colls.add_child(wl)
-	var view := UI.blister(Vector4(16, 12, 16, 16))
-	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var vv := UI.vbox(6)
-	vv.add_child(_preview_view())
-	_weapon_info(vv, back_to)
-	view.add_child(vv)
-	colls.add_child(view)
-	v.add_child(colls)
-	# redeem a code
-	var rd := UI.hbox(10)
-	rd.add_child(UI.label("Have a code?", UI.BODY, 13, Color(UI.PAPER, 0.8)))
-	var code := UI.line_edit("Enter code", false, 24)
-	code.custom_minimum_size.x = 170
-	code.add_theme_font_size_override("font_size", 15)
-	rd.add_child(code)
-	var out := UI.label("", UI.BOLD, 15)
-	var redeem := func():
-		var msg: String = Progress.redeem(code.text)
-		out.text = msg if msg != "" else "That code didn't work."
-		out.add_theme_color_override("font_color", Color("#7dff6b") if msg != "" else Color("#ff8fa3"))
-		if msg == "":
-			return
-		code.text = ""
-		audio.fanfare(true)
-		var keep := out.text
-		collection(back_to)
-		_find_redeem_out(keep)
-	code.text_submitted.connect(func(_t): redeem.call())
-	rd.add_child(UI.btn("Redeem", "ghost", true, redeem))
-	rd.add_child(out)
-	out.set_meta("redeem_out", true)
-	v.add_child(rd)
-	var bk := UI.btn("Back", "ghost", true, func(): _go_back())
-	bk.set_meta("is_back", true)
-	v.add_child(_actions([bk]))
+	var mid := UI.panel(UI.sb(Color(UI.INK, 0.74), 6, 0, Color.TRANSPARENT, Vector4(22, 16, 22, 16)))
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var msc := ScrollContainer.new()
+	msc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var vv := UI.vbox(8)
+	vv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	msc.add_child(vv)
+	mid.add_child(msc)
+	match loadout_slot:
+		"ability":
+			_power_info(vv, "Ability", Cfg.ABILITIES[ab].name, ABILITY_INFO[ab].desc, GInput.action_name("ability1"))
+		"gadget":
+			_power_info(vv, "Gadget", Cfg.GADGETS[gsel].name, Cfg.GADGETS[gsel].blurb, GInput.action_name("gadget"))
+		_:
+			var pv := _preview_view()
+			pv.custom_minimum_size.y = 300
+			vv.add_child(pv)
+			_weapon_info(vv, back_to)
+	cols.add_child(mid)
+	# 3. the three slots and what goes in them
+	var right := UI.vbox(10)
+	right.custom_minimum_size.x = 500
+	var slots := UI.hbox(8)
+	slots.add_child(_slot_tab("weapon", "Weapon", _wname(gid), back_to))
+	slots.add_child(_slot_tab("ability", "Ability  [%s]" % GInput.action_name("ability1"), Cfg.ABILITIES[ab].name, back_to))
+	slots.add_child(_slot_tab("gadget", "Gadget  [%s]" % GInput.action_name("gadget"), Cfg.GADGETS[gsel].name, back_to))
+	right.add_child(slots)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var grid := UI.grid(2, 10, 10)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	match loadout_slot:
+		"ability":
+			for id in Cfg.CLASSES[cls].abilities:
+				grid.add_child(_item_tile(Cfg.ABILITIES[id].name, "", UI.SHIELD, "EQUIPPED" if id == ab else "", id == ab, func():
+					Loadout.set_ability(id)
+					collection(back_to)))
+		"gadget":
+			for g in Cfg.CLASSES[cls].gadgets:
+				if Cfg.GADGETS.has(g):
+					grid.add_child(_item_tile(Cfg.GADGETS[g].name, "", UI.PINK, "EQUIPPED" if g == gsel else "", g == gsel, func():
+						Loadout.set_gadget(g)
+						collection(back_to)))
+		_:
+			for id in Cfg.CLASSES[cls].guns:
+				var owned: bool = Progress.owns(id)
+				var tag := "EQUIPPED" if id == gid else ("" if owned else "● " + UI.thousands(Progress.price(id)))
+				var t := _item_tile(Cfg.WEAPONS[id].name, Cfg.WEAPONS[id].category, U.col(_wcolor(id)), tag, id == selected_weapon, func():
+					selected_weapon = id
+					collection(back_to))
+				if not owned and id != selected_weapon:
+					t.modulate.a = 0.7
+				grid.add_child(t)
+			for mel in Cfg.CLASSES[cls].melees:
+				grid.add_child(_item_tile(Cfg.MELEE[mel].name, "Melee, instead of a blaster", U.col(Cfg.MELEE[mel].color), "EQUIPPED" if mel == gid else "", mel == selected_weapon, func():
+					selected_weapon = mel
+					collection(back_to)))
+	sc.add_child(grid)
+	right.add_child(sc)
+	cols.add_child(right)
+	_focus_later(first)
+
+
+## A weapon's name in its own colour, lifted and outlined so dark paints still read.
+static func _wtitle(text: String, c: Color) -> Label:
+	var l := UI.label(text.to_upper(), UI.DISPLAY, 40, c.lerp(Color.WHITE, 0.3) if c.get_luminance() < 0.55 else c)
+	l.add_theme_color_override("font_outline_color", UI.INK)
+	l.add_theme_constant_override("outline_size", 8)
+	return l
+
+
+static func _wname(id: String) -> String:
+	return Cfg.MELEE[id].name if Cfg.MELEE.has(id) else Cfg.WEAPONS[id].name
+
+
+## A list tile: a coloured stripe on the left, name, a line under it, and a tag (EQUIPPED / price).
+func _item_tile(title_text: String, sub: String, col: Color, tag: String, chosen: bool, f: Callable, title_size := 22) -> Button:
+	var b := UI.choice(title_text, sub, chosen, f, tag, title_size, 13)
+	var pad := Vector4(14, 12, 14, 12)
+	var n := UI.sb(Color(UI.INK, 0.84), 6, 0, Color.TRANSPARENT, pad)
+	n.border_width_left = 8
+	n.border_color = col
+	var h := UI.sb(Color(UI.GRAPE3, 0.95), 6, 0, Color.TRANSPARENT, pad)
+	h.border_width_left = 8
+	h.border_color = col
+	var on := UI.sb(Color(UI.INK.lerp(UI.SUN, 0.14), 0.95), 6, 3, UI.SUN, pad)
+	on.border_width_left = 8
+	b.add_theme_stylebox_override("normal", on if chosen else n)
+	b.add_theme_stylebox_override("hover", on if chosen else h)
+	b.add_theme_stylebox_override("pressed", on)
+	return b
+
+
+## Weapon / Ability / Gadget: the open slot's list shows on the right.
+func _slot_tab(slot: String, label_text: String, value: String, back_to: String) -> Button:
+	var on := loadout_slot == slot
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_ALL
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(0, 72)
+	b.clip_text = true
+	var pad := Vector4(12, 8, 12, 8)
+	var n := UI.sb(Color(UI.INK, 0.6), 4, 0, Color.TRANSPARENT, pad)
+	var a := UI.sb(Color(UI.INK, 0.92), 4, 0, Color.TRANSPARENT, pad)
+	a.border_width_bottom = 5
+	a.border_color = UI.SUN
+	var h := UI.sb(Color(UI.GRAPE3, 0.95), 4, 0, Color.TRANSPARENT, pad)
+	b.add_theme_stylebox_override("normal", a if on else n)
+	b.add_theme_stylebox_override("hover", a if on else h)
+	b.add_theme_stylebox_override("pressed", a)
+	b.add_theme_stylebox_override("focus", UI._focus_ring(4))
+	var v := UI.vbox(0)
+	v.add_child(UI.label(label_text.to_upper(), UI.BOLD, 12, Color(UI.PAPER, 0.7)))
+	var vl := UI.label(value.to_upper(), UI.DISPLAY, 19, UI.SUN if on else UI.PAPER)
+	vl.clip_text = true
+	vl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.add_child(vl)
+	b.add_child(v)
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = pad.x
+	v.offset_right = -pad.z
+	v.offset_top = pad.y
+	v.offset_bottom = -pad.w
+	UI._wire(b, func():
+		loadout_slot = slot
+		collection(back_to))
+	return b
+
+
+## The middle of Loadout for an ability or a gadget: its key, name and what it does.
+func _power_info(vv: VBoxContainer, kind: String, nm: String, desc: String, key: String) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 30
+	vv.add_child(gap)
+	var h := UI.hbox(18)
+	var cap := UI.panel(UI.slant(UI.SUN, 0.18, 0, Color.TRANSPARENT, Vector4(20, 10, 20, 4), 4))
+	var kl := UI.label(key, UI.DISPLAY, 52, UI.INK)
+	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.add_child(kl)
+	cap.custom_minimum_size = Vector2(96, 0)
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(cap)
+	var tv := UI.vbox(-4)
+	tv.add_child(UI.label(kind.to_upper(), UI.BOLD, 15, Color(UI.PAPER, 0.7)))
+	tv.add_child(UI.title(nm, 48))
+	h.add_child(tv)
+	vv.add_child(h)
+	vv.add_child(UI.para(desc, 19, 0.95))
+	var t := _tag("EQUIPPED", UI.GOOD, UI.INK)
+	t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	vv.add_child(t)
 
 
 func _find_redeem_out(msg: String) -> void:
@@ -846,7 +1456,7 @@ func _weapon_info(vv: VBoxContainer, back_to: String) -> void:
 	var owned: bool = Progress.owns(id)
 	var tier: String = Progress.tier_of(id)
 	var c := _wcolor(id)
-	vv.add_child(UI.label(w.name, UI.DISPLAY, 34, U.col(c)))
+	vv.add_child(_wtitle(w.name, U.col(c)))
 	vv.add_child(UI.rich("[color=#fff8ecbf]%s[/color]  [bgcolor=%s][color=#1a1030][font_size=11][b] %s [/b][/font_size][/color][/bgcolor]%s" % [w.category, Progress.TIER_COLORS[tier], tier.to_upper(), "" if owned else "  [bgcolor=#ff8fa3][color=#1a1030][font_size=11][b] LOCKED [/b][/font_size][/color][/bgcolor]"], 15))
 	vv.add_child(UI.para(w.blurb, 16, 1.0))
 	var dps: float
@@ -928,7 +1538,7 @@ func _weapon_info(vv: VBoxContainer, back_to: String) -> void:
 var melee_back := "main"
 func _melee_info(vv: VBoxContainer, id: String) -> void:
 	var md: Dictionary = Cfg.MELEE[id]
-	vv.add_child(UI.label(md.name, UI.DISPLAY, 34, U.col(md.color)))
+	vv.add_child(_wtitle(md.name, U.col(md.color)))
 	vv.add_child(UI.rich("[color=#fff8ecbf]Melee weapon for %ss - take it instead of a blaster[/color]" % ("Light" if id == "sword" else "Medium"), 15))
 	vv.add_child(UI.para("Quick, wide swings that hit everyone in front of you." if id == "sword" else "Slower thrusts with long reach that hit everyone in front of you.", 16, 1.0))
 	var meters := [
@@ -970,10 +1580,8 @@ func _melee_info(vv: VBoxContainer, id: String) -> void:
 # ------------------------------------------------------------------ settings
 func settings_screen(back_to: String) -> void:
 	current = "settings"
-	back = back_to
-	var v := _screen()
-	v.add_child(UI.title("Settings"))
-	v.add_child(UI.para("Changes apply right away and are saved on this computer."))
+	var v := _settings_page("game", back_to)
+	v.add_child(UI.para("Changes apply right away and are saved on this computer.", 15, 0.75))
 	var grid := UI.grid(3, 16, 16)
 	var set_k := func(k: String, val) -> void:
 		Settings.set_v(k, val)
@@ -1076,9 +1684,7 @@ func settings_screen(back_to: String) -> void:
 	nh.add_child(ne)
 	g.add_child(nh)
 	v.add_child(grid)
-	var bk := UI.btn("Back", "ghost", true, func(): _go_back())
-	bk.set_meta("is_back", true)
-	v.add_child(_actions([bk, UI.btn("Reset to defaults", "ghost", true, func():
+	v.add_child(_actions([UI.btn("Reset to defaults", "ghost", true, func():
 		Settings.reset()
 		for k in Settings.data:
 			cb.settings_changed.call(k)
@@ -1092,8 +1698,7 @@ func controls(back_to: String) -> void:
 	if input:
 		input.cancel_capture()
 	var ab := Loadout.abilities()
-	var v := _screen()
-	v.add_child(UI.title("Controls"))
+	var v := _settings_page("controls", back_to)
 	v.add_child(UI.para("Click a box (or highlight it and press A), then press the key, mouse button or controller button you want. Esc cancels, Backspace clears the box. If another action already used it, the two swap."))
 	var head := _bind_row("ACTION", [UI.label("KEY", UI.BODY, 12, Color(UI.PAPER, 0.7)), UI.label("SECOND KEY", UI.BODY, 12, Color(UI.PAPER, 0.7)), UI.label("CONTROLLER", UI.BODY, 12, Color(UI.PAPER, 0.7))], true)
 	v.add_child(head)
@@ -1112,12 +1717,7 @@ func controls(back_to: String) -> void:
 		v.add_child(_bind_row(lbl, cells, false))
 	v.add_child(UI.para("Always the same: Esc or the controller's Menu button pauses, the mouse wheel switches weapons, the mouse or right stick looks. Choose which two abilities you bring on the Loadout screen. Reload and revive can share a controller button: next to a downed teammate it revives, otherwise it reloads.", 14, 0.75))
 	v.add_child(UI.para("Any standard controller works (Xbox, PlayStation, Switch Pro...). On PlayStation pads A = Cross, B = Circle, X = Square, Y = Triangle, LB/RB = L1/R1, LT/RT = L2/R2. Look speed, aim assist and vibration are in Settings. Sprint into crouch to slide.", 14, 0.75))
-	var bk := UI.btn("Back", "ghost", true, func():
-		if input:
-			input.cancel_capture()
-		_go_back())
-	bk.set_meta("is_back", true)
-	v.add_child(_actions([bk, UI.btn("Reset controls", "ghost", true, func():
+	v.add_child(_actions([UI.btn("Reset controls", "ghost", true, func():
 		Binds.reset()
 		controls(back))]))
 
@@ -1178,23 +1778,156 @@ func _listen_for(b: Button, act: String, slot: String) -> void:
 		controls(back))
 
 
+## "Sign in with Epic Games" (opens Epic's account page in the browser / overlay). err shows a failure.
+func _epic_button(err: Label) -> Button:
+	var b := UI.btn("Sign in with Epic Games", "", true)
+	b.pressed.connect(func():
+		b.disabled = true
+		b.text = "Waiting for Epic Games..."
+		await Epic.sign_in_with_portal()
+		if Epic.signed_in():
+			main()
+		elif is_instance_valid(b):
+			b.disabled = false
+			b.text = "Sign in with Epic Games"
+			err.text = "Epic sign-in didn't finish%s." % ((" (" + Epic.error + ")") if Epic.error != "" else ""))
+	return b
+
+
+## Career tab: your record, a code box, and every achievement with its progress.
+func career() -> void:
+	current = "career"
+	var body := _shell("career")
+	var st: Dictionary = Settings.stats
+	var acc := roundi(float(st.shotsHit) / float(st.shotsFired) * 100) if st.shotsFired else 0
+	var cols := UI.hbox(26)
+	cols.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cols.offset_left = 36
+	cols.offset_right = -36
+	cols.offset_top = 6
+	cols.offset_bottom = -6
+	body.add_child(cols)
+	var left := UI.vbox(12)
+	left.custom_minimum_size.x = 440
+	left.add_child(_section("Toy record"))
+	var g := UI.grid(2, 10, 10)
+	for row in [["Matches", st.matches], ["Wins", st.wins], ["Pops", UI.thousands(int(st.kills))], ["Times popped", st.deaths], ["Accuracy", "%d%%" % acc], ["Best streak", st.bestStreak],
+			["Blasters", "%d / %d" % [Progress.owned.size(), Cfg.WEAPON_ORDER.size()]], ["Coins earned", UI.thousands(Progress.earned_total)]]:
+		var b := UI.panel(UI.sb(Color(UI.INK, 0.78), 6, 0, Color.TRANSPARENT, Vector4(16, 10, 16, 10)))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var bv := UI.vbox(-4)
+		bv.add_child(UI.label(str(row[1]), UI.DISPLAY, 34, UI.SUN))
+		bv.add_child(UI.label(str(row[0]).to_upper(), UI.BOLD, 13, Color(UI.PAPER, 0.75)))
+		b.add_child(bv)
+		g.add_child(b)
+	left.add_child(g)
+	left.add_child(_section("Redeem a code"))
+	var rd := UI.hbox(10)
+	var code := UI.line_edit("Enter code", false, 24)
+	code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rd.add_child(code)
+	var out := UI.label("", UI.BOLD, 15)
+	out.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	out.set_meta("redeem_out", true)
+	var redeem := func():
+		var msg: String = Progress.redeem(code.text)
+		if msg == "":
+			out.text = "That code didn't work."
+			out.add_theme_color_override("font_color", Color("#ff8fa3"))
+			return
+		audio.fanfare(true)
+		career()
+		_find_redeem_out(msg)
+	code.text_submitted.connect(func(_t): redeem.call())
+	rd.add_child(UI.btn("Redeem", "", true, redeem))
+	left.add_child(rd)
+	left.add_child(out)
+	cols.add_child(left)
+	# achievements
+	var right := UI.vbox(10)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var hh := UI.hbox(10)
+	var sec := _section("Achievements")
+	sec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hh.add_child(sec)
+	var xp := 0
+	for d in Achievements.LIST:
+		if Achievements.is_done(d.id):
+			xp += int(d.xp)
+	hh.add_child(UI.label("%d / %d UNLOCKED   %d / 1000 XP" % [Achievements.unlocked_ids().size(), Achievements.LIST.size(), xp], UI.BOLD, 16, Color(UI.PAPER, 0.8)))
+	right.add_child(hh)
+	if Epic.signed_in():
+		right.add_child(UI.para("They're on your Epic Games account too.", 14, 0.7))
+	elif Epic.available():
+		right.add_child(UI.para("Sign in with Epic Games (your name, top right) to keep them on your Epic account.", 14, 0.7))
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var ag := UI.grid(2, 10, 10)
+	ag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for d in Achievements.LIST:
+		var on := Achievements.is_done(d.id)
+		var st2 := UI.sb(Color(UI.INK, 0.8), 6, 0, Color.TRANSPARENT, Vector4(16, 10, 16, 12))
+		st2.border_width_left = 8
+		st2.border_color = UI.SUN if on else Color(1, 1, 1, 0.15)
+		var c := UI.panel(st2)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.focus_mode = Control.FOCUS_ALL
+		var cv := UI.vbox(2)
+		var top := UI.hbox(8)
+		var nm := UI.label(str(d.name).to_upper(), UI.DISPLAY, 21, UI.SUN if on else UI.PAPER)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(nm)
+		top.add_child(_tag("UNLOCKED", UI.GOOD, UI.INK) if on else UI.label("%d XP" % d.xp, UI.BOLD, 14, Color(UI.PAPER, 0.7)))
+		cv.add_child(top)
+		var ds := UI.label(d.desc, UI.BODY, 14, Color(UI.PAPER, 0.8 if on else 0.65))
+		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ds.custom_minimum_size.x = 300
+		cv.add_child(ds)
+		var pr := Achievements.progress_of(d)
+		if not on and not pr.is_empty() and pr.goal > 1:
+			cv.add_child(_progress(pr.have, pr.goal))
+		c.add_child(cv)
+		ag.add_child(c)
+	sc.add_child(ag)
+	right.add_child(sc)
+	cols.add_child(right)
+
+
+func achievements() -> void:
+	career()
+
+
+## The Settings tab's frame with its sub-tabs (Game / Controls / Credits). Returns the page column.
+func _settings_page(sub: String, back_to: String) -> VBoxContainer:
+	back = back_to
+	var in_match := back_to == "pause"
+	var body := _shell("settings", in_match, "Settings")
+	var v := _page(body, "")
+	var tabs := UI.hbox(6)
+	var subs := [["game", "Game"], ["controls", "Controls"]]
+	if not in_match:
+		subs.append(["credits", "Credits"])
+	var open := {"game": func(): settings_screen(back_to), "controls": func(): controls(back_to), "credits": credits}
+	for s in subs:
+		tabs.add_child(_tab_btn(s[1], s[0] == sub, open[s[0]], 26))
+	v.add_child(tabs)
+	return v
+
+
 func credits() -> void:
 	current = "credits"
-	var v := _screen()
-	v.add_child(UI.title("Credits"))
-	v.add_child(UI.para("Toybox Mayhem is an original game. Every toy, room prop, weapon model, texture, sound effect and music track is generated in code at runtime, so there are no outside art or audio files."))
+	var v := _settings_page("credits", "main")
+	v.add_child(UI.title("Credits", 44))
+	v.add_child(UI.para("Toybox Mayhem is an original game. Every toy, room prop, weapon model, sound effect and music track is generated in code at runtime. The real-world surface scans come from Poly Haven (CC0)."))
 	var g := UI.grid(2, 26, 6)
-	for row in [["Engine", "Godot 4.7"], ["Physics and character movement", "Jolt Physics"], ["Language", "GDScript"], ["Sound and music", "synthesized in code"], ["Fonts", "Luckiest Guy, Baloo 2 (OFL)"]]:
-		var a := UI.label(row[0], UI.BODY, 16)
+	for row in [["Engine", "Godot 4.7"], ["Physics and character movement", "Jolt Physics"], ["Language", "GDScript"], ["Sound and music", "synthesized in code"], ["Fonts", "Luckiest Guy, Baloo 2 (OFL)"], ["Surface textures", "Poly Haven (CC0)"], ["Online services", "Epic Online Services, via EOSG (MIT)"]]:
+		var a := UI.label(row[0], UI.BODY, 17)
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var b := UI.label(row[1], UI.BOLD, 16)
+		var b := UI.label(row[1], UI.BOLD, 17)
 		g.add_child(a)
 		g.add_child(b)
 	v.add_child(g)
-	var bk := UI.btn("Back", "ghost", true, main)
-	bk.set_meta("is_back", true)
-	v.add_child(_actions([bk]))
-	_focus_later(bk)
 
 
 func _go_back() -> void:
@@ -1211,18 +1944,29 @@ func _go_back() -> void:
 # ------------------------------------------------------------------ in-game
 func pause() -> void:
 	current = "pause"
-	var v := _screen(440)
-	v.add_child(UI.title("Paused"))
-	var resume := UI.btn("Resume", "primary", false, func(): cb.resume.call())
+	_clear()
+	root.add_child(_shade_h(0.94, 0.25))
+	var col := UI.vbox(12)
+	col.custom_minimum_size.x = 480
+	col.add_child(UI.title("Paused", 78))
 	var role: String = cb.online_role.call()
-	var extra := [UI.btn("Try a blaster", "", false, try_blaster)] if training_mode and role == "" else []
-	var quit_text := "Quit to main menu" if role == "" else ("End match, close room" if role == "host" else "Leave online match")
+	col.add_child(UI.label(("Training Range" if training_mode else "On " + Maps.selected().name).to_upper(), UI.BOLD, 16, Color(UI.PAPER, 0.75)))
 	if role != "":
-		v.add_child(UI.para("Online: the match keeps going while this menu is open.", 15, 0.8))
-	for b in [resume] + extra + [UI.btn("Loadout and unlocks", "", false, func(): collection("pause")), UI.btn("Settings", "", false, func(): settings_screen("pause")),
-			UI.btn("Controls", "", false, func(): controls("pause")), UI.btn(quit_text, "", false, func(): cb.quit.call())]:
-		b.custom_minimum_size.y = 58
-		v.add_child(b)
+		col.add_child(UI.para("Online: the match keeps going while this menu is open.", 15, 0.8))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 8
+	col.add_child(gap)
+	var resume := UI.btn("Resume", "primary", false, func(): cb.resume.call())
+	var extra := [UI.btn("Try a blaster", "", false, try_blaster)] if training_mode and role == "" else []
+	var quit_text := "Quit to lobby" if role == "" else ("End match, close room" if role == "host" else "Leave online match")
+	for b in [resume] + extra + [UI.btn("Loadout", "", false, func(): collection("pause")), UI.btn("Settings", "", false, func(): settings_screen("pause")),
+			UI.btn("Controls", "", false, func(): controls("pause")), UI.btn(quit_text, "ghost", false, func(): cb.quit.call())]:
+		b.custom_minimum_size = Vector2(480, 60)
+		col.add_child(b)
+	root.add_child(col)
+	_pin(col, 0.0, 0.5, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BOTH)
+	col.offset_left = 90
+	col.offset_right = 90
 	_focus_later(resume)
 
 
@@ -1279,10 +2023,14 @@ func results(m: Match, actors: Array, me: Actor, reward: Dictionary) -> void:
 		title_text = "You win the toy box!" if won else "%s wins" % wn
 		line = "%s You finished %s of %d." % ["%s reached %d pops." % [wn, m.kill_target()] if m.end_reason == "score" else "Time ran out.", ord.call(place), actors.size()]
 	var v := _screen()
-	var tl := UI.label(title_text, UI.DISPLAY, 52, UI.SUN)
-	tl.add_theme_color_override("font_shadow_color", UI.ORANGE)
-	tl.add_theme_constant_override("shadow_offset_y", 4)
-	v.add_child(tl)
+	var th := UI.hbox(16)
+	var tl := UI.title(title_text, 58)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	th.add_child(tl)
+	var pt := _tag("#%d" % (m.standings(actors.filter(func(a): return a.team == me.team)).find(me) + 1 if m.teams() else place), UI.SUN if won else Color(UI.INK, 0.9), UI.INK if won else UI.PAPER)
+	pt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	th.add_child(pt)
+	v.add_child(th)
 	v.add_child(UI.para(line, 20, 0.9))
 	if not reward.is_empty():
 		var rp := UI.blister(Vector4(16, 10, 16, 10))
@@ -1306,6 +2054,15 @@ func results(m: Match, actors: Array, me: Actor, reward: Dictionary) -> void:
 		rv.add_child(rt)
 		rp.add_child(rv)
 		v.add_child(rp)
+	if Achievements.recent.size():
+		var ap := UI.blister(Vector4(16, 10, 16, 10))
+		var av := UI.vbox(2)
+		av.add_child(UI.label("Achievement%s unlocked" % ("s" if Achievements.recent.size() > 1 else ""), UI.DISPLAY, 24, UI.SUN))
+		for id in Achievements.recent:
+			var d := Achievements.def(id)
+			av.add_child(UI.rich("[b]%s[/b]  %s" % [UI.esc(d.name), UI.esc(d.desc)], 15))
+		ap.add_child(av)
+		v.add_child(ap)
 	v.add_child(HUD.build_board(actors, m, me))
 	var ms := UI.grid(6, 8, 8)
 	for s in [[me.kills, "Pops"], [me.deaths, "Times popped"], ["%d%%" % acc, "Accuracy"], [me.headshots, "Headshot pops"], [me.best_streak, "Best streak"], [roundi(me.damage_dealt), "Damage dealt"]]:
@@ -1323,9 +2080,9 @@ func results(m: Match, actors: Array, me: Actor, reward: Dictionary) -> void:
 		_focus_later(to_lobby)
 		return
 	var again := UI.btn("Play again", "primary", true, func(): cb.play_again.call())
-	v.add_child(_actions([again, UI.btn("Loadout and unlocks", "ghost", true, func():
+	v.add_child(_actions([again, UI.btn("Loadout", "", true, func():
 		cb.quit.call()
-		collection("main")), UI.btn("Main menu", "ghost", true, func(): cb.quit.call())]))
+		collection("main")), UI.btn("Lobby", "ghost", true, func(): cb.quit.call())]))
 	_focus_later(again)
 
 

@@ -60,6 +60,11 @@ func use_profile(ns: String) -> void:
 	changed.emit()
 
 
+## Copy the current coins and unlocks to another account (an Epic profile's first sign-in).
+func copy_to_profile(ns: String) -> void:
+	Store.set_json(KEY + ":" + ns, {"coins": coins, "owned": owned.keys(), "earnedTotal": earned_total})
+
+
 func _load() -> void:
 	coins = 0
 	earned_total = 0

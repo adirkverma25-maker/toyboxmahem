@@ -350,6 +350,8 @@ func launch(v: Vector3) -> void:
 ## Grab a zipline (cable from ca to cb) at t, riding toward cb (dir 1) or ca (dir -1).
 func start_zip(line: int, ca: Vector3, cb: Vector3, t: float, dir: int, margin: float, now: float) -> void:
 	var len := maxf(0.01, ca.distance_to(cb))
+	if is_player:
+		Achievements.add("zips")
 	grapple = null
 	_mantle = null
 	dashing = false

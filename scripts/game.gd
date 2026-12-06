@@ -201,10 +201,14 @@ func _init_game() -> void:
 	_register_events()
 	for k in Settings.data:
 		apply_settings(k)
-	pad_nav = PadNav.new(input, menus, {"back": func(): return menus.pad_back(), "start": func(): return menus.pad_start()})
+	pad_nav = PadNav.new(input, menus, {"back": func(): return menus.pad_back(), "start": func(): return menus.pad_start(), "tab": func(d: int): return menus.tab_step(d)})
 	input.on_device_change = func(pad: bool) -> void:
 		if not pad and state == "playing" and not input.locked:
 			input.request_lock()
+	Achievements.unlocked.connect(func(d: Dictionary) -> void:
+		if state == "playing" or state == "paused":
+			hud.pickup("Achievement unlocked: " + d.name, "#ffd23f")
+			audio.ui_click())
 	Accounts.switched.connect(func(_a):
 		for k in Settings.data:
 			apply_settings(k))
@@ -249,12 +253,31 @@ func _autotest() -> void:
 		elif a.begins_with("--screen="):
 			screen = a.trim_prefix("--screen=")
 	# automated test runs ignore the real keyboard, mouse and controller (someone using the PC would steer the toy)
-	if m != "" or (screen != "" and screen not in ["padtest", "play", "loadout", "settings", "controls", "login", "main", "resume"] and not screen.begins_with("loadout")):
+	if m != "" or (screen != "" and screen not in ["padtest", "play", "loadout", "settings", "controls", "login", "main", "resume", "achievements", "career", "account", "pause", "credits"] and not screen.begins_with("loadout")):
 		Engine.set_meta("dev_noinput", true)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--online="):
 			_online_test(a.trim_prefix("--online="), m if m != "" else "ffa", secs, shots)
 			return
+	if screen == "mapthumb":
+		# photograph this map from the menu flyover for the game picker's tiles: assets/ui/maps/<id>.jpg
+		await get_tree().create_timer(1.0).timeout
+		menus.hide_menus()
+		await get_tree().create_timer(2.0).timeout
+		var img := get_viewport().get_texture().get_image()
+		var w := img.get_width()
+		var h := mini(img.get_height(), int(w * 9.0 / 16.0))
+		img = img.get_region(Rect2i(0, (img.get_height() - h) / 2, w, h))
+		img.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/ui/maps"))
+		img.save_jpg(ProjectSettings.globalize_path("res://assets/ui/maps/%s.jpg" % map.id), 0.88)
+		print("[mapthumb] saved assets/ui/maps/%s.jpg" % map.id)
+		get_tree().quit()
+		return
+	if screen == "achicons":
+		await AchievementIcons.run(self, shots if shots != "" else "build/achievement_icons")
+		get_tree().quit()
+		return
 	if screen == "gadgettest":
 		await GadgetTest.run(self)
 		return
@@ -520,13 +543,13 @@ func _autotest() -> void:
 		await get_tree().process_frame
 		var pb: Button = null
 		for b in menus.find_children("*", "Button", true, false):
-			if (b as Button).text.to_lower() == "play":
-				pb = b
+			if (b as Button).text.to_lower() == "play" and (b as Button).custom_minimum_size.y >= 90:
+				pb = b  # the lobby's big PLAY button (the tab says PLAY too)
 		pb.grab_focus()
 		pad_nav._accept()
 		await get_tree().process_frame
 		await get_tree().process_frame
-		print("[padtest] after A on Play: screen=", menus.current)
+		print("[padtest] after A on Play: state=%s screen=%s" % [state, menus.current])
 		get_tree().quit()
 		return
 	if screen == "switch":
@@ -538,7 +561,7 @@ func _autotest() -> void:
 			menus.map_id = "toycity" if map.id != "toycity" else "bedroom"
 			menus.play()
 			for b in menus.find_children("*", "Button", true, false):
-				if (b as Button).text.to_lower() == "start match":
+				if (b as Button).text.to_lower() == "play now":
 					(b as Button).pressed.emit()
 			return
 		await get_tree().create_timer(3.0).timeout
@@ -563,6 +586,10 @@ func _autotest() -> void:
 			"main": menus.login("register"); await get_tree().process_frame; menus.main()
 			"resume": menus.hide_menus(); menus.resume_hint(true, Callable())
 			"online": menus.online_screen()
+			"achievements", "career": menus.career()
+			"account": menus.account_screen()
+			"pause": menus.pause()
+			"credits": menus.credits()
 			"lobby":
 				host_room("SHOT1", "ffa", 4)
 				menus.connecting("Opening a room")
@@ -751,6 +778,8 @@ func _register_events() -> void:
 			player.on_death(killer)
 			hud.set_death(killer.name if killer else "", wname if killer else ("a falling block" if k.weapon == "block" else "your own crayon"))
 		if killer == pl and victim != pl and pl:
+			if not match_.mode.get("training", false):
+				Achievements.on_pop(k.weapon, k.head, pl.pos.distance_to(victim.pos), pl.streak)
 			hud.hit("kill")
 			hud.eliminated(victim.name, pl.streak, k.head)
 			audio.kill_confirm(pl.streak)
@@ -866,6 +895,7 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 	var training: bool = def.get("training", false)
 	training_gun = ""
 	menus.training_mode = training
+	Achievements.match_started()
 	if seats == null:
 		var me := _make_player()
 		# roster: FFA = all fourteen; team modes = a random pick
@@ -1281,6 +1311,8 @@ func _revive(d: Actor, by: Actor) -> void:
 	d.last_damage_at = time  # no instant regen: the usual 6 s wait applies
 	d.respawn_at = -1
 	by.revives += 1
+	if by.is_player and not match_.mode.get("training", false):
+		Achievements.add("revives")
 	for w in d.weapons:
 		if w:
 			w.equip(time, 0.3)
@@ -1395,6 +1427,10 @@ func _end_match() -> void:
 	st.bestMatchKills = maxi(st.bestMatchKills, pl.kills)
 	st.playTimeSec += match_seconds
 	Settings.save_stats()
+	Achievements.on_match_end({"won": won, "mode": match_.mode.id, "map": map.id, "cls": pl.cls, "difficulty": difficulty,
+		"kills": pl.kills, "deaths": pl.deaths, "online": online()})
+	Epic.record_match({"pops": pl.kills, "headshots": pl.headshots, "wins": 1 if won else 0, "matches": 1, "revives": pl.revives,
+		"best_streak": pl.best_streak})
 	audio.fanfare(won)
 	if audio.music:
 		audio.music.set_intensity(0)

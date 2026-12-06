@@ -19,7 +19,7 @@ func _ready() -> void:
 	var s := _read()
 	var sess = s.session
 	if sess is String and sess != GUEST and s.users.has(sess):
-		_apply({"id": sess, "name": s.users[sess].name, "guest": false}, false)
+		_apply({"id": sess, "name": s.users[sess].name, "guest": false, "epic": s.users[sess].get("epic", false)}, false)
 
 
 func _read() -> Dictionary:
@@ -64,6 +64,7 @@ func _apply(a: Dictionary, notify := true, seed_from_current := false) -> void:
 		Settings.set_v("playerName", a.name)
 	Binds.load_binds()
 	Progress.use_profile(a.id)
+	Achievements.use_profile(a.id)
 	if notify:
 		switched.emit(a)
 
@@ -92,7 +93,7 @@ func register(name: String, password: String) -> String:
 func login(name: String, password: String) -> String:
 	var s := _read()
 	var id := name.strip_edges().to_lower()
-	if not s.users.has(id):
+	if not s.users.has(id) or s.users[id].get("epic", false):
 		return "No account with that name on this computer."
 	var u: Dictionary = s.users[id]
 	if _hash(password, u.salt, int(u.get("iter", ITER))) != u.hash:
@@ -101,6 +102,34 @@ func login(name: String, password: String) -> String:
 	_write(s)
 	_apply({"id": id, "name": u.name, "guest": false})
 	return ""
+
+
+## Signed in with Epic Games (Epic calls this): the profile "epic:<account id>" keeps this player's coins,
+## unlocks, stats and achievements. The first time, it starts from whatever was being played until now
+## (so a guest who signs in keeps their progress).
+func use_epic(account_id: String, display_name: String) -> void:
+	var s := _read()
+	var id := "epic:" + account_id
+	var fresh: bool = not s.users.has(id)
+	var u: Dictionary = s.users.get(id, {"created": Time.get_unix_time_from_system()})
+	u.name = display_name
+	u.epic = true
+	s.users[id] = u
+	s.session = id
+	_write(s)
+	if info.get("id", "") == id and not fresh:
+		if info.name != display_name:
+			info.name = display_name
+			Settings.set_v("playerName", display_name)
+			switched.emit(info)
+		return
+	# a brand-new Epic profile carries on from the guest / local account in use (never from another Epic player)
+	var carry: bool = fresh and not info.get("epic", false)
+	if carry:
+		Settings.copy_to_profile(id)
+		Progress.copy_to_profile(id)
+		Achievements.copy_to_profile(id)
+	_apply({"id": id, "name": display_name, "guest": false, "epic": true}, true, fresh and not carry)
 
 
 func play_as_guest() -> Dictionary:
@@ -119,5 +148,6 @@ func logout() -> void:
 func saved_names() -> Array:
 	var out := []
 	for u in _read().users.values():
-		out.append(u.name)
+		if not u.get("epic", false):
+			out.append(u.name)
 	return out

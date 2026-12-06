@@ -1,0 +1,25 @@
+id,name,description,xp,unlocked_icon,locked_icon
+first_pop,"First Pop","Pop your first toy.",10,first_pop.png,first_pop_locked.png
+pops_100,"Toy Breaker","Pop 100 toys.",30,pops_100.png,pops_100_locked.png
+pops_1000,"Toybox Terror","Pop 1,000 toys.",80,pops_1000.png,pops_1000_locked.png
+headshots_50,"Button Eyes","Pop 50 toys with headshots.",40,headshots_50.png,headshots_50_locked.png
+streak_5,"On a Roll","Pop 5 toys in a row without being popped.",20,streak_5.png,streak_5_locked.png
+streak_10,"Unstoppable","Pop 10 toys in a row without being popped.",50,streak_10.png,streak_10_locked.png
+first_win,"Top of the Toybox","Win a match.",20,first_win.png,first_win_locked.png
+wins_25,"Playroom Champion","Win 25 matches.",60,wins_25.png,wins_25_locked.png
+hard_win,"Grown-Up Mode","Win a match on Hard.",50,hard_win.png,hard_win_locked.png
+all_modes,"Every Game in the Box","Win a match in Free-for-All, Team Deathmatch, Toy Box Takeover and Conquest.",70,all_modes.png,all_modes_locked.png
+all_maps,"Grand Tour","Finish a match on every map.",40,all_maps.png,all_maps_locked.png
+all_classes,"Dress-Up Box","Finish a match as a Light, a Medium and a Heavy.",30,all_classes.png,all_classes_locked.png
+untouchable,"Untouchable","Win a match with at least 5 pops without being popped once.",70,untouchable.png,untouchable_locked.png
+medic,"Patch-Up Pal","Revive 25 teammates.",40,medic.png,medic_locked.png
+melee_25,"Close Quarters","Pop 25 toys with a melee weapon.",40,melee_25.png,melee_25_locked.png
+gadgets_10,"Gadgeteer","Pop 10 toys with gadgets.",30,gadgets_10.png,gadgets_10_locked.png
+iron_reflect,"Bounce It Back","Pop a toy with its own hit while Iron Hide is up.",40,iron_reflect.png,iron_reflect_locked.png
+harpoon_20,"Reeled In","Pop 20 toys with the Harpooner.",40,harpoon_20.png,harpoon_20_locked.png
+long_shot,"Long Shot","Pop a toy with a headshot from 50 m away or more.",50,long_shot.png,long_shot_locked.png
+zips_50,"Cable Car","Ride 50 ziplines.",30,zips_50.png,zips_50_locked.png
+all_blasters,"Collector","Unlock every blaster.",60,all_blasters.png,all_blasters_locked.png
+coins_10000,"Piggy Bank","Earn 10,000 coins.",40,coins_10000.png,coins_10000_locked.png
+online_match,"Playdate","Finish an online match.",30,online_match.png,online_match_locked.png
+matches_50,"Regular","Play 50 matches.",30,matches_50.png,matches_50_locked.png

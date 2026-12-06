@@ -1,6 +1,7 @@
 class_name UI
-## Shared look for every screen (port of src/ui/styles.css): "toy packaging" — grape cardboard backers, clear
-## blister windows, sticker buttons. Sizes are written in the original's CSS pixels; screens scale them.
+## Shared look for every screen. 2.0 Beta 8 "lobby" look: dark ink panels, slanted sunny buttons and tabs, big
+## outlined display type (the toy colours and fonts of the original, laid out like a modern hero-shooter lobby).
+## Sizes are written in the original's CSS pixels; screens scale them.
 
 const GRAPE := Color("#2b1b4d")
 const GRAPE2 := Color("#3d2a6b")
@@ -50,15 +51,22 @@ static func sb(bg: Color, radius := 0, border := 0, border_col := Color.TRANSPAR
 
 
 static func card_style(pad := Vector4(32, 28, 32, 28)) -> StyleBoxFlat:
-	var s := sb(Color("#34235c"), 28, 4, Color("#4b3685"), pad)
+	var s := sb(Color(INK, 0.9), 8, 2, Color(1, 1, 1, 0.1), pad)
 	s.shadow_color = Color(0, 0, 0, 0.45)
 	s.shadow_size = 24
 	s.shadow_offset = Vector2(0, 12)
 	return s
 
 
-static func blister_style(pad := Vector4(16, 14, 16, 14), radius := 22) -> StyleBoxFlat:
-	return sb(Color(1, 1, 1, 0.09), radius, 2, Color(1, 1, 1, 0.28), pad)
+static func blister_style(pad := Vector4(16, 14, 16, 14), radius := 6) -> StyleBoxFlat:
+	return sb(Color(INK, 0.82), radius, 1, Color(1, 1, 1, 0.12), pad)
+
+
+## A slanted box (the lobby's buttons and tabs lean forward like a speed stripe).
+static func slant(bg: Color, lean := 0.22, border := 0, border_col := Color.TRANSPARENT, pad := Vector4(0, 0, 0, 0), radius := 4) -> StyleBoxFlat:
+	var s := sb(bg, radius, border, border_col, pad)
+	s.skew = Vector2(lean, 0)
+	return s
 
 
 static func panel(style: StyleBox) -> PanelContainer:
@@ -90,10 +98,12 @@ static func label(text: String, font: Font = null, size := 17, color := PAPER, s
 
 
 static func title(text: String, size := 44) -> Label:
-	var l := label(text, DISPLAY, size, SUN)
-	l.add_theme_color_override("font_shadow_color", ORANGE)
-	l.add_theme_constant_override("shadow_offset_x", 0)
-	l.add_theme_constant_override("shadow_offset_y", 3)
+	var l := label(text.to_upper(), DISPLAY, size, SUN)
+	l.add_theme_color_override("font_outline_color", INK)
+	l.add_theme_constant_override("outline_size", 8)
+	l.add_theme_color_override("font_shadow_color", Color(ORANGE, 0.9))
+	l.add_theme_constant_override("shadow_offset_x", 3)
+	l.add_theme_constant_override("shadow_offset_y", 4)
 	return l
 
 
@@ -140,65 +150,58 @@ static func hexs(c: Color) -> String:
 
 
 ## Sticker button. kind: "" (paper), "primary" (orange), "ghost" (outline). small = the CSS .btn.small size.
+## Slanted button. kind: "" (dark panel), "primary" (sunny yellow), "ghost" (outline). small = the compact size.
 static func btn(text: String, kind := "", small := false, cb := Callable()) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = text.to_upper()
 	b.focus_mode = Control.FOCUS_ALL
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER if small else HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_override("font", DISPLAY)
 	b.add_theme_font_size_override("font_size", 20 if small else 30)
-	var pad := Vector4(16, 9, 16, 6) if small else Vector4(22, 12, 22, 8)
-	var r := 18
+	var pad := Vector4(20, 9, 20, 6) if small else Vector4(28, 12, 28, 8)
+	var lean := 0.22
 	var normal: StyleBoxFlat
 	var hover: StyleBoxFlat
-	var fc := INK
+	var fc := PAPER
 	var fh := INK
 	match kind:
 		"primary":
-			normal = sb(ORANGE, r, 0, Color.TRANSPARENT, pad)
-			normal.shadow_color = Color("#b3500c")
-			hover = sb(Color("#ff8f3d"), r, 0, Color.TRANSPARENT, pad)
-			hover.shadow_color = Color("#b3500c")
-			fc = Color.WHITE
-			fh = Color.WHITE
+			normal = slant(SUN, lean, 0, Color.TRANSPARENT, pad)
+			hover = slant(Color.WHITE, lean, 0, Color.TRANSPARENT, pad)
+			fc = INK
 		"ghost":
-			normal = sb(Color(0, 0, 0, 0), r, 3, Color(1, 1, 1, 0.35), pad)
-			hover = sb(Color(1, 1, 1, 0.12), r, 3, SUN, pad)
-			fc = PAPER
-			fh = SUN
+			normal = slant(Color(INK, 0.35), lean, 2, Color(1, 1, 1, 0.4), pad)
+			hover = slant(PAPER, lean, 2, PAPER, pad)
 		_:
-			normal = sb(PAPER, r, 0, Color.TRANSPARENT, pad)
-			normal.shadow_color = Color("#c9b9a0")
-			hover = sb(SUN, r, 0, Color.TRANSPARENT, pad)
-			hover.shadow_color = Color("#d39a00")
+			normal = slant(Color(INK, 0.78), lean, 2, Color(1, 1, 1, 0.16), pad)
+			hover = slant(PAPER, lean, 2, PAPER, pad)
 	if kind != "ghost":
-		normal.shadow_size = 1
-		normal.shadow_offset = Vector2(0, 6)
-		hover.shadow_size = 1
-		hover.shadow_offset = Vector2(0, 8)
-	var pressed: StyleBoxFlat = normal.duplicate()
-	pressed.shadow_offset = Vector2(0, 2)
+		for st in [normal, hover]:
+			st.shadow_color = Color(0, 0, 0, 0.5)
+			st.shadow_size = 1
+			st.shadow_offset = Vector2(5, 5)
+	var pressed: StyleBoxFlat = hover.duplicate()
+	pressed.shadow_offset = Vector2(1, 1)
 	var disabled: StyleBoxFlat = normal.duplicate()
-	disabled.bg_color.a *= 0.5
+	disabled.bg_color.a *= 0.4
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
-	b.add_theme_stylebox_override("focus", _focus_ring(r))
+	b.add_theme_stylebox_override("focus", _focus_ring(4, lean))
 	b.add_theme_stylebox_override("pressed", pressed)
-	b.add_theme_stylebox_override("hover_pressed", hover)
+	b.add_theme_stylebox_override("hover_pressed", pressed)
 	b.add_theme_stylebox_override("disabled", disabled)
 	for k in ["font_color", "font_focus_color"]:
 		b.add_theme_color_override(k, fc)
 	for k in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(k, fh)
-	if kind == "primary":
-		b.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.2))
-		b.add_theme_constant_override("shadow_offset_y", 2)
+	b.add_theme_color_override("font_disabled_color", Color(fc, 0.5))
 	_wire(b, cb)
 	return b
 
 
-static func _focus_ring(r: int) -> StyleBoxFlat:
-	var f := sb(Color(0, 0, 0, 0), r + 3, 4, SUN)
+static func _focus_ring(r: int, lean := 0.0) -> StyleBoxFlat:
+	var f := sb(Color(0, 0, 0, 0), mini(r + 3, 8), 4, SUN)
+	f.skew = Vector2(lean, 0)
 	f.expand_margin_left = 3
 	f.expand_margin_right = 3
 	f.expand_margin_top = 3
@@ -225,22 +228,22 @@ static func choice(title_text: String, desc: String, chosen: bool, cb := Callabl
 	b.custom_minimum_size = Vector2(140, 0)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var pad := Vector4(14, 12, 14, 12)
-	var n := sb(Color(1, 1, 1, 0.06), 18, 3, Color(1, 1, 1, 0.25), pad)
-	var on := sb(Color(1, 210 / 255.0, 63 / 255.0, 0.16), 18, 3, SUN, pad)
+	var n := sb(Color(INK, 0.84), 6, 2, Color(1, 1, 1, 0.12), pad)
+	var on := sb(Color(INK.lerp(SUN, 0.14), 0.95), 6, 3, SUN, pad)
 	var st := on if chosen else n
 	b.add_theme_stylebox_override("normal", st)
-	b.add_theme_stylebox_override("hover", on if chosen else sb(Color(1, 1, 1, 0.12), 18, 3, Color(1, 1, 1, 0.35), pad))
+	b.add_theme_stylebox_override("hover", on if chosen else sb(Color(GRAPE3, 0.96), 6, 2, Color(1, 1, 1, 0.5), pad))
 	b.add_theme_stylebox_override("pressed", st)
-	b.add_theme_stylebox_override("focus", _focus_ring(18))
+	b.add_theme_stylebox_override("focus", _focus_ring(6))
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 2)
-	v.add_child(label(title_text, DISPLAY, title_size))
+	v.add_child(label(title_text.to_upper(), DISPLAY, title_size, SUN if chosen else PAPER))
 	if desc != "":
 		var dl := para(desc, desc_size, 0.82)
 		v.add_child(dl)
 	if tag != "":
-		var t := panel(sb(Color(1, 1, 1, 0.14), 99, 0, Color.TRANSPARENT, Vector4(8, 2, 8, 2)))
+		var t := panel(slant(Color(1, 1, 1, 0.16), 0.22, 0, Color.TRANSPARENT, Vector4(10, 2, 10, 2), 2))
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		t.add_child(label(tag, BODY, 12))
 		t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -285,12 +288,12 @@ static func chip(text: String, chosen := false, cb := Callable(), size := 14) ->
 	b.add_theme_font_override("font", BODY)
 	b.add_theme_font_size_override("font_size", size)
 	var pad := Vector4(11, 5, 11, 5)
-	var n := sb(Color(1, 1, 1, 0.08), 999, 2, Color(1, 1, 1, 0.25), pad)
-	var on := sb(Color(1, 210 / 255.0, 63 / 255.0, 0.2), 999, 2, SUN, pad)
+	var n := slant(Color(INK, 0.6), 0.22, 2, Color(1, 1, 1, 0.22), pad, 3)
+	var on := slant(Color(SUN.r, SUN.g, SUN.b, 0.22), 0.22, 2, SUN, pad, 3)
 	b.add_theme_stylebox_override("normal", on if chosen else n)
 	b.add_theme_stylebox_override("hover", on)
 	b.add_theme_stylebox_override("pressed", on)
-	b.add_theme_stylebox_override("focus", _focus_ring(18))
+	b.add_theme_stylebox_override("focus", _focus_ring(3, 0.22))
 	b.add_theme_color_override("font_color", PAPER)
 	b.add_theme_color_override("font_hover_color", PAPER)
 	_wire(b, cb)
@@ -368,15 +371,15 @@ static func line_edit(placeholder := "", secret := false, max_len := 14) -> Line
 	e.add_theme_font_size_override("font_size", 18)
 	e.add_theme_color_override("font_color", PAPER)
 	e.add_theme_color_override("font_placeholder_color", Color(PAPER, 0.4))
-	e.add_theme_stylebox_override("normal", sb(Color(0, 0, 0, 0.25), 12, 3, Color(1, 1, 1, 0.25), Vector4(12, 8, 12, 8)))
-	e.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0.25), 12, 3, SUN, Vector4(12, 8, 12, 8)))
+	e.add_theme_stylebox_override("normal", sb(Color(0, 0, 0, 0.35), 4, 2, Color(1, 1, 1, 0.25), Vector4(12, 8, 12, 8)))
+	e.add_theme_stylebox_override("focus", sb(Color(0, 0, 0, 0.35), 4, 2, SUN, Vector4(12, 8, 12, 8)))
 	return e
 
 
 ## Full-screen dim backdrop (.screen.dim)
 static func dim_backdrop() -> ColorRect:
 	var c := ColorRect.new()
-	c.color = Color(26 / 255.0, 16 / 255.0, 48 / 255.0, 0.65)
+	c.color = Color(INK, 0.72)
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_STOP
 	return c

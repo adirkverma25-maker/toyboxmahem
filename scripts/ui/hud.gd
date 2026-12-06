@@ -114,14 +114,24 @@ func _init() -> void:
 		dirs.append({"from": Vector3.ZERO, "life": 0.0, "ang": 0.0})
 
 
-static func _dark(alpha: float, radius := 14, pad := Vector4(12, 6, 12, 6)) -> StyleBoxFlat:
-	return UI.sb(Color(43 / 255.0, 27 / 255.0, 77 / 255.0, alpha), radius, 0, Color.TRANSPARENT, pad)
+## The HUD's panels: dark ink, square-ish corners, optionally leaning like the lobby's buttons.
+static func _dark(alpha: float, radius := 4, pad := Vector4(12, 6, 12, 6), lean := 0.0) -> StyleBoxFlat:
+	var st := UI.sb(Color(UI.INK, alpha), mini(radius, 6), 0, Color.TRANSPARENT, pad)
+	st.skew = Vector2(lean, 0)
+	return st
+
+
+## Big outlined display text (scores, ammo, banners).
+static func _outline(l: Label, size := 6) -> Label:
+	l.add_theme_color_override("font_outline_color", UI.INK)
+	l.add_theme_constant_override("outline_size", size)
+	return l
 
 
 func _chip() -> Dictionary:
-	var p := UI.panel(_dark(0.65))
+	var p := UI.panel(_dark(0.78, 4, Vector4(18, 6, 18, 6), 0.2))
 	var v := UI.vbox(0)
-	var big := UI.label("0", UI.DISPLAY, 24, UI.PAPER, true)
+	var big := _outline(UI.label("0", UI.DISPLAY, 26, UI.PAPER, true))
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var small := UI.label("You", UI.BODY, 15, UI.PAPER, true)
 	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -154,8 +164,8 @@ func _build_panels() -> void:
 	my_chip = _chip()
 	lead_chip = _chip()
 	third_chip = _chip()
-	timer_panel = UI.panel(UI.sb(Color(43 / 255.0, 27 / 255.0, 77 / 255.0, 0.78), 16, 3, Color(1, 1, 1, 0.2), Vector4(18, 8, 18, 3)))
-	timer_label = UI.label("10:00", UI.DISPLAY, 30, UI.PAPER, true)
+	timer_panel = UI.panel(UI.slant(Color(UI.INK, 0.88), 0.2, 2, Color(1, 1, 1, 0.25), Vector4(20, 8, 20, 3)))
+	timer_label = _outline(UI.label("10:00", UI.DISPLAY, 32, UI.SUN, true))
 	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	timer_label.custom_minimum_size.x = 68
 	timer_panel.add_child(timer_label)
@@ -168,7 +178,7 @@ func _build_panels() -> void:
 	panels.add_child(top_row)
 	_anchor(top_row, Control.PRESET_CENTER_TOP, 0, 14)
 	# mini scoreboard
-	mini.add_theme_stylebox_override("panel", _dark(0.62, 16, Vector4(10, 8, 10, 8)))
+	mini.add_theme_stylebox_override("panel", _dark(0.72, 4, Vector4(10, 8, 10, 8)))
 	mini.custom_minimum_size.x = 230
 	mini_box.add_theme_constant_override("separation", 1)
 	mini.add_child(mini_box)
@@ -188,7 +198,9 @@ func _build_panels() -> void:
 	sh_bar.fill_a = Color("#38bdf8")
 	sh_bar.fill_b = Color("#a5f3fc")
 	sh_bar.text_size = 12
-	hp_bar.custom_minimum_size = Vector2(330, 22)
+	sh_bar.lean = 0.45
+	hp_bar.custom_minimum_size = Vector2(330, 26)
+	hp_bar.lean = 0.45
 	vitals.add_child(buffs_row)
 	vitals.add_child(sh_bar)
 	vitals.add_child(hp_bar)
@@ -197,12 +209,12 @@ func _build_panels() -> void:
 	# weapon
 	weapon_box.alignment = BoxContainer.ALIGNMENT_END
 	weapon_box.add_theme_constant_override("separation", 0)
-	w_name = UI.label("", UI.DISPLAY, 22, UI.PAPER, true)
+	w_name = _outline(UI.label("", UI.DISPLAY, 24, UI.SUN, true))
 	w_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var ammo := UI.hbox(6)
 	ammo.alignment = BoxContainer.ALIGNMENT_END
-	w_mag = UI.label("", UI.DISPLAY, 58, UI.PAPER, true)
-	w_res = UI.label("", UI.DISPLAY, 26, Color(UI.PAPER, 0.7), true)
+	w_mag = _outline(UI.label("", UI.DISPLAY, 64, UI.PAPER, true), 10)
+	w_res = _outline(UI.label("", UI.DISPLAY, 28, Color(UI.PAPER, 0.75), true))
 	w_res.size_flags_vertical = Control.SIZE_SHRINK_END
 	ammo.add_child(w_mag)
 	ammo.add_child(w_res)
@@ -238,7 +250,7 @@ func _build_panels() -> void:
 	panels.add_child(abil_row)
 	_anchor(abil_row, Control.PRESET_CENTER_BOTTOM, 0, -18)
 	# interact prompt
-	prompt.add_theme_stylebox_override("panel", _dark(0.8, 14, Vector4(16, 6, 16, 6)))
+	prompt.add_theme_stylebox_override("panel", _dark(0.85, 4, Vector4(20, 6, 20, 6), 0.2))
 	prompt_label = UI.label("", UI.BODY, 17, UI.PAPER, true)
 	prompt.add_child(prompt_label)
 	panels.add_child(prompt)
@@ -247,7 +259,7 @@ func _build_panels() -> void:
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	panels.add_child(center)
 	# announcements
-	announce_label = UI.label("", UI.DISPLAY, 46, UI.SUN)
+	announce_label = _outline(UI.label("", UI.DISPLAY, 50, UI.SUN), 10)
 	announce_label.add_theme_color_override("font_shadow_color", UI.ORANGE)
 	announce_label.add_theme_constant_override("shadow_offset_y", 4)
 	announce_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -258,7 +270,7 @@ func _build_panels() -> void:
 	announce_box.add_child(announce_sub)
 	announce_box.visible = false
 	panels.add_child(announce_box)
-	countdown_label = UI.label("3", UI.DISPLAY, 140, UI.SUN)
+	countdown_label = _outline(UI.label("3", UI.DISPLAY, 140, UI.SUN), 14)
 	countdown_label.add_theme_color_override("font_shadow_color", UI.ORANGE)
 	countdown_label.add_theme_constant_override("shadow_offset_y", 8)
 	countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -282,7 +294,7 @@ func _build_panels() -> void:
 	death_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var dv := UI.vbox(2)
 	dv.alignment = BoxContainer.ALIGNMENT_CENTER
-	death_title = UI.label("Popped!", UI.DISPLAY, 52, UI.PINK)
+	death_title = _outline(UI.label("POPPED!", UI.DISPLAY, 64, UI.PINK), 10)
 	death_title.add_theme_color_override("font_shadow_color", Color("#7a1f3d"))
 	death_title.add_theme_constant_override("shadow_offset_y", 4)
 	death_by = UI.label("", UI.BODY, 20, UI.PAPER, true)
@@ -355,7 +367,7 @@ func set_mode(m: Match) -> void:
 	third_chip.panel.visible = m.team_count() == 3
 	for c in [my_chip, lead_chip, third_chip]:
 		c.meter.visible = teams_mode
-		var st: StyleBoxFlat = _dark(0.65)
+		var st: StyleBoxFlat = _dark(0.78, 4, Vector4(18, 6, 18, 6), 0.2)
 		if teams_mode:
 			st.set_border_width_all(3)
 		c.panel.add_theme_stylebox_override("panel", st)
@@ -433,7 +445,7 @@ static func name_color(a: Actor) -> String:
 
 
 func kill_feed(killer, victim: Actor, weapon: String, head: bool, mine: bool) -> void:
-	var row := UI.panel(UI.sb(Color(1, 122 / 255.0, 26 / 255.0, 0.75) if mine else Color(43 / 255.0, 27 / 255.0, 77 / 255.0, 0.7), 12, 0, Color.TRANSPARENT, Vector4(12, 4, 12, 4)))
+	var row := UI.panel(UI.slant(Color(UI.ORANGE, 0.85) if mine else Color(UI.INK, 0.78), 0.2, 0, Color.TRANSPARENT, Vector4(16, 4, 16, 4), 3))
 	var kn := "[color=%s]%s[/color]" % [name_color(killer), UI.esc(killer.name)] if killer else ""
 	var w := "[bgcolor=#ffffff2e] %s%s [/bgcolor]" % [UI.d(UI.esc(weapon), 13), " [color=#ffd23f]★[/color]" if head else ""]
 	row.add_child(UI.rich("%s  %s  [color=%s]%s[/color]" % [kn, w, name_color(victim), UI.esc(victim.name)], 15, null, true))
@@ -909,7 +921,7 @@ func _fill_slots(a: Actor, gleft: int) -> void:
 		if names[i] == "":
 			continue
 		var on: bool = i == a.hand
-		var sp := UI.panel(UI.sb(Color(1, 210 / 255.0, 63 / 255.0, 0.3) if on else Color(43 / 255.0, 27 / 255.0, 77 / 255.0, 0.6), 10, 0, Color.TRANSPARENT, Vector4(9, 3, 9, 3)))
+		var sp := UI.panel(UI.slant(Color(UI.INK.lerp(UI.SUN, 0.3), 0.9) if on else Color(UI.INK, 0.65), 0.2, 2 if on else 0, UI.SUN, Vector4(12, 3, 12, 3), 3))
 		sp.modulate.a = 1.0 if on else 0.65
 		var kk := GInput.action_name(acts[i], true)
 		kk = "" if kk == "unbound" or GInput.using_pad else kk
@@ -1033,11 +1045,44 @@ class Bar extends Control:
 	var radius := 12
 	var fill_a := Color("#22c55e")
 	var fill_b := Color("#86efac")
+	## > 0: draw as a forward-leaning parallelogram (the lobby look); top edge shifts by lean x height
+	var lean := 0.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	## A strip from x0 to x1 (unslanted coordinates) between heights y0 and y1, leaning forward.
+	func _para(x0: float, x1: float, y0: float, y1: float) -> PackedVector2Array:
+		var h := size.y
+		return PackedVector2Array([Vector2(x0 + lean * (h - y0), y0), Vector2(x1 + lean * (h - y0), y0), Vector2(x1 + lean * (h - y1), y1), Vector2(x0 + lean * (h - y1), y1)])
+
+	func _draw_slanted() -> void:
+		var h := size.y
+		var w := size.x - lean * h
+		var b := float(border)
+		draw_colored_polygon(_para(0, w, 0, h), bg)
+		var iw := w - 2 * b
+		if ghost > frac + 0.001:
+			draw_colored_polygon(_para(b, b + iw * clampf(ghost, 0, 1), b, h - b), Color(1, 1, 1, 0.55))
+		var f := clampf(frac, 0, 1)
+		if iw * f > 1:
+			var c1 := fill_a.lerp(fill_b, f)
+			draw_polygon(_para(b, b + iw * f, b, h - b), PackedColorArray([fill_a, c1, c1, fill_a]))
+			draw_colored_polygon(_para(b, b + iw * f, b, b + 2), Color(1, 1, 1, 0.35))
+		var edge := _para(0, w, 0, h)
+		edge.append(edge[0])
+		draw_polyline(edge, Color(1, 1, 1, 0.25), 2.0)
+		if text != "":
+			var fnt: Font = UI.DISPLAY
+			var ts := fnt.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size)
+			var pos := Vector2(w - 6 - ts.x, h / 2 + ts.y * 0.32)
+			draw_string_outline(fnt, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, 4, UI.INK)
+			draw_string(fnt, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, UI.PAPER)
+
 	func _draw() -> void:
+		if lean > 0.0:
+			_draw_slanted()
+			return
 		var r := Rect2(Vector2.ZERO, size)
 		var rad := minf(radius, size.y / 2)
 		draw_style_box(UI.sb(bg, int(rad), border, Color(1, 1, 1, 0.22)), r)

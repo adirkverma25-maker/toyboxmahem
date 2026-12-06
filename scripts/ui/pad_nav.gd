@@ -93,6 +93,11 @@ func update(now: float) -> void:
 		hooks.back.call()
 	if input.pad_pressed(GInput.PAD.MENU):
 		hooks.start.call()
+	if hooks.has("tab"):
+		if input.pad_pressed(GInput.PAD.LB):
+			hooks.tab.call(-1)
+		elif input.pad_pressed(GInput.PAD.RB):
+			hooks.tab.call(1)
 
 
 func _step(d: String, cur: Control) -> void:
