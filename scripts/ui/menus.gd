@@ -1919,9 +1919,9 @@ func credits() -> void:
 	current = "credits"
 	var v := _settings_page("credits", "main")
 	v.add_child(UI.title("Credits", 44))
-	v.add_child(UI.para("Toybox Mayhem is an original game. Every toy, room prop, weapon model, sound effect and music track is generated in code at runtime. The real-world surface scans come from Poly Haven (CC0)."))
+	v.add_child(UI.para("Toybox Mayhem is an original game. Every toy, room prop, weapon model and sound effect is generated in code at runtime. The real-world surface scans come from Poly Haven (CC0). The music is CC0 (public domain) from FreePD and OpenGameArt."))
 	var g := UI.grid(2, 26, 6)
-	for row in [["Engine", "Godot 4.7"], ["Physics and character movement", "Jolt Physics"], ["Language", "GDScript"], ["Sound and music", "synthesized in code"], ["Fonts", "Luckiest Guy, Baloo 2 (OFL)"], ["Surface textures", "Poly Haven (CC0)"], ["Online services", "Epic Online Services, via EOSG (MIT)"]]:
+	for row in [["Engine", "Godot 4.7"], ["Physics and character movement", "Jolt Physics"], ["Language", "GDScript"], ["Sound effects", "synthesized in code"], ["Music", "FreePD.com (Kevin MacLeod and others) and OpenGameArt (tricksntraps, srg774), all CC0"], ["Fonts", "Luckiest Guy, Baloo 2 (OFL)"], ["Surface textures", "Poly Haven (CC0)"], ["Online services", "Epic Online Services, via EOSG (MIT)"]]:
 		var a := UI.label(row[0], UI.BODY, 17)
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var b := UI.label(row[1], UI.BOLD, 17)
