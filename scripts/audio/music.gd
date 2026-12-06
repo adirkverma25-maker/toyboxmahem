@@ -1,28 +1,46 @@
 class_name Music
 extends Node
-## Music: recorded tracks (CC0, see assets/music/CREDITS.md) on the "Music" bus, crossfaded by two players.
-## Same calls as the old procedural engine: set_intensity(0 menu / 1 match / 2 late / 3 final moments),
-## start(), stop(), new_song() (next match track). A track that ends rolls into the next one of the same set.
+## Music: recorded tracks on the "Music" bus, crossfaded by two players. Each place in the game has a folder
+## under assets/music/ and plays the tracks in it (shuffled; a track that ends rolls into the next one):
+##   menu      the lobby (main menu), sign-in, account
+##   select    the game picker (Play), online / friends lobby
+##   loadout   Loadout
+##   settings  Settings, Controls, Credits
+##   career    Career + achievements
+##   results   the results screen after a match
+##   match     during a match
+##   final     the last moments of a match (last 30 s / someone about to win); stays on until the match ends
+## An empty folder falls back: select / loadout / settings / career / results -> menu, final -> match.
+## Drop .mp3 / .ogg / .wav in a folder, then `sh tools/music.sh` loudness-matches them (see assets/music/CREDITS.md).
+## Same calls as before: set_intensity (0 = out of a match, 1-2 match, 3 final), start, stop, new_song;
+## the menus call set_screen(Menus.current) every frame (only used out of a match).
 
 const DIR := "res://assets/music/"
-const MENU := ["menu_city_sunshine", "menu_fresh_focus"]
-const MATCH := ["match_hit_n_smash", "match_behind_enemy_lines", "match_high_energy", "match_ascend",
-		"match_video_game_blockbuster", "match_release_the_hybrids"]
-const FINAL := ["final_epic_boss_battle"]
-## Player volume (dB) per set; the files are loudness-matched (menu -16, match -14, final -13 LUFS).
-const LEVEL := {"menu": -5.0, "match": -7.0, "final": -6.0}
+const SLOTS := ["menu", "select", "loadout", "settings", "career", "results", "match", "final"]
+const FALLBACK := {"select": "menu", "loadout": "menu", "settings": "menu", "career": "menu", "results": "menu", "final": "match"}
+## Menus.current -> slot. Screens not listed (loading, in-match screens) keep what's playing.
+const SCREENS := {
+	"main": "menu", "account": "menu", "login": "menu", "epic": "menu",
+	"play": "select", "online": "select", "connecting": "select", "lobby": "select",
+	"collection": "loadout", "settings": "settings", "controls": "settings", "credits": "settings",
+	"career": "career", "results": "results",
+}
+const LEVEL := -7.0  # player volume (dB); the files are matched to -14 LUFS
+const FINAL_BOOST := 1.0
 const LATE_BOOST := 1.5  # dB on top of a match track at intensity 2
 const FADE := 1.8  # seconds
 
 var intensity := 0
+var screen := "main"
 var _playing := false
-var _set := ""  # menu / match / final: what's playing now
+var _set := ""  # the folder playing now (after fallback)
 var _track := ""
-var _order := {}  # set -> shuffled names
-var _pos := {}  # set -> index in _order
+var _files := {}  # slot -> shuffled paths
+var _pos := {}  # slot -> index in _files
+var _resume := {}  # slot -> [path, seconds]: going back to a screen carries on where it was
 var _players: Array[AudioStreamPlayer] = []
 var _active := 0
-var _gain := [0.0, 0.0]  # linear fade per player
+var _gain := [0.0, 0.0]
 var _goal := [0.0, 0.0]
 var _cache := {}
 
@@ -35,15 +53,32 @@ func _init() -> void:
 		p.volume_db = -80.0
 		add_child(p)
 		_players.append(p)
-	for s in ["menu", "match", "final"]:
-		var names: Array = (_list(s) as Array).duplicate()
-		names.shuffle()
-		_order[s] = names
+	for s in SLOTS:
+		var list := tracks_in(s)
+		list.shuffle()
+		_files[s] = list
 		_pos[s] = 0
 
 
-static func _list(s: String) -> Array:
-	return MENU if s == "menu" else (FINAL if s == "final" else MATCH)
+## Every track in a slot's folder (works in exported builds too: list_directory sees imported files).
+static func tracks_in(slot: String) -> Array:
+	var out := []
+	var d := DIR + slot + "/"
+	if not DirAccess.dir_exists_absolute(d):
+		return out
+	for f in ResourceLoader.list_directory(d):
+		if f.get_extension().to_lower() in ["ogg", "mp3", "wav"]:
+			out.append(d + f)
+	out.sort()
+	return out
+
+
+## The folder that actually plays for a slot (an empty one falls back).
+func resolve(slot: String) -> String:
+	var s := slot
+	while (_files.get(s, []) as Array).is_empty() and FALLBACK.has(s):
+		s = FALLBACK[s]
+	return s
 
 
 func set_intensity(level: int) -> void:
@@ -52,11 +87,21 @@ func set_intensity(level: int) -> void:
 	if not _playing:
 		return
 	if level == 0:
-		_go("menu")
+		if SCREENS.has(screen):  # otherwise wait for the menus to open a screen (set_screen)
+			_go(SCREENS[screen])
 	elif level == 3:
 		_go("final")
-	elif _set != "final" or was == 0:  # once the final track is on it plays out the match
+	elif _set != resolve("final") or was == 0:  # once the final track is on it plays out the match
 		_go("match")
+
+
+## Which menu screen is showing (Menus.current); picks that screen's music when out of a match.
+func set_screen(s: String) -> void:
+	if s == screen:
+		return
+	screen = s
+	if _playing and intensity == 0 and SCREENS.has(s):
+		_go(SCREENS[s])
 
 
 func start() -> void:
@@ -74,25 +119,49 @@ func stop() -> void:
 
 ## Next match track (a new match starts).
 func new_song() -> void:
-	_pos["match"] = (int(_pos["match"]) + 1) % (_order["match"] as Array).size()
+	var n := (_files["match"] as Array).size()
+	if n:
+		_pos["match"] = (int(_pos["match"]) + 1) % n
+	_resume.erase("match")
+	_resume.erase("final")
 	if _set == "match":
 		_set = ""
 
 
-## Crossfade to the current track of set `s` (no-op if it's already playing).
-func _go(s: String) -> void:
+## Crossfade to slot `slot` (after fallback; nothing happens if that folder is already playing).
+func _go(slot: String) -> void:
+	var s := resolve(slot)
 	if s == _set:
 		return
+	var p := _players[_active]
+	if _set != "" and p.playing and _track != "":
+		_resume[_set] = [_track, p.get_playback_position()]
 	_set = s
-	var names: Array = _order[s]
-	_play(names[int(_pos[s]) % names.size()])
+	var names: Array = _files.get(s, [])
+	if names.is_empty():
+		_fade_out()
+		return
+	var at := 0.0
+	var path: String = names[int(_pos[s]) % names.size()]
+	if _resume.has(s):
+		path = _resume[s][0]
+		at = _resume[s][1]
+		_resume.erase(s)
+	_play(path, at)
 
 
-func _play(track: String) -> void:
-	var st := _stream(track)
+func _fade_out() -> void:
+	_goal[_active] = 0.0
+	_track = ""
+
+
+func _play(path: String, at := 0.0) -> void:
+	var st := _stream(path)
 	if st == null:
 		return
-	_track = track
+	if at > st.get_length() - FADE * 2:
+		at = 0.0
+	_track = path
 	_goal[_active] = 0.0
 	_active = 1 - _active
 	var p := _players[_active]
@@ -100,24 +169,28 @@ func _play(track: String) -> void:
 	_gain[_active] = 0.0
 	_goal[_active] = 1.0
 	p.volume_db = -80.0
-	p.play()
+	p.play(at)
 	if Engine.has_meta("dev_noinput"):
-		print("[music] %s (%s, %.0f s)" % [track, _set, st.get_length()])
+		print("[music] %s (%s, %.0f s)" % [path.get_file(), _set, st.get_length()])
 
 
-func _stream(track: String) -> AudioStream:
-	if not _cache.has(track):
-		var st = load(DIR + track + ".ogg")
-		if st is AudioStreamOggVorbis:
-			(st as AudioStreamOggVorbis).loop = false
-		_cache[track] = st
-	return _cache[track]
+func _stream(path: String) -> AudioStream:
+	if not _cache.has(path):
+		var st = load(path)
+		if st is AudioStream and "loop" in st:
+			st.set("loop", false)
+		_cache[path] = st
+	return _cache[path]
 
 
 func _process(dt: float) -> void:
 	Prof.begin("music")
 	var step := dt / FADE
-	var level: float = LEVEL.get(_set, -6.0) + (LATE_BOOST if intensity == 2 and _set == "match" else 0.0)
+	var level := LEVEL
+	if _set == "final":
+		level += FINAL_BOOST
+	elif _set == "match" and intensity == 2:
+		level += LATE_BOOST
 	for i in 2:
 		var p := _players[i]
 		_gain[i] = move_toward(_gain[i], _goal[i], step)
@@ -126,10 +199,10 @@ func _process(dt: float) -> void:
 				p.stop()
 			continue
 		p.volume_db = level + linear_to_db(_gain[i])
-	# roll into the next track of the set before this one runs out
+	# roll into the next track of the folder before this one runs out
 	var a := _players[_active]
-	if _playing and _set != "" and a.stream and (not a.playing or a.get_playback_position() > a.stream.get_length() - FADE):
-		var names: Array = _order[_set]
+	if _playing and _track != "" and a.stream and (not a.playing or a.get_playback_position() > a.stream.get_length() - FADE):
+		var names: Array = _files[_set]
 		_pos[_set] = (int(_pos[_set]) + 1) % names.size()
 		_play(names[int(_pos[_set])])
 	Prof.end("music")

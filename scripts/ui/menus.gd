@@ -66,6 +66,8 @@ func _process(_dt: float) -> void:
 	var z := clampf(minf(win.y / 900.0, win.x / 1500.0), 0.7, 1.35) * UI.px(self)
 	root.scale = Vector2(z, z)
 	root.size = size / z
+	if audio and audio.music:
+		audio.music.set_screen(current)
 	if preview.has("rig") and is_instance_valid(preview.rig):
 		var rig: ToyRig = preview.rig
 		var ts := Time.get_ticks_msec() / 1000.0
