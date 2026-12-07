@@ -22,6 +22,11 @@ const MODES := {
 		"blurb": "Three teams of three fight over the six sectors of the room. Every team starts with one sector, three are up for grabs. Stand in a sector to capture it. The first team to control 4 of the 6 wins.",
 		"teams": true, "teamCount": 3, "botCount": 8, "scoreTarget": 4, "timeLimit": 600.0, "scoreLabel": "sectors",
 	},
+	"duo": {
+		"id": "duo", "name": "Duo Showdown", "short": "Duo Showdown",
+		"blurb": "Five duos, one room: you and a partner against four other pairs. Every pop scores for your duo and you can put each other back together. First duo to 20 pops wins.",
+		"teams": true, "teamCount": 5, "botCount": 9, "scoreTarget": 20, "timeLimit": 600.0, "scoreLabel": "pops", "unit": "duo",
+	},
 	"training": {
 		"id": "training", "name": "Training Range", "short": "Training",
 		"blurb": "Practice on the current map. Six toys run around but never shoot back, ammo never runs out, there is no timer, and you can try any blaster from the pause menu. Nothing counts toward your record.",
@@ -29,12 +34,14 @@ const MODES := {
 	},
 }
 ## the Play screen's modes (Training has its own button on the main menu)
-const MODE_ORDER := ["ffa", "tdm", "takeover", "conquest"]
+const MODE_ORDER := ["ffa", "tdm", "duo", "takeover", "conquest"]
 
 const TEAMS := [
 	{"name": "Sunrise", "color": "#ff9f1c", "light": "#ffc46b", "dark": "#a85a00"},
 	{"name": "Moonbeam", "color": "#4c8dff", "light": "#8fb8ff", "dark": "#1f3f99"},
 	{"name": "Clover", "color": "#3ddc84", "light": "#8ff0b6", "dark": "#1a7a45"},
+	{"name": "Bubblegum", "color": "#ff5fa2", "light": "#ff9ccb", "dark": "#a3135a"},
+	{"name": "Grape", "color": "#9d6bff", "light": "#c3a6ff", "dark": "#4b2a99"},
 ]
 ## winner_team value for a tie
 const DRAW := -2

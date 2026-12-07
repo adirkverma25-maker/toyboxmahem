@@ -130,6 +130,8 @@ var passive := false  # training dummy: moves like normal but never shoots
 var hold_still := false
 ## this bot fights with its class's melee weapon (game.gd decides once per match)
 var melee_pref := false
+## your teammate's gear picked on the Play screen ({cls, gun, ability, gadget}; "" = its own choice), see Squad
+var custom := {}
 var _approach_at := 0.0
 var _swing_dir := 1.0
 var _next_swing_at := 0.0

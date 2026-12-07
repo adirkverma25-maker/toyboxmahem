@@ -40,6 +40,7 @@ const DEFAULTS := {
 	## "" = not set up yet (filled from the 1.1 primary/abilities the first time)
 	"class": "",
 	"loadouts": "",
+	"squad": "",
 	"binds": "{}",
 	## online play: relay address ("" = the online server) and the last room code typed
 	"serverUrl": "",
@@ -139,7 +140,7 @@ func copy_to_profile(id: String) -> void:
 
 func reset() -> void:
 	var keep := {}
-	for k in ["map", "primary", "secondary", "scopes", "abilities", "class", "loadouts", "binds"]:
+	for k in ["map", "primary", "secondary", "scopes", "abilities", "class", "loadouts", "binds", "squad"]:
 		keep[k] = data[k]
 	data = DEFAULTS.duplicate(true)
 	data.merge(keep, true)

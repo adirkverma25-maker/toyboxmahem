@@ -364,7 +364,7 @@ func set_mode(m: Match) -> void:
 	last_mini = ""
 	last_obj = ""
 	obj_status.visible = m.mode.id == "takeover" or m.mode.id == "conquest"
-	third_chip.panel.visible = m.team_count() == 3
+	third_chip.panel.visible = m.team_count() >= 3
 	for c in [my_chip, lead_chip, third_chip]:
 		c.meter.visible = teams_mode
 		var st: StyleBoxFlat = _dark(0.78, 4, Vector4(18, 6, 18, 6), 0.2)
@@ -784,7 +784,8 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 	var my_rank := standings.find(a) + 1
 	if m.teams():
 		var mine := maxi(0, a.team)
-		var others := range(m.team_scores.size()).filter(func(x): return x != mine)
+		# the best rivals first (Duo Showdown has four; the chips show the top two)
+		var others := m.team_order().filter(func(x): return x != mine)
 		var tgt: float = m.mode.scoreTarget
 		var conq: bool = m.mode.id == "conquest"
 		var chip := func(c: Dictionary, team: int) -> void:
@@ -808,7 +809,7 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 		mk += m.mode.id
 		if mk != last_mini:
 			last_mini = mk
-			var goal := "Hold the toy box. First to %d" % tgt if m.mode.id == "takeover" else ("Control %d of 6 sectors" % tgt if conq else "First team to %d pops" % tgt)
+			var goal := "Hold the toy box. First to %d" % tgt if m.mode.id == "takeover" else ("Control %d of 6 sectors" % tgt if conq else "First %s to %d pops" % [m.mode.get("unit", "team"), tgt])
 			_fill_mini(goal, mates.map(func(x): return [("●" if x.alive else "✕"), x.name, x.kills, x == a, "#ffd23f" if x == a else Modes.TEAMS[x.team].light, not x.alive]))
 	elif training:
 		# training: your own numbers instead of a leaderboard

@@ -18,7 +18,7 @@ const ABILITY_INFO := {
 	"hide": {"short": "Iron", "desc": "Iron Hide: for 5 s every bullet, blast or swing that hits you bounces back and does its full damage to whoever sent it (a sniper's headshot pops the sniper). You can't attack meanwhile. 20 s cooldown."},
 	"rush": {"short": "Rush", "desc": "Wrecking Rush: charge forward, smashing through walls and bowling over enemies in the way (25 each). 14 s cooldown."},
 }
-const MODE_TAGS := {"ffa": "15 toys, everyone for themselves", "tdm": "4 vs 4", "takeover": "4 vs 4, moving objective", "conquest": "3 vs 3 vs 3, six sectors"}
+const MODE_TAGS := {"ffa": "15 toys, everyone for themselves", "tdm": "4 vs 4", "takeover": "4 vs 4, moving objective", "conquest": "3 vs 3 vs 3, six sectors", "duo": "5 teams of 2"}
 
 ## set before reloading the scene for a map change: land back on the Play screen with this mode
 static var resume_mode := ""
@@ -246,7 +246,7 @@ var loadout_slot := "weapon"
 ## The lobby frame: shaded top and bottom edges over the map flyover, the tab bar with your coins and profile,
 ## and a Lobby button bottom-left on every tab but Play. in_match = opened from the pause menu: a dim screen with
 ## a heading and Back instead of the tabs. Returns the content area under the bar.
-func _shell(t: String, in_match := false, heading := "") -> Control:
+func _shell(t: String, in_match := false, heading := "", back_fn := Callable()) -> Control:
 	_clear()
 	tab = "" if in_match else t
 	if in_match:
@@ -306,7 +306,7 @@ func _shell(t: String, in_match := false, heading := "") -> Control:
 	bar.add_child(_profile_btn())
 	if current != "main":
 		body.offset_bottom = -70
-		var bk := UI.btn("Lobby", "ghost", true, main)
+		var bk := UI.btn("Back" if back_fn.is_valid() else "Lobby", "ghost", true, back_fn if back_fn.is_valid() else main)
 		bk.set_meta("is_back", true)
 		root.add_child(bk)
 		_pin(bk, 0.0, 1.0, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
@@ -745,7 +745,11 @@ func _map_picture(id: String) -> Control:
 
 
 ## Your toy in its own little 3D world (a SubViewport over the map flyover), on a podium in its class colour.
-func _toy_stage() -> Control:
+func _toy_stage(def: Dictionary = {}, cls := "", g := "") -> Control:
+	if def.is_empty():
+		def = Chars.CHARACTERS.player
+		cls = Loadout.cls()
+		g = Loadout.gun()
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
 	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -760,8 +764,7 @@ func _toy_stage() -> Control:
 	env.environment.fog_enabled = false
 	env.environment.glow_enabled = false
 	vp.add_child(env)
-	var cls := Loadout.cls()
-	var col := U.col(CLASS_COL[cls])
+	var col := U.col(CLASS_COL[cls]) if CLASS_COL.has(cls) else UI.SUN
 	var key := DirectionalLight3D.new()
 	key.light_color = U.col("#ffe2b8")
 	key.light_energy = 2.6 * Lighting.SUN_SCALE
@@ -805,11 +808,10 @@ func _toy_stage() -> Control:
 	ring.material_override = gm
 	ring.position.y = 0.0
 	vp.add_child(ring)
-	var rig := ToyRig.new(Chars.CHARACTERS.player)
-	var g := Loadout.gun()
+	var rig := ToyRig.new(def)
 	if Cfg.MELEE.has(g):
 		rig.set_melee(0.0, g, 0.5, true)
-	else:
+	elif g != "":
 		rig.set_weapon(WeaponModel.build(g))
 	vp.add_child(rig)
 	preview = {"rig": rig}
@@ -869,13 +871,22 @@ func play() -> void:
 	v.add_child(maps)
 	v.add_child(UI.para(Maps.get_map(map_id).blurb, 15, 0.8))
 	v.add_child(_section("Mode"))
-	var modes := UI.grid(4, 14, 14)
+	var modes := UI.grid(Modes.MODE_ORDER.size(), 14, 14)
 	for id in Modes.MODE_ORDER:
 		var m: Dictionary = Modes.MODES[id]
 		modes.add_child(UI.choice(m.short, m.blurb, id == mode, func():
 			mode = id
-			play(), MODE_TAGS[id], 26, 14))
+			play(), MODE_TAGS[id], 24, 13))
 	v.add_child(modes)
+	var seats := Squad.mates_for(mode)
+	if seats > 0:
+		v.add_child(_section("Your squad"))
+		v.add_child(UI.para("Pick the toy%s on your team and what %s carr%s. Bots only: online, the host's room decides." % ["" if seats == 1 else "s", "it" if seats == 1 else "they", "ies" if seats == 1 else "y"], 15, 0.8))
+		var row := UI.grid(3, 14, 14)
+		var picks := Squad.picks()
+		for i in seats:
+			row.add_child(_mate_card(i, picks[i]))
+		v.add_child(row)
 	v.add_child(_section("Difficulty"))
 	var seg := UI.hbox(14)
 	for o in [["easy", "Easy", "Slow reactions, loose aim. Good for learning the room."], ["normal", "Normal", "Toys that fight back and use cover."], ["hard", "Hard", "Fast, accurate, and they go for heads."]]:
@@ -898,7 +909,7 @@ func play() -> void:
 func _map_tile(id: String) -> Button:
 	var chosen := id == map_id
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 186)
+	b.custom_minimum_size = Vector2(0, 150)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.focus_mode = Control.FOCUS_ALL
 	b.clip_contents = true
@@ -936,6 +947,145 @@ func _map_tile(id: String) -> Button:
 		map_id = id
 		play())
 	return b
+
+
+## A teammate seat on the Play screen: who it is and what it carries; opens squad_mate().
+func _mate_card(i: int, p: Dictionary) -> Button:
+	var col := U.col(Chars.CHARACTERS[p.bot].accent) if p.bot != "" else Color(UI.PAPER, 0.5)
+	var b := UI.choice(Squad.bot_name(p), Squad.describe(p), false, func(): squad_mate(i), "TEAMMATE %d" % (i + 1), 24, 14)
+	var pad := Vector4(16, 12, 16, 12)
+	var n := UI.sb(Color(UI.INK, 0.8), 6, 0, Color.TRANSPARENT, pad)
+	n.border_width_left = 8
+	n.border_color = col
+	var h := UI.sb(Color(UI.GRAPE3, 0.95), 6, 0, Color.TRANSPARENT, pad)
+	h.border_width_left = 8
+	h.border_color = col
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", h)
+	return b
+
+
+## Edit one teammate: the toy (or a random one), then its class, weapon, ability and gadget ("its choice"
+## leaves that to the bot). Saved straight away (Squad.set_pick).
+func squad_mate(i: int) -> void:
+	current = "squad"
+	var p: Dictionary = Squad.picks()[i]
+	var body := _shell("play", false, "", play)
+	var set_p := func(k: String, val: String) -> void:
+		var q: Dictionary = p.duplicate()
+		q[k] = val
+		if k == "cls":
+			q.gun = ""
+			q.ability = ""
+			q.gadget = ""
+		Squad.set_pick(i, q)
+		squad_mate(i)
+	var cols := UI.hbox(22)
+	cols.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cols.offset_left = 36
+	cols.offset_right = -36
+	cols.offset_top = 6
+	cols.offset_bottom = -6
+	body.add_child(cols)
+	# 1. which toy
+	var left := UI.vbox(10)
+	left.custom_minimum_size.x = 380
+	left.add_child(_section("Teammate %d: toy" % (i + 1)))
+	var lsc := ScrollContainer.new()
+	lsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	lsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var toys := UI.grid(2, 8, 8)
+	toys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var first: Control = null
+	var taken := {}
+	var all := Squad.picks()
+	for j in Squad.MAX:
+		if j != i and all[j].bot != "":
+			taken[all[j].bot] = j
+	var rt := _item_tile("Random toy", "", Color(UI.PAPER, 0.5), "", p.bot == "", func(): set_p.call("bot", ""), 19)
+	toys.add_child(rt)
+	if p.bot == "":
+		first = rt
+	for id in Chars.ALL_BOTS:
+		var c: Dictionary = Chars.CHARACTERS[id]
+		var t := _item_tile(c.name, ("in seat %d (swaps)" % (taken[id] + 1)) if taken.has(id) else "", U.col(c.accent), "", p.bot == id, func(): set_p.call("bot", id), 19)
+		toys.add_child(t)
+		if p.bot == id:
+			first = t
+	lsc.add_child(toys)
+	left.add_child(lsc)
+	cols.add_child(left)
+	# 2. the toy on its podium
+	var mid := UI.panel(UI.sb(Color(UI.INK, 0.74), 6, 0, Color.TRANSPARENT, Vector4(22, 16, 22, 16)))
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var mv := UI.vbox(8)
+	var g: String = p.gun
+	if g == "" and p.cls != "":
+		g = (Cfg.CLASSES[p.cls].guns as Array)[0]
+	var stage := _toy_stage(Chars.CHARACTERS[p.bot] if p.bot != "" else Chars.CHARACTERS.player, p.cls, g)
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage.custom_minimum_size.y = 320
+	mv.add_child(stage)
+	if p.bot == "":
+		stage.modulate = Color(0.15, 0.15, 0.2, 1)
+		var q := UI.label("?", UI.DISPLAY, 120, UI.SUN)
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		stage.add_child(q)
+		q.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mv.add_child(UI.title(Squad.bot_name(p), 44))
+	mv.add_child(UI.para(Squad.describe(p), 17, 0.9))
+	mv.add_child(UI.para("Changes are saved. They apply to your team in Team Deathmatch, Duo Showdown, Toy Box Takeover and Conquest (as many teammates as the mode has).", 14, 0.65))
+	mid.add_child(mv)
+	cols.add_child(mid)
+	# 3. gear
+	var right := UI.vbox(10)
+	right.custom_minimum_size.x = 520
+	var rsc := ScrollContainer.new()
+	rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var rv := UI.vbox(10)
+	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rsc.add_child(rv)
+	var own := Color(UI.PAPER, 0.5)
+	rv.add_child(_section("Class"))
+	var cg := UI.grid(2, 8, 8)
+	cg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cg.add_child(_item_tile("Its choice", "the bot picks", own, "", p.cls == "", func(): set_p.call("cls", ""), 19))
+	for c in Cfg.CLASS_ORDER:
+		cg.add_child(_item_tile(Cfg.CLASSES[c].name, "%d health" % int(Cfg.CLASSES[c].health), U.col(CLASS_COL[c]), "", p.cls == c, func(): set_p.call("cls", c), 19))
+	rv.add_child(cg)
+	if p.cls != "":
+		var cd: Dictionary = Cfg.CLASSES[p.cls]
+		rv.add_child(_section("Weapon"))
+		var wg := UI.grid(2, 8, 8)
+		wg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wg.add_child(_item_tile("Its choice", "", own, "", p.gun == "", func(): set_p.call("gun", ""), 19))
+		for id in cd.guns:
+			wg.add_child(_item_tile(Cfg.WEAPONS[id].name, Cfg.WEAPONS[id].category, U.col(_wcolor(id)), "", p.gun == id, func(): set_p.call("gun", id), 19))
+		for mel in cd.melees:
+			wg.add_child(_item_tile(Cfg.MELEE[mel].name, "Melee", U.col(Cfg.MELEE[mel].color), "", p.gun == mel, func(): set_p.call("gun", mel), 19))
+		rv.add_child(wg)
+		rv.add_child(_section("Ability"))
+		var ag := UI.grid(2, 8, 8)
+		ag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ag.add_child(_item_tile("Its choice", "", own, "", p.ability == "", func(): set_p.call("ability", ""), 19))
+		for id in cd.abilities:
+			ag.add_child(_item_tile(Cfg.ABILITIES[id].name, "", UI.SHIELD, "", p.ability == id, func(): set_p.call("ability", id), 19))
+		rv.add_child(ag)
+		rv.add_child(_section("Gadget"))
+		var gg := UI.grid(2, 8, 8)
+		gg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gg.add_child(_item_tile("Its choice", "", own, "", p.gadget == "", func(): set_p.call("gadget", ""), 19))
+		for id in Loadout.gadgets_ready(p.cls):
+			gg.add_child(_item_tile(Cfg.GADGETS[id].name, "", UI.PINK, "", p.gadget == id, func(): set_p.call("gadget", id), 19))
+		rv.add_child(gg)
+	right.add_child(rsc)
+	var done := UI.btn("Done", "primary", false, play)
+	right.add_child(done)
+	cols.add_child(right)
+	_focus_later(first)
 
 
 ## Pin a control at a fraction of the screen (like CSS left/top percentages); it keeps its own minimum size
@@ -2016,7 +2166,7 @@ func results(m: Match, actors: Array, me: Actor, reward: Dictionary) -> void:
 	if m.teams():
 		var wt := m.winner_team
 		var s := m.team_scores.map(func(x): return floori(x))
-		title_text = "It’s a draw!" if wt == Modes.DRAW else ("Your team wins!" if won else "Team %s wins" % Modes.TEAMS[wt].name)
+		title_text = "It’s a draw!" if wt == Modes.DRAW else (("Your duo wins!" if m.mode.id == "duo" else "Your team wins!") if won else "Team %s wins" % Modes.TEAMS[wt].name)
 		var conq: bool = m.mode.id == "conquest"
 		var why := "Time ran out."
 		if m.end_reason == "score" and wt >= 0:

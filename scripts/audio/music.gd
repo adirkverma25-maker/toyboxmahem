@@ -22,7 +22,7 @@ const FALLBACK := {"select": "menu", "loadout": "menu", "settings": "menu", "car
 const SCREENS := {
 	"main": "menu", "account": "menu", "login": "menu", "epic": "menu",
 	"play": "select", "online": "select", "connecting": "select", "lobby": "select",
-	"collection": "loadout", "settings": "settings", "controls": "settings", "credits": "settings",
+	"collection": "loadout", "squad": "select", "settings": "settings", "controls": "settings", "credits": "settings",
 	"career": "career", "results": "results",
 }
 const LEVEL := -7.0  # player volume (dB); the files are matched to -14 LUFS

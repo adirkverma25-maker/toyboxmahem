@@ -234,7 +234,7 @@ const WEAPONS := {
 	## (a weaker Winch Claw: no stun) and glitches it for half a second. 70 body / 140 head, no spread at all
 	## (hip, moving or jumping: it goes exactly where the crosshair is), a fast harpoon, five loaded one at a time.
 	"harpoon": {
-		"id": "harpoon", "name": "HARPOONER", "category": "Reel-in harpoon gun", "slotHint": 1,
+		"id": "harpoon", "name": "Harpooner", "category": "Reel-in harpoon gun", "slotHint": 1,
 		"blurb": "Fires a barbed harpoon on a line, dead straight from the hip: no spread at all. Every hit hooks the toy, reels it 3.5 m toward you and glitches it for half a second. 70 a hit, 140 to the head. Five harpoons, slid in one at a time.",
 		"damage": 70, "headMult": 2.0, "pellets": 1, "magSize": 5, "reserve": 30, "rpm": 100, "auto": false,
 		"reloadTime": 2.6, "reloadPerShell": 0.38, "shellOpen": 0.3, "shellClose": 0.3,

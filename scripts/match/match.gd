@@ -110,7 +110,7 @@ func _snap(site: Dictionary) -> Vector3:
 func on_kill(killer, victim: Actor) -> bool:
 	if phase != "playing":
 		return false
-	if mode.id == "tdm" and killer and killer != victim and killer.team >= 0 and killer.team != victim.team:
+	if (mode.id == "tdm" or mode.id == "duo") and killer and killer != victim and killer.team >= 0 and killer.team != victim.team:
 		team_scores[killer.team] += 1
 		return true
 	return false
@@ -406,6 +406,12 @@ func pick_spawn(actor: Actor, actors: Array, pool = null) -> Dictionary:
 					continue
 				if Vector2(p.x - s.pos.x, p.z - s.pos.z).length() < s.def.radius + 6:
 					score -= 30
+		elif actor.team >= 0 and team_count() > 2:
+			# more than two teams: each has a slice of the room round the middle (Duo Showdown: five)
+			var n := team_count()
+			var ang := fposmod(atan2(p.x, -p.z) - TAU * actor.team / n, TAU)
+			var off := minf(ang, TAU - ang)
+			score += 14 if off < PI / n else (-4 if off < TAU / n else -10)
 		elif actor.team >= 0:
 			# Sunrise starts on the bed/desk (north) half, Moonbeam on the dino/garage (south) half
 			var own := p.z < 2 if actor.team == 0 else p.z > -2
@@ -415,7 +421,7 @@ func pick_spawn(actor: Actor, actors: Array, pool = null) -> Dictionary:
 			for f in friends:
 				fd = minf(fd, f.pos.distance_to(p))
 			if fd < 18:
-				score += 4
+				score += 10 if mode.id == "duo" else 4  # duos come back near their partner
 		if hill != null:
 			var d := Vector2(p.x - hill.pos.x, p.z - hill.pos.z).length()
 			if d < hill.site.radius + 7:

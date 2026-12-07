@@ -253,7 +253,7 @@ func _autotest() -> void:
 		elif a.begins_with("--screen="):
 			screen = a.trim_prefix("--screen=")
 	# automated test runs ignore the real keyboard, mouse and controller (someone using the PC would steer the toy)
-	if m != "" or (screen != "" and screen not in ["padtest", "play", "loadout", "settings", "controls", "login", "main", "resume", "achievements", "career", "account", "pause", "credits"] and not screen.begins_with("loadout")):
+	if m != "" or (screen != "" and screen not in ["padtest", "play", "loadout", "settings", "controls", "login", "main", "resume", "achievements", "career", "account", "pause", "credits", "squad"] and not screen.begins_with("loadout") and not screen.begins_with("play:")):
 		Engine.set_meta("dev_noinput", true)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--online="):
@@ -574,6 +574,10 @@ func _autotest() -> void:
 	if screen.begins_with("loadout:"):
 		menus.selected_weapon = screen.split(":")[1]
 		screen = "loadout"
+	if screen.begins_with("play:"):
+		# --screen=play:<mode>: the game picker with that mode chosen (its squad seats show)
+		menus.mode = screen.split(":")[1]
+		screen = "play"
 	if shots != "" and screen != "":
 		# screenshot a menu screen and quit
 		await get_tree().create_timer(1.5).timeout
@@ -590,6 +594,7 @@ func _autotest() -> void:
 			"account": menus.account_screen()
 			"pause": menus.pause()
 			"credits": menus.credits()
+			"squad": menus.squad_mate(0)
 			"lobby":
 				host_room("SHOT1", "ffa", 4)
 				menus.connecting("Opening a room")
@@ -619,6 +624,24 @@ func _autotest() -> void:
 		TriDump.dump(get_tree().root)
 	add_child(ProfBracket.new(false))
 	start_match("normal", m)
+	if match_.teams():
+		# your team (Squad picks) and how big every team is
+		var sizes := []
+		for t in match_.team_count():
+			sizes.append(actors.filter(func(x): return x.team == t).size())
+		print("[autotest] team sizes %s" % str(sizes))
+		var same := []
+		var other := []
+		for x in actors:
+			for y in actors:
+				if x.get_instance_id() < y.get_instance_id():
+					(same if x.team == y.team else other).append(x.pos.distance_to(y.pos))
+		print("[autotest] start spread: teammates %.1f m apart, rivals %.1f m (averages)" % [same.reduce(func(s, v): return s + v, 0.0) / maxi(1, same.size()), other.reduce(func(s, v): return s + v, 0.0) / maxi(1, other.size())])
+		for b in bots:
+			if b.actor.team == player.actor.team:
+				var a: Actor = b.actor
+				var held: String = a.melee_id if a.melee_held else (a.weapon().id if a.weapon() else "-")
+				print("[autotest] squad: %s (%s) %s %s %s | picked %s" % [a.name, b.cls, held, str(a.abilities), a.gadget, str(b.custom)])
 	var t0 := Time.get_ticks_msec()
 	var frames := 0
 	while (Time.get_ticks_msec() - t0) / 1000.0 < secs and state == "playing":
@@ -898,21 +921,27 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 	Achievements.match_started()
 	if seats == null:
 		var me := _make_player()
-		# roster: FFA = all fourteen; team modes = a random pick
+		# roster: FFA = all fourteen; team modes = your squad (the teammates picked on the Play screen,
+		# see Squad) + a random pick for the other teams
 		var roster := Chars.ALL_BOTS.duplicate()
+		var mates := []
 		if m != "ffa":
-			roster.shuffle()
-			roster = roster.slice(0, def.botCount)
+			var cast := Squad.cast(m, def.botCount)
+			mates = cast.mates
+			roster = mates.map(func(x): return x[0]) + cast.others
 		for id in roster:
 			_make_bot(id, m == "ffa" and Chars.SHELF_ROSTER.has(id), world, training)
-		# teams: you are always on Sunrise; everyone else is dealt round the teams so sizes match
+		# teams: you and your squad are always Sunrise; everyone else is dealt round the other teams so sizes match
 		if team_mode:
 			me.team = 0
 			var n: int = def.teamCount
-			var order := bots.duplicate()
+			var order := bots.slice(mates.size())
 			order.shuffle()
+			for i in mates.size():
+				bots[i].actor.team = 0
+				bots[i].custom = (mates[i][1] as Dictionary).duplicate()
 			for i in order.size():
-				order[i].actor.team = (i + 1) % n
+				order[i].actor.team = 1 + i % (n - 1) if mates.size() else (i + 1) % n
 			for b in bots:
 				b.actor.model.set_team(Modes.TEAMS[b.actor.team].color)
 	else:
@@ -1001,9 +1030,15 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 			sub = "Hold the toy box. First to %d wins." % def.scoreTarget
 		elif m == "conquest":
 			sub = "You start with %s. Control 4 of the 6 sectors to win." % match_.sectors[Modes.CONQUEST_HOMES[my_team]].def.name
+		elif m == "duo":
+			sub = "First duo to %d pops wins." % def.scoreTarget
 		else:
 			sub = "First team to %d pops wins." % def.scoreTarget
-		hud.announce("You're on Team " + Modes.TEAMS[my_team].name, sub, 3.4)
+		var mates_names := actors.filter(func(x): return x != pa and x.team == pa.team).map(func(x): return x.name)
+		var head: String = "You're on Team " + Modes.TEAMS[my_team].name
+		if m == "duo" and mates_names.size() == 1:
+			head = "You and %s are Team %s" % [mates_names[0], Modes.TEAMS[my_team].name]
+		hud.announce(head, sub, 3.4)
 	elif training:
 		hud.announce("Training Range", "These toys never shoot back. Ammo is endless. Pause to try any blaster or to leave.", 3.6)
 	else:
@@ -1166,9 +1201,12 @@ func _assign_bot_classes(training: bool) -> void:
 	var classes := assign_bot_classes(teams)
 	for i in bots.size():
 		var b: Bot = bots[i]
-		b.set_class("medium" if training else classes[i])
+		var pick: Dictionary = b.custom
+		b.set_class("medium" if training else (pick.cls if pick.get("cls", "") != "" else classes[i]))
 		# about one bot in four fights with its class's melee weapon (bolder toys more often)
 		b.melee_pref = not training and randf() < 0.18 + b.personality.aggression * 0.14
+		if pick.get("gun", "") != "":
+			b.melee_pref = Cfg.MELEE.has(pick.gun)
 
 
 ## One class per bot (given each bot's team, -1 = no teams), alternating within each team from a random start.
@@ -1225,16 +1263,21 @@ func _respawn(a: Actor, initial := false, at = null) -> void:
 			a.weapon().equip(time, 0.3)
 	else:
 		var bot: Bot = bot_by_actor[a]
+		# a squad mate's picks (Squad) win over the bot's own; they only apply while its class is the picked one
+		var pick: Dictionary = bot.custom if bot.custom.get("cls", "") == bot.cls else {}
+		var gun: String = pick.get("gun", "")
 		if bot.melee_pref and not bot.passive:
 			a.weapons[0] = null
 			a.melee_held = true
-			a.melee_id = U.pick(Cfg.CLASSES[bot.cls].melees)
+			a.melee_id = gun if Cfg.MELEE.has(gun) else U.pick(Cfg.CLASSES[bot.cls].melees)
 		else:
-			a.give_weapon(Bot.pick_bot_loadout(bot.personality, bot.cls), 0)
+			a.give_weapon(gun if gun != "" else Bot.pick_bot_loadout(bot.personality, bot.cls), 0)
 			a.melee_held = false
-		a.abilities = [] if bot.passive else Bot.pick_bot_abilities(bot.personality, bot.cls)
+		var ab: String = pick.get("ability", "")
+		a.abilities = [] if bot.passive else ([ab] if ab != "" else Bot.pick_bot_abilities(bot.personality, bot.cls))
 		var gl := Loadout.gadgets_ready(bot.cls)
-		a.gadget = "" if bot.passive or gl.is_empty() else U.pick(gl)
+		var gd: String = pick.get("gadget", "")
+		a.gadget = "" if bot.passive or gl.is_empty() else (gd if gd != "" else U.pick(gl))
 		bot.on_spawn(time)
 		a.model.visible = true
 		a.model.scale_in = 0.01
@@ -1437,7 +1480,7 @@ func _end_match() -> void:
 	var m := match_
 	var title: String
 	if m.teams():
-		title = "Draw!" if m.winner_team == Modes.DRAW else ("Your team wins!" if won else "Team %s wins!" % Modes.TEAMS[m.winner_team].name)
+		title = "Draw!" if m.winner_team == Modes.DRAW else (("Your duo wins!" if m.mode.id == "duo" else "Your team wins!") if won else "Team %s wins!" % Modes.TEAMS[m.winner_team].name)
 	else:
 		title = "Victory!" if won else "%s wins!" % (m.winner.name if m.winner else "Nobody")
 	var sub := "Team %s controls 4 of 6 sectors" % Modes.TEAMS[m.winner_team].name if m.mode.id == "conquest" and m.winner_team >= 0 and m.end_reason == "score" else ""
