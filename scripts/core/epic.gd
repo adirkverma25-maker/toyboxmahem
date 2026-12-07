@@ -16,6 +16,12 @@ extends Node
 signal changed
 ## sign-in finished one way or the other (menus wait for this at startup when the launcher started us)
 signal settled
+## Easy Anti-Cheat (see Net): bytes to deliver to a peer; a peer must be removed (or, for a guest, the host
+## failed); a peer's auth status changed (2 = verified); this game's own integrity check failed.
+signal ac_message(handle: String, data: PackedByteArray)
+signal ac_action(handle: String, reason: String)
+signal ac_auth(handle: String, status: int)
+signal ac_violation(message: String)
 
 const CREDS_PATH := "res://eos_credentials.cfg"
 const CREDS_KEYS := ["product_name", "product_id", "sandbox_id", "deployment_id", "client_id", "client_secret", "encryption_key"]
@@ -201,3 +207,85 @@ func record_match(r: Dictionary) -> void:
 			out[k] = int(r[k])
 	if out.size():
 		_be.ingest_stats(out)
+
+
+#region Easy Anti-Cheat
+## Online matches run Easy Anti-Cheat in peer-to-peer mode when this copy was started through the anti-cheat
+## bootstrapper (start_protected_game.exe, how the Epic Games Store starts the game) and is signed in to Epic.
+## Net does the handshake over the relay; these just forward to the backend.
+## Tests: --acfake (pretend to be protected; peers verify each other through Net) / --acfake=cheat (this copy
+## sends a bad message so the other side's anti-cheat asks for it to be removed).
+
+var _ac_fake := ""
+var _ac_fake_puid := ""
+var _ac_fake_peers := {}
+
+
+func _ac_fake_mode() -> String:
+	if _ac_fake == "":
+		for a in OS.get_cmdline_user_args():
+			if a == "--acfake":
+				_ac_fake = "ok"
+			elif a.begins_with("--acfake="):
+				_ac_fake = a.trim_prefix("--acfake=")
+		if _ac_fake == "":
+			_ac_fake = "-"
+		_ac_fake_puid = "fakepuid%06d" % (randi() % 1000000)
+	return "" if _ac_fake == "-" else _ac_fake
+
+
+## Protected: started through the bootstrapper and signed in (or --acfake).
+func ac_available() -> bool:
+	if _ac_fake_mode() != "":
+		return true
+	return signed_in() and _be != null and _be.ac_available()
+
+
+func ac_puid() -> String:
+	return _ac_fake_puid if _ac_fake_mode() != "" else product_user_id
+
+
+func ac_begin() -> bool:
+	if _ac_fake_mode() != "":
+		_ac_fake_peers.clear()
+		return true
+	return ac_available() and _be.ac_begin()
+
+
+func ac_end() -> void:
+	if _ac_fake_mode() != "":
+		_ac_fake_peers.clear()
+	elif _be:
+		_be.ac_end()
+
+
+func ac_register(handle: String, puid: String) -> bool:
+	if _ac_fake_mode() != "":
+		_ac_fake_peers[handle] = puid
+		var hi := ("cheat" if _ac_fake == "cheat" else "hi:" + puid).to_utf8_buffer()
+		(func(): if _ac_fake_peers.has(handle): ac_message.emit(handle, hi)).call_deferred()
+		return true
+	return _be != null and _be.ac_register(handle, puid)
+
+
+func ac_unregister(handle: String) -> void:
+	if _ac_fake_mode() != "":
+		_ac_fake_peers.erase(handle)
+	elif _be:
+		_be.ac_unregister(handle)
+
+
+func ac_receive(handle: String, data: PackedByteArray) -> void:
+	if _ac_fake_mode() == "":
+		if _be:
+			_be.ac_receive(handle, data)
+		return
+	if not _ac_fake_peers.has(handle):
+		return
+	# the fake peer "proves" it is the player it said it was: the message names our own id
+	if data.get_string_from_utf8() == "hi:" + _ac_fake_puid:
+		ac_auth.emit(handle, 2)
+	else:
+		ac_action.emit(handle, "ClientViolation")
+
+#endregion

@@ -9,9 +9,10 @@
 // others are GUESTS. Guest messages go to the host; host messages go to one guest (`to`) or all of them.
 // Message shapes match scripts/net/net_client.gd and the sessions in scripts/net/.
 //
-// Clients connect to /ws?room=<CODE> and then send {t:"hello", v, name, room, role}.
+// Clients connect to /ws?room=<CODE> and then send {t:"hello", v, name, room, role}. The host can send
+// {t:"kick", id} to remove a guest.
 
-const PROTOCOL_VERSION = 130;
+const PROTOCOL_VERSION = 131;
 const MAX_HUMANS = 8;
 const IDLE_KICK_MS = 30_000;
 
@@ -101,6 +102,18 @@ export class Room {
       }
       me.seenAt = Date.now();
       if (m.t === 'ping') return send({ t: 'pong', at: m.at, server: this.now() });
+      if (m.t === 'kick') {
+        // the host removes a guest (Easy Anti-Cheat said so, or an unprotected game joined a protected match)
+        const c = me.role === 'host' ? this.members.get(m.id) : null;
+        if (!c || c === me) return;
+        this.members.delete(c.id);
+        const left = JSON.stringify({ t: 'leave', id: c.id });
+        for (const o of this.members.values()) raw(o.ws, left);
+        try {
+          c.ws.close(4003, 'kicked');
+        } catch {}
+        return;
+      }
       if (m.t !== 'relay' || !m.m) return;
       const out = JSON.stringify({ t: 'relay', from: me.id, m: m.m });
       if (me.role === 'guest') {

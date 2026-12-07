@@ -1096,6 +1096,12 @@ func lobby(info: Dictionary) -> void:
 		pv.add_child(UI.rich("[b]%s[/b]%s   [color=#fff6d8aa]%s[/color]" % [UI.esc(str(pl.name)), "  (you)" if pl.id == Net.id else "", tag], 18))
 	var nb := int(info.bots)
 	pv.add_child(UI.para("+ %d bot%s" % [nb, "" if nb == 1 else "s"], 15, 0.75))
+	var protected_room: bool = Net.ac_on if role == "host" else Net.host_ac
+	if protected_room:
+		var who := "every player is checked" if role == "host" else ("the host is verified" if Net.ac_verified.has(Net.host_id) else "checking the host...")
+		pv.add_child(UI.rich("[color=#7ee08a]Protected by Easy Anti-Cheat[/color]   [color=#fff6d8aa]%s[/color]" % who, 15))
+	else:
+		pv.add_child(UI.para("Not protected by anti-cheat (only the Epic Games Store version runs Easy Anti-Cheat)", 14, 0.6))
 	pc.add_child(pv)
 	v.add_child(pc)
 	if role == "host":

@@ -40,6 +40,10 @@ func init_platform(c: Dictionary, epic_build: bool) -> String:
 		return "create failed: check the ids in eos_credentials.cfg"
 	_up = true
 	IEOS.connect_interface_auth_expiration.connect(_on_connect_expiring)
+	IEOS.anticheat_client_interface_message_to_peer_callback.connect(_ac_to_peer)
+	IEOS.anticheat_client_interface_peer_action_required_callback.connect(_ac_action)
+	IEOS.anticheat_client_interface_peer_auth_status_changed_callback.connect(_ac_auth)
+	IEOS.anticheat_client_interface_client_integrity_violated_callback.connect(_ac_violated)
 	# The store build must run signed in: started straight from its folder, hand over to the launcher.
 	if epic_build and Epic.arg("eos-dev") == "" and not "--no-epic-restart" in OS.get_cmdline_user_args():
 		var lr: EOS.Result = EOS.Platform.PlatformInterface.check_for_launcher_and_restart()
@@ -175,12 +179,106 @@ func ingest_stats(stats: Dictionary) -> void:
 		print("[epic] stats: ", EOS.result_str(ret))
 
 
+#region Easy Anti-Cheat (peer-to-peer; Net carries the messages over the relay)
+
+var _ac_session := false
+
+
+## True only when the game was started through the anti-cheat bootstrapper (start_protected_game.exe).
+func ac_available() -> bool:
+	return _up and EOS.AntiCheatClient.AntiCheatClientInterface.is_available()
+
+
+func ac_begin() -> bool:
+	if _puid == "" or not ac_available():
+		return false
+	if _ac_session:
+		ac_end()
+	var o := EOS.AntiCheatClient.BeginSessionOptions.new()
+	o.local_user_id = _puid
+	o.mode = EOS.AntiCheatClientMode.PeerToPeer
+	var r: EOS.Result = EOS.AntiCheatClient.AntiCheatClientInterface.begin_session(o)
+	if not EOS.is_success(r):
+		print("[epic] anti-cheat session: ", EOS.result_str(r))
+		return false
+	_ac_session = true
+	return true
+
+
+func ac_end() -> void:
+	if _ac_session:
+		_ac_session = false
+		EOS.AntiCheatClient.AntiCheatClientInterface.end_session()
+
+
+func ac_register(handle: String, puid: String) -> bool:
+	if not _ac_session:
+		return false
+	var o := EOS.AntiCheatClient.RegisterPeerOptions.new()
+	o.peer_handle = handle
+	o.client_type = EOS.AntiCheatCommonClientType.ProtectedClient
+	o.client_platform = EOS.AntiCheatCommonClientPlatform.Windows
+	o.authentication_timeout = 60
+	o.peer_product_user_id = puid
+	var r: EOS.Result = EOS.AntiCheatClient.AntiCheatClientInterface.register_peer(o)
+	if not EOS.is_success(r):
+		print("[epic] anti-cheat register %s: %s" % [handle, EOS.result_str(r)])
+		return false
+	return true
+
+
+func ac_unregister(handle: String) -> void:
+	if not _ac_session:
+		return
+	var o := EOS.AntiCheatClient.UnregisterPeerOptions.new()
+	o.peer_handle = handle
+	EOS.AntiCheatClient.AntiCheatClientInterface.unregister_peer(o)
+
+
+func ac_receive(handle: String, data: PackedByteArray) -> void:
+	if not _ac_session:
+		return
+	var o := EOS.AntiCheatClient.ReceiveMessageFromPeerOptions.new()
+	o.peer_handle = handle
+	o.data = data
+	EOS.AntiCheatClient.AntiCheatClientInterface.receive_message_from_peer(o)
+
+
+func _ac_to_peer(d: Dictionary) -> void:
+	var data = d.get("message_data", PackedByteArray())
+	Epic.ac_message.emit(str(d.get("client_handle", "")), data if data is PackedByteArray else PackedByteArray())
+
+
+func _ac_action(d: Dictionary) -> void:
+	var reason: int = int(d.get("action_reason", 0))
+	var names := EOS.AntiCheatCommonClientActionReason.keys()
+	var why: String = names[reason] if reason >= 0 and reason < names.size() else str(reason)
+	var details := str(d.get("action_reason_details_string", d.get("action_details", "")))
+	Epic.ac_action.emit(str(d.get("client_handle", "")), why + (": " + details if details != "" else ""))
+
+
+func _ac_auth(d: Dictionary) -> void:
+	Epic.ac_auth.emit(str(d.get("client_handle", "")), int(d.get("auth_status", 0)))
+
+
+func _ac_violated(d: Dictionary) -> void:
+	var msg := str(d.get("violation_message", ""))
+	if msg == "":
+		var t := int(d.get("violation_type", 0))
+		var names := EOS.AntiCheatClient.ViolationType.keys()
+		msg = names[t] if t >= 0 and t < names.size() else "integrity check failed"
+	Epic.ac_violation.emit(msg)
+
+#endregion
+
+
 func _on_log(msg: Dictionary) -> void:
 	print("[eos] %s: %s" % [msg.get("category", ""), msg.get("message", "")])
 
 
 func _exit_tree() -> void:
 	if _up:
+		ac_end()
 		_up = false
 		EOS.Platform.PlatformInterface.release()
 		EOS.Platform.PlatformInterface.shutdown()

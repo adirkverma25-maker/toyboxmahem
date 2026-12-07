@@ -1991,6 +1991,7 @@ func leave_online() -> void:
 
 
 func _net_ended(why: String) -> void:
+	print("[online] ended: ", why)
 	var in_match := state != "menu"
 	leave_online()
 	if in_match:
@@ -2199,7 +2200,7 @@ func _online_test(role_arg: String, m: String, secs: float, shots: String) -> vo
 		if guest == null:
 			join_room(code)
 		while not (guest and guest.started()) and Time.get_ticks_msec() - t0 < 120000:
-			if Net.status == "error":
+			if Net.status == "error" or (guest == null and Net.status == "offline"):
 				print("[online] guest failed: ", Net.last_error)
 				get_tree().quit(1)
 				return

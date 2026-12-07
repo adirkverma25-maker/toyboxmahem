@@ -13,6 +13,8 @@
 
 # Epic Online Services keys (never commit; the repo is public)
 /eos_credentials.cfg
+# Easy Anti-Cheat tools from the Developer Portal (has the private signing key: never commit)
+/eac/
 
 # plan-execution scratch
 /.superpowers/
