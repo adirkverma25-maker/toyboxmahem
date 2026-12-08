@@ -1619,13 +1619,13 @@ func _weapon_info(vv: VBoxContainer, back_to: String) -> void:
 	vv.add_child(UI.para(w.blurb, 16, 1.0))
 	var dps: float
 	if w.has("burst"):
-		dps = w.damage * w.burst.count / (w.burst.count * w.burst.gap + 60.0 / w.rpm)
+		dps = w.damage * w.burst.count / ((w.burst.count - 1) * w.burst.gap + 60.0 / w.rpm)
 	else:
-		dps = w.damage * w.pellets * w.rpm / 60.0
+		dps = w.damage * w.pellets / maxf(60.0 / w.rpm, float(w.charge.time) if w.has("charge") else 0.0)
 	var meters := [
-		["Damage", minf(1, w.damage * w.pellets / 81.0), ("%d×%d" % [w.pellets, w.damage]) if w.pellets > 1 else ("0-%d" % w.damage if w.has("charge") else str(w.damage))],
+		["Damage", minf(1, w.damage * w.pellets / 170.0), ("%d×%d" % [w.pellets, w.damage]) if w.pellets > 1 else ("0-%d" % w.damage if w.has("charge") else str(w.damage))],
 		["Fire rate", minf(1, w.rpm / 1050.0), "%d-shot burst" % w.burst.count if w.has("burst") else "%d rpm" % w.rpm],
-		["Damage/sec", minf(1, dps / 200.0), str(roundi(dps))],
+		["Damage/sec", minf(1, dps / 360.0), str(roundi(dps))],
 		["Range", minf(1, w.effectiveRange / 80.0), "arc" if w.has("explosion") else ("arc, no falloff" if w.has("charge") else "%d m" % w.effectiveRange)],
 		["Magazine", minf(1, w.magSize / 50.0), "%d energy" % w.magSize if w.has("energy") else str(w.magSize)],
 		["Reload", 1.0 if w.has("energy") else maxf(0.05, 1 - w.reloadTime / 3.4), "recharges" if w.has("energy") else ("%ss/shell" % str(w.reloadPerShell) if w.has("reloadPerShell") else "%ss" % str(w.reloadTime))],
@@ -1697,10 +1697,10 @@ var melee_back := "main"
 func _melee_info(vv: VBoxContainer, id: String) -> void:
 	var md: Dictionary = Cfg.MELEE[id]
 	vv.add_child(_wtitle(md.name, U.col(md.color)))
-	vv.add_child(UI.rich("[color=#fff8ecbf]Melee weapon for %ss - take it instead of a blaster[/color]" % ("Light" if id == "sword" else "Medium"), 15))
+	vv.add_child(UI.rich("[color=#fff8ecbf]Melee weapon for %ss - take it instead of a blaster[/color]" % Cfg.CLASSES[Cfg.class_of_gun(id)].name, 15))
 	vv.add_child(UI.para("Quick, wide swings that hit everyone in front of you." if id == "sword" else "Slower thrusts with long reach that hit everyone in front of you.", 16, 1.0))
 	var meters := [
-		["Damage", minf(1, md.damage / 81.0), str(int(md.damage))],
+		["Damage", minf(1, md.damage / 100.0), str(int(md.damage))],
 		["Reach", minf(1, md.range / 5.0), "%.1f m" % md.range],
 		["Swing speed", clampf(1.2 - md.swing, 0.05, 1), "%.2f s" % md.swing],
 		["Width", minf(1, md.arcDeg / 120.0), "%d°" % int(md.arcDeg)],
@@ -2180,68 +2180,150 @@ func results(m: Match, actors: Array, me: Actor, reward: Dictionary) -> void:
 		var wn: String = m.winner.name if m.winner else "Nobody"
 		title_text = "You win the toy box!" if won else "%s wins" % wn
 		line = "%s You finished %s of %d." % ["%s reached %d pops." % [wn, m.kill_target()] if m.end_reason == "score" else "Time ran out.", ord.call(place), actors.size()]
-	var v := _screen()
-	var th := UI.hbox(16)
-	var tl := UI.title(title_text, 58)
-	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	th.add_child(tl)
-	var pt := _tag("#%d" % (m.standings(actors.filter(func(a): return a.team == me.team)).find(me) + 1 if m.teams() else place), UI.SUN if won else Color(UI.INK, 0.9), UI.INK if won else UI.PAPER)
-	pt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	th.add_child(pt)
-	v.add_child(th)
-	v.add_child(UI.para(line, 20, 0.9))
+	_clear()
+	# the lobby's look: the blurred map washed in ink, the headline top left, your numbers on the left, the
+	# standings on the right and the buttons bottom right
+	var wash := ColorRect.new()
+	wash.color = Color(UI.INK, 0.55)
+	wash.mouse_filter = Control.MOUSE_FILTER_STOP
+	wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(wash)
+	root.add_child(_shade(true, 220, 0.9))
+	root.add_child(_shade(false, 260, 0.9))
+	var page := UI.vbox(14)
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.offset_left = 44
+	page.offset_right = -44
+	page.offset_top = 22
+	page.offset_bottom = -22
+	root.add_child(page)
+	# headline
+	var th := UI.hbox(18)
+	var hv := UI.vbox(0)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hv.add_child(_kicker(("%s  ·  %s" % [m.mode.name, Maps.selected().name]).to_upper()))
+	hv.add_child(UI.title(title_text, 66))
+	var sub := UI.para(line, 19, 0.9)
+	hv.add_child(sub)
+	th.add_child(hv)
+	var place_n: int = (m.standings(actors.filter(func(a): return a.team == me.team)).find(me) + 1) if m.teams() else place
+	var pv := UI.vbox(2)
+	pv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var pt := UI.panel(UI.slant(UI.SUN if won else Color(UI.INK, 0.9), 0.22, 0 if won else 2, Color(1, 1, 1, 0.2), Vector4(26, 4, 26, 0), 3))
+	var pl := UI.label(ord.call(place_n).to_upper(), UI.DISPLAY, 58, UI.INK if won else UI.PAPER)
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pt.add_child(pl)
+	pv.add_child(pt)
+	var pk := UI.label(("on your " + m.mode.get("unit", "team")) if m.teams() else "of %d toys" % actors.size(), UI.BOLD, 14, Color(UI.PAPER, 0.75), true)
+	pk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pv.add_child(_upper(pk))
+	th.add_child(pv)
+	page.add_child(th)
+	# body: your match | standings
+	var cols := UI.hbox(30)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(cols)
+	var left := UI.vbox(12)
+	left.custom_minimum_size.x = 470
+	left.add_child(_section("Your match"))
+	var ms := UI.grid(3, 10, 10)
+	for s2 in [[me.kills, "Pops"], [me.deaths, "Times popped"], ["%d%%" % acc, "Accuracy"], [me.headshots, "Headshots"], [me.best_streak, "Best streak"], [UI.thousands(roundi(me.damage_dealt)), "Damage"]]:
+		var b := UI.panel(UI.sb(Color(UI.INK, 0.8), 6, 0, Color.TRANSPARENT, Vector4(16, 8, 16, 8)))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var bv := UI.vbox(-4)
+		bv.add_child(UI.label(str(s2[0]), UI.DISPLAY, 32, UI.SUN))
+		bv.add_child(UI.label(str(s2[1]).to_upper(), UI.BOLD, 13, Color(UI.PAPER, 0.75)))
+		b.add_child(bv)
+		ms.add_child(b)
+	left.add_child(ms)
 	if not reward.is_empty():
-		var rp := UI.blister(Vector4(16, 10, 16, 10))
+		left.add_child(_section("Coins"))
+		var rst := UI.sb(Color(UI.INK, 0.8), 6, 0, Color.TRANSPARENT, Vector4(18, 10, 18, 12))
+		rst.border_width_left = 8
+		rst.border_color = UI.SUN
+		var rp := UI.panel(rst)
 		var rv := UI.vbox(4)
-		rv.add_child(UI.label("+%s coins" % UI.thousands(reward.total), UI.DISPLAY, 28, UI.SUN))
-		var rg := UI.grid(2, 18, 2)
+		var rh := UI.hbox(12)
+		var big := UI.rich(UI.d("+" + UI.thousands(reward.total), 40, "#ffd23f"), 15)
+		big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rh.add_child(big)
+		var have := UI.rich("[color=#fff8ecbf]YOU HAVE[/color] " + UI.coin_bb(reward.coinsAfter), 17, UI.BOLD)
+		have.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rh.add_child(have)
+		rv.add_child(rh)
 		for ln in reward.lines:
 			var row := UI.hbox()
-			row.custom_minimum_size.x = 400
-			var a := UI.label(ln[0], UI.BODY, 15)
+			var a := UI.label(ln[0], UI.BODY, 15, Color(UI.PAPER, 0.85))
 			a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(a)
 			row.add_child(UI.label(("+" if ln[1] >= 0 else "") + str(ln[1]), UI.BOLD, 15))
-			rg.add_child(row)
-		rv.add_child(rg)
-		var aff := ""
+			rv.add_child(row)
 		if reward.affordable.size():
-			aff = " You can unlock [b]%s[/b] now in Loadout." % ", ".join(reward.affordable.map(func(id): return Cfg.WEAPONS[id].name))
-		var rt := UI.rich("You have %s.%s" % [UI.coin_bb(reward.coinsAfter), aff], 15)
-		rt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		rv.add_child(rt)
+			var rt := UI.rich("You can unlock [b]%s[/b] now in Loadout." % ", ".join(reward.affordable.map(func(id): return Cfg.WEAPONS[id].name)), 15)
+			rt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			rv.add_child(rt)
 		rp.add_child(rv)
-		v.add_child(rp)
+		left.add_child(rp)
 	if Achievements.recent.size():
-		var ap := UI.blister(Vector4(16, 10, 16, 10))
-		var av := UI.vbox(2)
-		av.add_child(UI.label("Achievement%s unlocked" % ("s" if Achievements.recent.size() > 1 else ""), UI.DISPLAY, 24, UI.SUN))
+		left.add_child(_section("Achievement%s unlocked" % ("s" if Achievements.recent.size() > 1 else "")))
 		for id in Achievements.recent:
 			var d := Achievements.def(id)
-			av.add_child(UI.rich("[b]%s[/b]  %s" % [UI.esc(d.name), UI.esc(d.desc)], 15))
-		ap.add_child(av)
-		v.add_child(ap)
-	v.add_child(HUD.build_board(actors, m, me))
-	var ms := UI.grid(6, 8, 8)
-	for s in [[me.kills, "Pops"], [me.deaths, "Times popped"], ["%d%%" % acc, "Accuracy"], [me.headshots, "Headshot pops"], [me.best_streak, "Best streak"], [roundi(me.damage_dealt), "Damage dealt"]]:
-		var b := UI.blister(Vector4(10, 6, 10, 6))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var bv := UI.vbox(0)
-		bv.add_child(UI.label(str(s[0]), UI.DISPLAY, 24, UI.SUN))
-		bv.add_child(UI.label(s[1], UI.BODY, 14, Color(UI.PAPER, 0.8)))
-		b.add_child(bv)
-		ms.add_child(b)
-	v.add_child(ms)
+			var ast := UI.sb(Color(UI.INK, 0.8), 6, 0, Color.TRANSPARENT, Vector4(16, 8, 16, 10))
+			ast.border_width_left = 8
+			ast.border_color = UI.GOOD
+			var ap := UI.panel(ast)
+			var av := UI.vbox(0)
+			av.add_child(UI.label(str(d.name).to_upper(), UI.DISPLAY, 20, UI.SUN))
+			var dl := UI.label(d.desc, UI.BODY, 14, Color(UI.PAPER, 0.8))
+			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			av.add_child(dl)
+			ap.add_child(av)
+			left.add_child(ap)
+	var lsc := ScrollContainer.new()
+	lsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	lsc.custom_minimum_size.x = 470
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lsc.add_child(left)
+	cols.add_child(lsc)
+	var right := UI.vbox(10)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_child(_section("Standings"))
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var board := HUD.build_board(actors, m, me, 0.0)
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(board)
+	right.add_child(sc)
+	cols.add_child(right)
+	# buttons, bottom right
+	var acts := UI.hbox(10)
+	acts.alignment = BoxContainer.ALIGNMENT_END
+	page.add_child(acts)
 	if cb.online_role.call() != "":
-		var to_lobby := UI.btn("Back to the lobby", "primary", true, func(): cb.back_to_lobby.call())
-		v.add_child(_actions([to_lobby, UI.btn("Leave room", "ghost", true, func(): cb.quit.call())]))
+		var to_lobby := UI.btn("Back to the lobby", "primary", false, func(): cb.back_to_lobby.call())
+		acts.add_child(UI.btn("Leave room", "ghost", false, func(): cb.quit.call()))
+		acts.add_child(to_lobby)
 		_focus_later(to_lobby)
 		return
-	var again := UI.btn("Play again", "primary", true, func(): cb.play_again.call())
-	v.add_child(_actions([again, UI.btn("Loadout", "", true, func():
+	var again := UI.btn("Play again", "primary", false, func(): cb.play_again.call())
+	again.custom_minimum_size.x = 300
+	acts.add_child(UI.btn("Lobby", "ghost", false, func(): cb.quit.call()))
+	acts.add_child(UI.btn("Loadout", "", false, func():
 		cb.quit.call()
-		collection("main")), UI.btn("Lobby", "ghost", true, func(): cb.quit.call())]))
+		collection("main")))
+	acts.add_child(again)
 	_focus_later(again)
+
+
+## Small caps line over a headline ("TEAM DEATHMATCH · TOY CITY").
+static func _kicker(text: String) -> Label:
+	return UI.label(text, UI.BOLD, 16, Color(UI.PAPER, 0.75), true)
+
+
+static func _upper(l: Label) -> Label:
+	l.text = l.text.to_upper()
+	return l
 
 
 ## Controller B: the screen's Back button, or resume from the pause menu. Returns true if it did something.

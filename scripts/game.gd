@@ -284,6 +284,42 @@ func _autotest() -> void:
 	if screen == "meleetest":
 		await MeleeTest.run(self)
 		return
+	if screen.begins_with("board"):
+		# --screen=board[:<mode>] --shots=<dir>: the bots fight for a bit, then the scoreboard (Tab) and the
+		# results screen are photographed (nothing is saved: no stats, coins or achievements)
+		var bm := screen.trim_prefix("board").trim_prefix(":")
+		await get_tree().create_timer(1.0).timeout
+		start_match("normal", bm if bm != "" else "tdm")
+		var tb := time
+		while time - tb < 16.0:
+			await get_tree().process_frame
+		var tab_key: String = Binds.kb["scoreboard"][0]
+		input._down[tab_key] = true
+		await get_tree().create_timer(0.8).timeout
+		if shots != "":
+			_shot(shots + "/board_%s.png" % match_.mode.id)
+		input._down.erase(tab_key)
+		# end it as a time-out: the best team / toy wins
+		match_.phase = "ended"
+		match_.end_reason = "time"
+		if match_.teams():
+			var order := match_.team_order()
+			match_.winner_team = Modes.DRAW if match_.team_scores[order[0]] == match_.team_scores[order[1]] else order[0]
+		else:
+			match_.winner = match_.standings(actors)[0]
+		state = "results"
+		input.exit_lock()
+		hud.set_scoreboard(false)
+		var fake := {"total": 340, "lines": [["Pops", 120], ["Match played", 100], ["Win bonus", 120]], "coinsAfter": 4210, "affordable": []}
+		menus.results(match_, actors, player.actor, fake)
+		hud.show_hud(false)
+		r.set_menu_blur(true)
+		await get_tree().create_timer(1.2).timeout
+		if shots != "":
+			_shot(shots + "/results_%s.png" % match_.mode.id)
+		print("[board] %s: %d toys, my pops %d" % [match_.mode.id, actors.size(), player.actor.kills])
+		get_tree().quit()
+		return
 	if screen.begins_with("guntest"):
 		await GunTest.run(self, screen.trim_prefix("guntest").trim_prefix(":"))
 		return

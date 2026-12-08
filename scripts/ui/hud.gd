@@ -52,6 +52,7 @@ var death_respawn: Label
 var death_spec: Label
 var board := PanelContainer.new()
 var board_body := VBoxContainer.new()
+var board_dim := ColorRect.new()
 var fps_label: Label
 var obj_status := PanelContainer.new()
 var obj_box := VBoxContainer.new()
@@ -67,6 +68,7 @@ var last_sh := 0.0
 var hurt_t := 0.0
 var shield_t := 0.0
 var board_visible := false
+var board_visible_was := false
 var last_mini := ""
 var last_weapon_key := ""
 var last_buff_key := ""
@@ -178,9 +180,9 @@ func _build_panels() -> void:
 	panels.add_child(top_row)
 	_anchor(top_row, Control.PRESET_CENTER_TOP, 0, 14)
 	# mini scoreboard
-	mini.add_theme_stylebox_override("panel", _dark(0.72, 4, Vector4(10, 8, 10, 8)))
-	mini.custom_minimum_size.x = 230
-	mini_box.add_theme_constant_override("separation", 1)
+	mini.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	mini.custom_minimum_size.x = 250
+	mini_box.add_theme_constant_override("separation", 3)
 	mini.add_child(mini_box)
 	panels.add_child(mini)
 	_anchor(mini, Control.PRESET_TOP_LEFT, 14, 14)
@@ -308,8 +310,12 @@ func _build_panels() -> void:
 	death.visible = false
 	panels.add_child(death)
 	# scoreboard
-	board.add_theme_stylebox_override("panel", UI.card_style(Vector4(22, 18, 22, 18)))
-	board.custom_minimum_size.x = 760
+	board_dim.color = Color(UI.INK, 0.62)
+	board_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board_dim.visible = false
+	panels.add_child(board_dim)
+	board.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	board_body.add_theme_constant_override("separation", 8)
 	board.add_child(board_body)
 	board.visible = false
 	panels.add_child(board)
@@ -344,7 +350,9 @@ func _process(_dt: float) -> void:
 		death_box.position = Vector2((ps.x - death_box.size.x) / 2, ps.y - 150 - death_box.size.y)
 	else:
 		death_box.position = (ps - death_box.size) / 2
-	board.position = (ps - board.size) / 2
+	board.position = ((ps - board.size) / 2).max(Vector2(0, 70))
+	board_dim.position = Vector2.ZERO
+	board_dim.size = ps
 	obj_status.position = Vector2((ps.x - obj_status.size.x) / 2, 92)
 
 
@@ -533,58 +541,152 @@ func set_death(killer: String, weapon: String) -> void:
 func set_scoreboard(on: bool) -> void:
 	board_visible = on
 	board.visible = on
+	board_dim.visible = on
+	# the board covers the top of the screen: the score chips, the mini board and the feed step aside
+	for c in [top_row, mini, feed, obj_status]:
+		c.modulate.a = 0.0 if on else 1.0
+	if on and not board_visible_was:
+		last_board = -1.0  # fill it straight away
+	board_visible_was = on
 
 
-## The standings table (also used by the results screen).
-static func build_board(actors: Array, m: Match, me) -> Control:
-	var v := UI.vbox(5)
-	var header := func() -> Control:
-		return _board_row(["#", "Toy", "Pops", "Popped", "Best streak", "Damage"], false, true, "")
+## The standings table in the lobby's look (the Tab board and the results screen): a row of column titles, then
+## per team a slanted strip in the team colour with its score and the team's toys, best first. Your row is sun
+## yellow; toys waiting to respawn are dimmed during a match.
+static func build_board(actors: Array, m: Match, me, width := 900.0) -> Control:
+	var v := UI.vbox(4)
+	v.custom_minimum_size.x = width
+	v.add_child(_board_row(["#", "Toy", "Class", "Pops", "Popped", "Best streak", "Damage"], "head", Color.TRANSPARENT))
 	if m.teams():
-		for t in m.team_scores.size():
-			var team: Dictionary = Modes.TEAMS[t]
-			var head := UI.panel(UI.sb(Color(U.col(team.color), 0.55), 12, 0, Color.TRANSPARENT, Vector4(12, 4, 12, 2)))
-			var hh := UI.hbox()
-			var tl := UI.label("Team " + team.name, UI.DISPLAY, 22)
-			tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var suffix := " / %d" % m.mode.scoreTarget if m.mode.id == "takeover" else (" / 6 sectors" if m.mode.id == "conquest" else "")
-			hh.add_child(tl)
-			hh.add_child(UI.label(str(floori(m.team_scores[t])) + suffix, UI.DISPLAY, 26))
-			head.add_child(hh)
-			v.add_child(head)
-			v.add_child(header.call())
+		for t in m.team_order():
+			if t >= m.team_count():
+				continue
+			var gap := Control.new()
+			gap.custom_minimum_size.y = 4
+			v.add_child(gap)
+			v.add_child(_team_strip(t, m, me != null and me.team == t))
 			var i := 1
 			for a in m.standings(actors.filter(func(x): return x.team == t)):
-				v.add_child(_board_row([str(i), a.name, str(a.kills), str(a.deaths), str(a.best_streak), str(roundi(a.damage_dealt))], a == me, false, a.def.accent))
+				v.add_child(_actor_row(i, a, a == me, m))
 				i += 1
 		return v
-	v.add_child(header.call())
 	var i := 1
 	for a in m.standings(actors):
-		v.add_child(_board_row([str(i), a.name, str(a.kills), str(a.deaths), str(a.best_streak), str(roundi(a.damage_dealt))], a == me, false, a.def.accent))
+		v.add_child(_actor_row(i, a, a == me, m))
 		i += 1
 	return v
 
 
-static func _board_row(cells: Array, me: bool, head: bool, dot: String) -> Control:
-	var p := UI.panel(StyleBoxEmpty.new() if head else UI.sb(Color(1, 210 / 255.0, 63 / 255.0, 0.2) if me else Color(1, 1, 1, 0.06), 12, 0, Color.TRANSPARENT, Vector4(10, 4, 10, 4)))
-	var h := UI.hbox(8)
-	var widths := [30, 0, 70, 80, 110, 90]
+static func _actor_row(i: int, a: Actor, mine: bool, m: Match) -> Control:
+	var cls: String = Cfg.CLASSES[a.cls].name if Cfg.CLASSES.has(a.cls) else ""
+	var row := _board_row([str(i), a.name, cls, str(a.kills), str(a.deaths), str(a.best_streak), str(roundi(a.damage_dealt))],
+		"me" if mine else "row", U.col(a.def.accent))
+	if not a.alive and m.phase == "playing":
+		row.modulate.a = 0.55
+	return row
+
+
+const BOARD_COLS := [40, 0, 90, 70, 80, 100, 90]
+const CLASS_COLORS := {"Light": "#4cc9f0", "Medium": "#ffd23f", "Heavy": "#ff7a6b"}
+
+
+## kind: "head" (column titles), "me" (your row) or "row"; stripe = the toy's colour beside its name.
+static func _board_row(cells: Array, kind: String, stripe: Color) -> Control:
+	var head := kind == "head"
+	var me := kind == "me"
+	var st: StyleBox
+	if head:
+		var e := StyleBoxEmpty.new()
+		e.content_margin_left = 18
+		e.content_margin_right = 18
+		st = e
+	else:
+		st = UI.slant(Color(UI.SUN, 0.95) if me else Color(UI.INK, 0.84), 0.2, 0, Color.TRANSPARENT, Vector4(18, 4, 18, 4), 3)
+	var p := UI.panel(st)
+	var h := UI.hbox(10)
+	var ink := UI.INK
 	for i in cells.size():
 		var l: Control
-		if i == 1 and not head:
-			l = UI.rich("[color=%s]●[/color] %s" % [dot, UI.esc(cells[i])], 16)
+		if head:
+			var hl := UI.label(str(cells[i]).to_upper(), UI.BOLD, 12, Color(UI.PAPER, 0.6), true)
+			if i >= 3:
+				hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			l = hl
+		elif i == 1:
+			var nh := UI.hbox(8)
+			var bar := ColorRect.new()
+			bar.color = stripe
+			bar.custom_minimum_size = Vector2(5, 20)
+			bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			nh.add_child(bar)
+			var nl := UI.label(str(cells[i]), UI.BOLD, 17, ink if me else UI.PAPER)
+			nl.clip_text = true
+			nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nh.add_child(nl)
+			if me:
+				nh.add_child(_mini_tag("YOU", UI.INK, UI.SUN))
+			l = nh
+		elif i == 2:
+			var cc: String = CLASS_COLORS.get(str(cells[i]), "#fff8ec")
+			l = UI.label(str(cells[i]).to_upper(), UI.BOLD, 13, ink if me else U.col(cc))
 		else:
-			l = UI.label(cells[i], UI.DISPLAY if (i == 0 and not head) else UI.BODY, 14 if head else 16, Color(UI.PAPER, 0.65 if head else 1.0))
-			if i >= 2:
-				(l as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		if widths[i] > 0:
-			l.custom_minimum_size.x = widths[i]
+			var dl := UI.label(str(cells[i]), UI.DISPLAY, 20 if i == 3 else 18, ink if me else (UI.SUN if i == 3 else UI.PAPER))
+			dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i >= 3 else HORIZONTAL_ALIGNMENT_LEFT
+			l = dl
+		if BOARD_COLS[i] > 0:
+			l.custom_minimum_size.x = BOARD_COLS[i]
 		else:
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(l)
 	p.add_child(h)
 	return p
+
+
+## A team's strip: its name and score in the team colour ("YOUR TEAM" on yours).
+static func _team_strip(t: int, m: Match, mine: bool) -> Control:
+	var team: Dictionary = Modes.TEAMS[t]
+	var p := UI.panel(UI.slant(Color(U.col(team.color), 0.95), 0.2, 0, Color.TRANSPARENT, Vector4(18, 3, 18, 1), 3))
+	var h := UI.hbox(10)
+	var tl := _outline(UI.label(("Team " + team.name).to_upper(), UI.DISPLAY, 24, UI.PAPER), 6)
+	h.add_child(tl)
+	if mine:
+		var tag := _mini_tag("YOUR DUO" if m.mode.id == "duo" else "YOUR TEAM", UI.SUN, UI.INK)
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(tag)
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(fill)
+	var sc := _outline(UI.label(str(floori(m.team_scores[t])), UI.DISPLAY, 30, UI.PAPER), 6)
+	h.add_child(sc)
+	var of := _outline(UI.label("/ 6" if m.mode.id == "conquest" else "/ %d" % m.kill_target(), UI.DISPLAY, 18, Color(UI.PAPER, 0.8)), 5)
+	of.size_flags_vertical = Control.SIZE_SHRINK_END
+	h.add_child(of)
+	p.add_child(h)
+	return p
+
+
+static func _mini_tag(text: String, bg: Color, fg: Color) -> Control:
+	var p := UI.panel(UI.slant(bg, 0.22, 0, Color.TRANSPARENT, Vector4(9, 1, 9, 0), 2))
+	p.add_child(UI.label(text, UI.DISPLAY, 13, fg))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+## What the match is played to: "First team to 50 pops", "Control 4 of 6 sectors"...
+static func goal_text(m: Match) -> String:
+	var tgt := m.kill_target()
+	match m.mode.id:
+		"takeover":
+			return "Hold the toy box. First to %d" % tgt
+		"conquest":
+			return "Control %d of 6 sectors" % tgt
+		"training":
+			return "Training range"
+	if m.teams():
+		return "First %s to %d pops" % [m.mode.get("unit", "team"), tgt]
+	return "First to %d pops" % tgt
 
 
 # ------------------------------------------------------------------ per frame
@@ -809,8 +911,7 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 		mk += m.mode.id
 		if mk != last_mini:
 			last_mini = mk
-			var goal := "Hold the toy box. First to %d" % tgt if m.mode.id == "takeover" else ("Control %d of 6 sectors" % tgt if conq else "First %s to %d pops" % [m.mode.get("unit", "team"), tgt])
-			_fill_mini(goal, mates.map(func(x): return [("●" if x.alive else "✕"), x.name, x.kills, x == a, "#ffd23f" if x == a else Modes.TEAMS[x.team].light, not x.alive]))
+			_fill_mini(goal_text(m), mates.map(func(x): return [("●" if x.alive else "✕"), x.name, x.kills, x == a, "#ffd23f" if x == a else Modes.TEAMS[x.team].light, not x.alive]))
 	elif training:
 		# training: your own numbers instead of a leaderboard
 		var acc := roundi(float(a.shots_hit) / a.shots_fired * 100) if a.shots_fired else 0
@@ -842,7 +943,7 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 		mk += str(my_rank)
 		if mk != last_mini:
 			last_mini = mk
-			_fill_mini("First to %d pops" % m.kill_target(), top.map(func(x): return [str(standings.find(x) + 1), x.name, x.kills, x == a, "#ffd23f" if x == a else x.def.accent, false]))
+			_fill_mini(goal_text(m), top.map(func(x): return [str(standings.find(x) + 1), x.name, x.kills, x == a, "#ffd23f" if x == a else x.def.accent, false]))
 	# damage numbers + direction indicators are drawn by the overlay; age them here
 	for n in nums:
 		if n.life > 0:
@@ -891,7 +992,17 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 		last_board = clock
 		for c in board_body.get_children():
 			c.queue_free()
-		board_body.add_child(UI.label(m.mode.name, UI.DISPLAY, 28, UI.SUN))
+		var top := UI.hbox(14)
+		var tl := UI.title(m.mode.name, 42)
+		top.add_child(tl)
+		var gl := UI.label(goal_text(m).to_upper(), UI.BOLD, 15, Color(UI.PAPER, 0.8), true)
+		gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(gl)
+		var info := UI.label(Maps.selected().name.to_upper(), UI.BOLD, 15, Color(UI.PAPER, 0.8), true)
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(info)
+		board_body.add_child(top)
 		board_body.add_child(build_board(actors, m, a))
 		board.reset_size()
 	_update_obj_status(now, a, m)
@@ -941,20 +1052,21 @@ func _slot_key(i: int, cur: int) -> String:
 func _fill_mini(goal: String, rows: Array) -> void:
 	for c in mini_box.get_children():
 		c.queue_free()
-	var g := UI.label(goal, UI.BODY, 13, Color(UI.PAPER, 0.7), true)
+	var g := _outline(UI.label(goal.to_upper(), UI.BOLD, 13, Color(UI.PAPER, 0.85), true), 4)
 	mini_box.add_child(g)
 	for r in rows:
-		var rp := UI.panel(UI.sb(Color(1, 210 / 255.0, 63 / 255.0, 0.22), 8, 0, Color.TRANSPARENT, Vector4(4, 2, 4, 2)) if r[3] else UI.sb(Color(0, 0, 0, 0), 8, 0, Color.TRANSPARENT, Vector4(4, 2, 4, 2)))
+		var me: bool = r[3]
+		var rp := UI.panel(UI.slant(Color(UI.SUN, 0.92) if me else Color(UI.INK, 0.74), 0.2, 0, Color.TRANSPARENT, Vector4(12, 1, 12, 1), 3))
 		var h := UI.hbox(6)
-		var b := UI.label(r[0], UI.DISPLAY, 15, Color(UI.PAPER, 0.8), true)
+		var b := UI.label(r[0], UI.DISPLAY, 15, UI.INK if me else Color(UI.PAPER, 0.8))
 		b.custom_minimum_size.x = 22
-		var n := UI.label(r[1], UI.BODY, 15, U.col(r[4]), true)
+		var n := UI.label(r[1], UI.BOLD, 15, UI.INK if me else U.col(r[4]))
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		n.clip_text = true
-		var s := UI.label(str(r[2]), UI.DISPLAY, 18, UI.PAPER, true)
+		var sc := UI.label(str(r[2]), UI.DISPLAY, 18, UI.INK if me else UI.PAPER)
 		h.add_child(b)
 		h.add_child(n)
-		h.add_child(s)
+		h.add_child(sc)
 		rp.add_child(h)
 		if r[5]:
 			rp.modulate.a = 0.5

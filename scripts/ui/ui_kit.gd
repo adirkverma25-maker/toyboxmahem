@@ -50,16 +50,24 @@ static func sb(bg: Color, radius := 0, border := 0, border_col := Color.TRANSPAR
 	return s
 
 
+## A page panel in the lobby's look: deep ink, square-ish corners and a sun-yellow stripe down the left edge
+## (like the lobby's feature tiles and the Career cards).
 static func card_style(pad := Vector4(32, 28, 32, 28)) -> StyleBoxFlat:
-	var s := sb(Color(INK, 0.9), 8, 2, Color(1, 1, 1, 0.1), pad)
-	s.shadow_color = Color(0, 0, 0, 0.45)
-	s.shadow_size = 24
-	s.shadow_offset = Vector2(0, 12)
+	var s := sb(Color(INK, 0.92), 6, 0, Color.TRANSPARENT, pad + Vector4(4, 0, 0, 0))
+	s.border_width_left = 8
+	s.border_color = SUN
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_size = 14
+	s.shadow_offset = Vector2(0, 6)
 	return s
 
 
+## A box inside a panel: a lighter block with a thin stripe on the left.
 static func blister_style(pad := Vector4(16, 14, 16, 14), radius := 6) -> StyleBoxFlat:
-	return sb(Color(INK, 0.82), radius, 1, Color(1, 1, 1, 0.12), pad)
+	var s := sb(Color(GRAPE2, 0.55), mini(radius, 6), 0, Color.TRANSPARENT, pad + Vector4(2, 0, 0, 0))
+	s.border_width_left = 4
+	s.border_color = Color(PAPER, 0.25)
+	return s
 
 
 ## A slanted box (the lobby's buttons and tabs lean forward like a speed stripe).
