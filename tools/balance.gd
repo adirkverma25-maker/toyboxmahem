@@ -1,9 +1,10 @@
 extends SceneTree
 ## Balance table: per blaster / melee weapon, damage per shot, DPS and time to kill each class (body shots / all
-## head) at close range and at its effective range, then the Light rule check. Run:
+## head) at close range and at its effective range, then the class duels. Run:
 ##   Godot --headless --path . --script res://tools/balance.gd
-## Light rule (2.0 Beta 10): Lights are the fast, deadly class, so every Light weapon must out-damage every Medium
-## and Heavy weapon: more damage per second, and a body-shot kill on each class at least as fast as the best of them.
+## Duels (2.0 Beta 10.1): for each pair of classes, the average time the first class's guns take to pop the second
+## (close-range body shots) against the average time the second's guns take to pop the first. Every class must stay
+## competitive: each ratio within DUEL_MIN..DUEL_MAX (Lights may be a touch quicker, they have the least health).
 
 
 ## Seconds from the first shot to shot n (0-based), bursts included.
@@ -54,29 +55,41 @@ static func table() -> Dictionary:
 	return out
 
 
-## Light rule failures ([] = every Light weapon beats every other weapon): guns against guns, melee against melee.
-static func light_failures() -> Array:
+const DUEL_MIN := 0.8
+const DUEL_MAX := 1.25
+
+
+## [[class a, class b, a's average time to pop b, b's average time to pop a, ratio], ...] for each pair.
+static func duels() -> Array:
 	var t := table()
+	var out := []
+	for i in Cfg.CLASS_ORDER.size():
+		for j in range(i + 1, Cfg.CLASS_ORDER.size()):
+			var a: String = Cfg.CLASS_ORDER[i]
+			var b: String = Cfg.CLASS_ORDER[j]
+			var ab := _avg_ttk(t, a, j)
+			var ba := _avg_ttk(t, b, i)
+			out.append([a, b, ab, ba, ab / maxf(ba, 0.001)])
+	return out
+
+
+static func _avg_ttk(t: Dictionary, cls: String, target: int) -> float:
+	var sum := 0.0
+	var n := 0
+	for id in t:
+		var r: Dictionary = t[id]
+		if r.cls == cls and not r.get("melee", false):
+			sum += r.tb[target]
+			n += 1
+	return sum / maxi(n, 1)
+
+
+## Duels outside DUEL_MIN..DUEL_MAX ([] = every class is competitive).
+static func duel_failures() -> Array:
 	var fails := []
-	for melee in [false, true]:
-		var best_dps := 0.0
-		var best_t := [INF, INF, INF]
-		for id in t:
-			var r: Dictionary = t[id]
-			if r.get("melee", false) != melee or r.cls == "light":
-				continue
-			best_dps = maxf(best_dps, r.dps)
-			for i in 3:
-				best_t[i] = minf(best_t[i], r.tb[i])
-		for id in t:
-			var r: Dictionary = t[id]
-			if r.get("melee", false) != melee or r.cls != "light":
-				continue
-			if r.dps <= best_dps:
-				fails.append("%s: %.0f damage a second, a Medium / Heavy weapon does %.0f" % [id, r.dps, best_dps])
-			for i in 3:
-				if r.tb[i] > best_t[i] + 0.001:
-					fails.append("%s: kills a %s in %.2f s, a Medium / Heavy weapon in %.2f s" % [id, Cfg.CLASS_ORDER[i], r.tb[i], best_t[i]])
+	for d in duels():
+		if d[4] < DUEL_MIN or d[4] > DUEL_MAX:
+			fails.append("%s vs %s: %.2f s to pop a %s, %.2f s to be popped (ratio %.2f)" % [d[0], d[1], d[2], d[1], d[3], d[4]])
 	return fails
 
 
@@ -100,8 +113,10 @@ func _initialize() -> void:
 		var m: Dictionary = Cfg.MELEE[mid]
 		var r: Dictionary = t[mid]
 		print("%-16s %-7s %6.0f %6s %5s %6.0f | %s   (range %.1f m, arc %d)" % [mid, r.cls, r.per, "-", "-", r.dps, _f(r.tb), float(m.range), int(m.arcDeg)])
-	var fails := light_failures()
-	print("light rule: %s" % ("every Light weapon beats every Medium / Heavy weapon" if fails.is_empty() else "FAILS"))
+	for d in duels():
+		print("duel %-6s vs %-6s: %.2f s to pop, %.2f s to be popped (ratio %.2f)" % d)
+	var fails := duel_failures()
+	print("duels: %s" % ("every class is competitive" if fails.is_empty() else "OUT OF BALANCE"))
 	for f in fails:
 		print("  ", f)
 	quit()

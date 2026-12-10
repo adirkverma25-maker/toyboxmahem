@@ -5,9 +5,9 @@ class_name Cfg
 const WEAPONS := {
 	"plasti9": {
 		"id": "plasti9", "name": "PLASTI-9", "category": "Semi-auto toy pistol", "slotHint": 2,
-		"blurb": "Snappy teal sidearm that hits like a rifle: 56 a shot, 112 to the head, as fast as you can click (up to 360 RPM). Two body shots pop a Light.",
-		"damage": 56, "headMult": 2.0, "pellets": 1, "magSize": 15, "reserve": 75, "rpm": 360, "auto": false,
-		"reloadTime": 1.4, "effectiveRange": 30, "falloffEnd": 60, "minDamageMult": 0.75,
+		"blurb": "Snappy teal sidearm: 40 a shot, 64 to the head, as fast as you can click (up to 360 RPM).",
+		"damage": 40, "headMult": 1.6, "pellets": 1, "magSize": 15, "reserve": 75, "rpm": 360, "auto": false,
+		"reloadTime": 1.4, "effectiveRange": 28, "falloffEnd": 55, "minDamageMult": 0.65,
 		"adsZoom": 1.2, "adsTime": 0.14, "adsMoveMult": 0.8,
 		"projectile": {"kind": "hitscan", "tracer": "pellet"},
 		"spread": {"hip": 1.1, "ads": 0.2, "move": 0.9, "air": 2.5, "bloomPerShot": 0.35, "bloomMax": 2.4, "bloomDecay": 6},
@@ -53,9 +53,9 @@ const WEAPONS := {
 	},
 	"bubbleBlaster": {
 		"id": "bubbleBlaster", "name": "BUBBLE BLASTER", "category": "Close-range toy shotgun", "slotHint": 1,
-		"blurb": "Nine bubbles per pump, 28 each (252). Pops any toy inside 7 m in one shot, even a Heavy with a full shield. Weak past 20 m.",
-		"damage": 28, "headMult": 1.2, "pellets": 9, "magSize": 6, "reserve": 36, "rpm": 85, "auto": false,
-		"reloadTime": 3.3, "reloadPerShell": 0.55, "effectiveRange": 7, "falloffEnd": 20, "minDamageMult": 0.2,
+		"blurb": "Nine bubbles per pump, 22 each (198). Pops a Light or a Medium inside 6 m in one shot. Weak past 18 m.",
+		"damage": 22, "headMult": 1.2, "pellets": 9, "magSize": 6, "reserve": 36, "rpm": 85, "auto": false,
+		"reloadTime": 3.3, "reloadPerShell": 0.55, "effectiveRange": 6, "falloffEnd": 18, "minDamageMult": 0.15,
 		"adsZoom": 1.1, "adsTime": 0.18, "adsMoveMult": 0.8,
 		"projectile": {"kind": "projectile", "visual": "bubble", "speed": 62, "gravity": -0.8, "radius": 0.16, "life": 0.55, "drag": 0.6},
 		"spread": {"hip": 5.2, "ads": 3.8, "move": 0.6, "air": 1.5, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
@@ -67,8 +67,8 @@ const WEAPONS := {
 	},
 	"thunderspring": {
 		"id": "thunderspring", "name": "THUNDERSPRING", "category": "Quick-scope spring sniper", "slotHint": 1,
-		"blurb": "Cobalt spring sniper. Scopes in fast. 170 to the body pops a Light or a Medium in one shot, and a headshot (340) pops any toy, shield and all. A very slight bullet drop at long range.",
-		"damage": 170, "headMult": 2.0, "pellets": 1, "magSize": 5, "reserve": 30, "rpm": 75, "auto": false,
+		"blurb": "Cobalt spring sniper. Scopes in fast. 100 to the body, and a headshot (200) pops any toy. A very slight bullet drop at long range.",
+		"damage": 100, "headMult": 2.0, "pellets": 1, "magSize": 5, "reserve": 30, "rpm": 70, "auto": false,
 		"reloadTime": 2.3, "effectiveRange": 70, "falloffEnd": 120, "minDamageMult": 1.0,
 		"adsZoom": 2.5, "adsTime": 0.14, "adsMoveMult": 0.8,
 		"projectile": {"kind": "projectile", "visual": "slug", "speed": 280, "gravity": 6, "radius": 0.05, "life": 1.2},
@@ -81,9 +81,9 @@ const WEAPONS := {
 	},
 	"rapidRascal": {
 		"id": "rapidRascal", "name": "RAPID RASCAL", "category": "Compact toy SMG", "slotHint": 1,
-		"blurb": "A 1050 RPM drum of chaos: 19 a dart, 34 to the head, the fastest killer up close. Tight hip-fire, climbs and jitters the longer you hold.",
-		"damage": 19, "headMult": 1.8, "pellets": 1, "magSize": 50, "reserve": 200, "rpm": 1050, "auto": true,
-		"reloadTime": 2.3, "effectiveRange": 22, "falloffEnd": 45, "minDamageMult": 0.65,
+		"blurb": "A 1050 RPM drum of chaos. Tight hip-fire, climbs and jitters the longer you hold.",
+		"damage": 13, "headMult": 1.5, "pellets": 1, "magSize": 50, "reserve": 200, "rpm": 1050, "auto": true,
+		"reloadTime": 2.3, "effectiveRange": 20, "falloffEnd": 42, "minDamageMult": 0.55,
 		"adsZoom": 1.2, "adsTime": 0.15, "adsMoveMult": 0.85,
 		"projectile": {"kind": "hitscan", "tracer": "buzz"},
 		"spread": {"hip": 1.5, "ads": 1.1, "move": 0.5, "air": 2, "bloomPerShot": 0.07, "bloomMax": 2.6, "bloomDecay": 4.5},
@@ -139,12 +139,12 @@ const WEAPONS := {
 	},
 	"plungerBow": {
 		"id": "plungerBow", "name": "PLUNGER LONGBOW", "category": "Charge bow", "slotHint": 1,
-		"blurb": "Hold to draw, release to fire a suction-cup arrow. A tap barely tickles; a full 0.8-second draw does 170 (a Light or a Medium in one arrow), and 272 to the head pops anyone. No spread: the arrow goes exactly where you aim.",
-		"damage": 170, "headMult": 1.6, "pellets": 1, "magSize": 12, "reserve": 24, "rpm": 75, "auto": false,
+		"blurb": "Hold to draw, release to fire a suction-cup arrow. A tap barely tickles; a full 0.9-second draw does 125 (a Light in one arrow), and 200 to the head pops anyone. No spread: the arrow goes exactly where you aim.",
+		"damage": 125, "headMult": 1.6, "pellets": 1, "magSize": 12, "reserve": 24, "rpm": 75, "auto": false,
 		"reloadTime": 2.2, "effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
 		"adsZoom": 1.6, "adsTime": 0.25, "adsMoveMult": 0.7,
 		"projectile": {"kind": "projectile", "visual": "arrow", "speed": 260, "gravity": 2.5, "radius": 0.08, "life": 6},
-		"charge": {"time": 0.8, "curve": 1.8, "minSpeed": 90, "maxSpeed": 260, "moveMult": 0.72},
+		"charge": {"time": 0.9, "curve": 1.8, "minSpeed": 90, "maxSpeed": 260, "moveMult": 0.72},
 		"spread": {"hip": 0, "ads": 0, "move": 0, "air": 0, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
 		"recoil": {"kind": "random", "pitch": 0.8, "pitchGrowth": 0, "pitchMax": 0.8, "yaw": 0.2, "yawGrowth": 0, "yawBias": 0},
 		"recoveryRate": 8, "recoveryDelay": 0.05, "adsRecoilMult": 0.8,
@@ -184,10 +184,10 @@ const WEAPONS := {
 	},
 	"tumbleweed": {
 		"id": "tumbleweed", "name": "TUMBLEWEED", "category": "Burst pistol", "slotHint": 1,
-		"blurb": "Three shells, three bullets each. One pull fires a 3-bullet burst for 38 a bullet (114 a burst: one burst pops a Light, and a burst to the head pops anyone). You load it by hand a shell (3 bullets) at a time.",
-		"damage": 38, "headMult": 1.8, "pellets": 1, "magSize": 9, "reserve": 27, "rpm": 170, "auto": false,
+		"blurb": "Three shells, three bullets each. One pull fires a 3-bullet burst for 37 a bullet (111 a burst: one burst pops a Light). You load it by hand a shell (3 bullets) at a time.",
+		"damage": 37, "headMult": 1.5, "pellets": 1, "magSize": 9, "reserve": 27, "rpm": 170, "auto": false,
 		"burst": {"count": 3, "gap": 0.05},
-		"reloadTime": 2.0, "reloadPerShell": 0.5, "shellRounds": 3, "effectiveRange": 32, "falloffEnd": 65, "minDamageMult": 0.7,
+		"reloadTime": 2.0, "reloadPerShell": 0.5, "shellRounds": 3, "effectiveRange": 30, "falloffEnd": 65, "minDamageMult": 0.6,
 		"adsZoom": 1.3, "adsTime": 0.14, "adsMoveMult": 0.85,
 		"projectile": {"kind": "hitscan", "tracer": "heavy"},
 		"spread": {"hip": 1.5, "ads": 0.2, "move": 1.0, "air": 2.6, "bloomPerShot": 0.3, "bloomMax": 2.2, "bloomDecay": 5},
@@ -461,7 +461,7 @@ const GADGETS := {
 ## Melee (the melee key): every toy swings its class's toy weapon. Anyone whose body is in the zone gets hit:
 ## within `range` (plus their body radius) and inside `arcDeg` (total width) of where you're facing.
 const MELEE := {
-	"sword": {"id": "sword", "name": "Toy Sword", "damage": 85.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.35, "knockback": 5.0, "color": "#c9d6e3"},
+	"sword": {"id": "sword", "name": "Toy Sword", "damage": 60.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.35, "knockback": 5.0, "color": "#c9d6e3"},
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
 	## Heavies only: 60 a hit, 0.6 s swing, two hits break a wall
 	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 63.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},

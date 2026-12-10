@@ -80,8 +80,8 @@ func _run() -> void:
 	var b := _actor()
 	b.set_class("light")
 	check(b.revive_health() == 66.0 and a.revive_health() == 96.0, "revive_is_60_percent")
-	# Lights are the fast, deadly class: every Light weapon out-damages every Medium / Heavy one (tools/balance.gd)
-	var fails: Array = (load("res://tools/balance.gd") as GDScript).call("light_failures")
+	# every class stays competitive in a straight duel (tools/balance.gd)
+	var fails: Array = (load("res://tools/balance.gd") as GDScript).call("duel_failures")
 	for f in fails:
 		print("  ", f)
-	check(fails.is_empty(), "light_weapons_beat_every_other_weapon")
+	check(fails.is_empty(), "classes_duel_evenly")

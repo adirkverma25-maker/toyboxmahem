@@ -1623,9 +1623,9 @@ func _weapon_info(vv: VBoxContainer, back_to: String) -> void:
 	else:
 		dps = w.damage * w.pellets / maxf(60.0 / w.rpm, float(w.charge.time) if w.has("charge") else 0.0)
 	var meters := [
-		["Damage", minf(1, w.damage * w.pellets / 170.0), ("%d×%d" % [w.pellets, w.damage]) if w.pellets > 1 else ("0-%d" % w.damage if w.has("charge") else str(w.damage))],
+		["Damage", minf(1, w.damage * w.pellets / 120.0), ("%d×%d" % [w.pellets, w.damage]) if w.pellets > 1 else ("0-%d" % w.damage if w.has("charge") else str(w.damage))],
 		["Fire rate", minf(1, w.rpm / 1050.0), "%d-shot burst" % w.burst.count if w.has("burst") else "%d rpm" % w.rpm],
-		["Damage/sec", minf(1, dps / 360.0), str(roundi(dps))],
+		["Damage/sec", minf(1, dps / 300.0), str(roundi(dps))],
 		["Range", minf(1, w.effectiveRange / 80.0), "arc" if w.has("explosion") else ("arc, no falloff" if w.has("charge") else "%d m" % w.effectiveRange)],
 		["Magazine", minf(1, w.magSize / 50.0), "%d energy" % w.magSize if w.has("energy") else str(w.magSize)],
 		["Reload", 1.0 if w.has("energy") else maxf(0.05, 1 - w.reloadTime / 3.4), "recharges" if w.has("energy") else ("%ss/shell" % str(w.reloadPerShell) if w.has("reloadPerShell") else "%ss" % str(w.reloadTime))],

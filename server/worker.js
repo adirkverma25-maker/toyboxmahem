@@ -12,7 +12,7 @@
 // Clients connect to /ws?room=<CODE> and then send {t:"hello", v, name, room, role}. The host can send
 // {t:"kick", id} to remove a guest.
 
-const PROTOCOL_VERSION = 133;
+const PROTOCOL_VERSION = 134;
 const MAX_HUMANS = 8;
 const IDLE_KICK_MS = 30_000;
 
