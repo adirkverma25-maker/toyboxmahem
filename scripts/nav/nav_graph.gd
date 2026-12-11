@@ -558,10 +558,12 @@ func random(filter := Callable()) -> int:
 	return randi() % nodes.size()
 
 
-## Pick well-spread spawn points (farthest point sampling).
+## Pick well-spread spawn points (farthest point sampling). Never in a pocket that unbroken pieces seal off
+## (a toy born behind a ring of shoe boxes can't path out and stands there all match).
 func spawn_points(count: int, filter := Callable()) -> Array:
 	var cand := nodes.filter(func(n): return n.open >= 6) if not filter.is_valid() else nodes.filter(filter)
-	cand = cand.filter(func(n): return node_open(n.id))
+	var sealed := sealed_nodes()
+	cand = cand.filter(func(n): return node_open(n.id) and not sealed.has(n.id))
 	if cand.is_empty():
 		return [Vector3.ZERO]
 	var out := [cand[cand.size() / 2].pos]
@@ -578,4 +580,56 @@ func spawn_points(count: int, filter := Callable()) -> Array:
 		if best == null:
 			break
 		out.append(best.pos)
+	return out
+
+
+## Nodes in sealed pockets: groups you can walk around with every piece still standing that are smaller than the
+## biggest such group and only cut off from the rest by unbroken pieces (a rooftop, cut off by height and reached
+## by a jump pad, is not sealed).
+func sealed_nodes() -> Dictionary:
+	var adj := {}
+	for n in nodes:
+		if not node_open(n.id):
+			continue
+		for l in n.links:
+			if node_open(l.to) and clear_of(l.get("blockers")) and all_broken(l.get("needs")):
+				if not adj.has(n.id):
+					adj[n.id] = []
+				if not adj.has(l.to):
+					adj[l.to] = []
+				adj[n.id].append(l.to)
+				adj[l.to].append(n.id)
+	var comp := {}
+	var sizes := []
+	for n in nodes:
+		if comp.has(n.id) or not node_open(n.id):
+			continue
+		var c := sizes.size()
+		var stack := [n.id]
+		comp[n.id] = c
+		var size := 0
+		while stack.size():
+			var id: int = stack.pop_back()
+			size += 1
+			for to in adj.get(id, []):
+				if not comp.has(to):
+					comp[to] = c
+					stack.append(to)
+		sizes.append(size)
+	if sizes.is_empty():
+		return {}
+	var biggest: int = sizes.max()
+	# groups with a way out that only a broken piece opens
+	var walled := {}
+	for n in nodes:
+		if not comp.has(n.id):
+			continue
+		for l in n.links:
+			if comp.get(l.to, -1) != comp[n.id] and not clear_of(l.get("blockers")):
+				walled[comp[n.id]] = true
+	var out := {}
+	for id in comp:
+		var c: int = comp[id]
+		if sizes[c] < biggest and walled.has(c):
+			out[id] = true
 	return out

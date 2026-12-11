@@ -134,6 +134,7 @@ func _init_game() -> void:
 	# never on a breakable floor panel (it could be gone by the time someone spawns there)
 	spawn_points = nav.spawn_points(22, func(n): return n.open >= 6 and n.pos.y < hy - 1 and n.get("under", -1) < 0)
 	shelf_spawns = nav.spawn_points(10, func(n): return n.pos.y > hy and n.open >= 3 and n.get("under", -1) < 0)
+	print("[nav] %d nodes in sealed pockets (no spawns there)" % nav.sealed_nodes().size())
 	await _step("Filling the toy box", 0.65)
 	fx = Effects.new()
 	r.world.add_child(fx)
@@ -680,9 +681,18 @@ func _autotest() -> void:
 				print("[autotest] squad: %s (%s) %s %s %s | picked %s" % [a.name, b.cls, held, str(a.abilities), a.gadget, str(b.custom)])
 	var t0 := Time.get_ticks_msec()
 	var frames := 0
+	var bot_moved := {}
+	var bot_last := {}
 	while (Time.get_ticks_msec() - t0) / 1000.0 < secs and state == "playing":
 		await get_tree().process_frame
 		frames += 1
+		if frames % 30 == 0:
+			# how far each bot walks (a stuck bot barely moves)
+			for b in bots:
+				var ba: Actor = b.actor
+				if ba.alive and bot_last.has(b):
+					bot_moved[b] = float(bot_moved.get(b, 0.0)) + minf(ba.pos.distance_to(bot_last[b]), 12.0)
+				bot_last[b] = ba.pos if ba.alive else bot_last.get(b, ba.pos)
 		if frames % 20 == 0:
 			print("[perf] ", Prof.report(20))
 			print("[gpu] main cpu %.1f gpu %.1f | vm cpu %.1f gpu %.1f | setup %.1f" % [RenderingServer.viewport_get_measured_render_time_cpu(vrid), RenderingServer.viewport_get_measured_render_time_gpu(vrid), RenderingServer.viewport_get_measured_render_time_cpu(vmrid), RenderingServer.viewport_get_measured_render_time_gpu(vmrid), RenderingServer.get_frame_setup_time_cpu()])
@@ -761,6 +771,23 @@ func _autotest() -> void:
 	for c in by_cls:
 		parts.append("%s %d bots %d pops %d popped (%.2f K/D)" % [c, by_cls[c][0], by_cls[c][1], by_cls[c][2], float(by_cls[c][1]) / maxi(1, by_cls[c][2])])
 	print("[autotest] by class: %s" % ", ".join(parts))
+	# every bot's line, best first, and how far apart the best and the worst are (bots should be about equal)
+	var ranked := bots.duplicate()
+	ranked.sort_custom(func(x, y): return x.actor.kills - x.actor.deaths > y.actor.kills - y.actor.deaths)
+	for b in ranked:
+		var wid: String = b.actor.melee_id if b.actor.melee_held else (b.actor.weapon().id if b.actor.weapon() else "-")
+		print("[autotest] bot %-15s %-6s %-16s %2d pops %2d popped  walked %4.0f m, at %s" % [b.actor.name, b.cls, wid, b.actor.kills, b.actor.deaths, float(bot_moved.get(b, 0.0)), str(b.actor.pos.snapped(Vector3.ONE * 0.1))])
+	if ranked.size():
+		var ks: Array = ranked.map(func(x): return x.actor.kills)
+		var mean := 0.0
+		for k in ks:
+			mean += k
+		mean /= ks.size()
+		var sd := 0.0
+		for k in ks:
+			sd += (k - mean) * (k - mean)
+		sd = sqrt(sd / ks.size())
+		print("[autotest] bot spread: pops %d..%d, mean %.1f, sd %.1f" % [ks.min(), ks.max(), mean, sd])
 	quit_to_menu()
 	await get_tree().process_frame
 	get_tree().quit()
@@ -1240,7 +1267,8 @@ func _assign_bot_classes(training: bool) -> void:
 		var pick: Dictionary = b.custom
 		b.set_class("medium" if training else (pick.cls if pick.get("cls", "") != "" else classes[i]))
 		# about one bot in four fights with its class's melee weapon (bolder toys more often)
-		b.melee_pref = not training and randf() < 0.18 + b.personality.aggression * 0.14
+		# a 110 HP Light charging guns with a sword usually loses, so Light bots take it half as often
+		b.melee_pref = not training and randf() < (0.18 + b.personality.aggression * 0.14) * (0.5 if b.cls == "light" else 1.0)
 		if pick.get("gun", "") != "":
 			b.melee_pref = Cfg.MELEE.has(pick.gun)
 

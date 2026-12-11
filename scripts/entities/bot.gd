@@ -23,6 +23,9 @@ const PERSONALITIES := {
 	"brickette": {"aggression": 0.6, "caution": 0.4, "jumpiness": 0.45, "speed": 1.02, "favorite": ["brickbreaker", "jackBlaster"], "dashUse": 0.4, "headshotBias": 0.2},
 }
 
+## bow / slingshot bots loose an arrow / pebble only at this much draw
+const FULL_DRAW := 0.98
+
 const DIFFICULTY := {
 	"easy": {"reaction": 0.9, "aimError": 9.5, "turn": 170.0, "view": 42.0, "fov": 100.0, "recoilComp": 0.15, "fireAngle": 8.0, "burst": 0.4, "headshot": 0.0, "hearing": 22.0, "ironLearn": 5},
 	"normal": {"reaction": 0.55, "aimError": 5.4, "turn": 280.0, "view": 62.0, "fov": 115.0, "recoilComp": 0.4, "fireAngle": 6.0, "burst": 0.65, "headshot": 0.04, "hearing": 32.0, "ironLearn": 3},
@@ -147,8 +150,38 @@ var _iron_lessons := {}  # Heavy actor id -> times this bot learned on them (the
 
 func _init(a: Actor, p: Dictionary, world: Dictionary) -> void:
 	actor = a
-	personality = p
+	personality = evened(p)
 	w = world
+
+
+## Bots take more care over each shot with slow guns: a miss with a 48 RPM Walloper or a full-drawn bow costs far
+## more than one dart from a 1050 RPM Rapid Rascal, so the aim wobble shrinks with the fire rate (x0.45 at the
+## slowest, x1 from about 600 RPM). Keeps every blaster about as good in a bot's hands.
+static func weapon_aim(cfg: Dictionary) -> float:
+	if cfg.has("explosion") or int(cfg.pellets) > 1:
+		return 1.0  # splash and shotgun spread already forgive a near miss
+	var rpm := float(cfg.rpm)
+	if cfg.has("charge"):
+		rpm = minf(rpm, 60.0 / float(cfg.charge.time))
+	if cfg.has("burst"):
+		rpm *= float(cfg.burst.count)
+	return clampf(sqrt(rpm / 600.0), 0.45, 1.0)
+
+
+## How much of a toy's personality survives (0 = every bot plays the same, 1 = the full PERSONALITIES spread).
+const STYLE := 0.4
+
+
+## Every bot is equally good: the same speed and headshot chance (the difficulty decides those), and the play-style
+## numbers pulled toward the middle so no toy is far braver, jumpier or more careful than the rest. Toys still
+## differ a little in style and in their favourite blasters.
+static func evened(p: Dictionary) -> Dictionary:
+	var e := p.duplicate()
+	e.speed = 1.0
+	e.headshotBias = 0.0
+	for k in ["aggression", "caution", "jumpiness", "dashUse"]:
+		e[k] = 0.5 + (float(p[k]) - 0.5) * STYLE
+	return e
 
 
 ## the downed teammate this bot is currently trying to revive
@@ -320,7 +353,7 @@ func _perceive(now: float) -> void:
 	if best:
 		if best != target:
 			_reaction_until = now + d.reaction * U.rand(0.8, 1.3)
-			_aim_head = randf() < d.headshot + personality.headshotBias * 0.3 and not best.melee_held
+			_aim_head = randf() < d.headshot and not best.melee_held
 		target = best
 		_target_visible = true
 		_target_seen_at = now
@@ -1138,7 +1171,8 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 		aim_pt = _last_known + Vector3(0, 1.1, 0)
 	var eye := a.eye_pos()
 	var dist := eye.distance_to(aim_pt)
-	var want_charge := clampf(0.5 + dist / 28, 0.6, 1) if ws.cfg.has("charge") else 1.0
+	# bow / slingshot: always a full draw (a part-drawn shot does damage x charge^curve: 60% drawn = under half)
+	var want_charge := 1.0
 	if ws.cfg.projectile.kind == "projectile" and _target_visible:
 		var spd: float = ws.cfg.charge.minSpeed + (ws.cfg.charge.maxSpeed - ws.cfg.charge.minSpeed) * want_charge if ws.cfg.has("charge") else ws.cfg.projectile.speed
 		var tt := dist / spd
@@ -1151,7 +1185,7 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 		var err: float = d.aimError * (1 + (0.5 if moving else 0.0) + clampf(t.speed / 8, 0, 1) * 0.6) * (1.6 if now < _reaction_until + 0.4 else 1.0)
 		# against a sword / spear / pickaxe the aim stays calmer: only a little wider, and less rattled by hits
 		var shaky := (1.5 if t.melee_held else 2.4) if now < _shaky_until else 1.0
-		err *= shaky * (1.2 if t.melee_held else 1.0) * (4.0 if actor.flashed_until > now else 1.0)
+		err *= shaky * (1.2 if t.melee_held else 1.0) * (4.0 if actor.flashed_until > now else 1.0) * weapon_aim(ws.cfg)
 		_aim_noise_target = Vector2(U.rand(-err, err), U.rand(-err, err * 0.35))
 	_aim_noise = _aim_noise.lerp(_aim_noise_target, 1 - exp(-6 * dt))
 	var to := aim_pt - eye
@@ -1174,7 +1208,7 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 		if not ws.drawing():
 			_trigger_held = off < 25 and dist < ws.cfg.botRange[1] * 1.6
 			return
-		var ready := ws.charge_at(now) >= want_charge - 0.02
+		var ready := ws.charge_at(now) >= FULL_DRAW
 		_trigger_held = not (ready and _target_visible and off < d.fireAngle + 0.6)
 		return
 	# a glinting Iron Hide sends every shot back: hold fire (and don't shoot while hiding ourselves)
@@ -1218,6 +1252,9 @@ func fire(now: float) -> int:
 	if ws == null or not a.alive or passive:
 		return 0
 	var infinite := a.has_buff("infinite", now)
+	# a bot only looses a fully drawn shot: if it lets go early (target gone, stunned...) it eases the string off
+	if ws.cfg.has("charge") and ws.drawing() and not _trigger_held and ws.charge_at(now) < FULL_DRAW:
+		ws.cancel_draw()
 	var was_drawing := ws.drawing()
 	var res := ws.pull_trigger(now, _trigger_held, _trigger_held, infinite)
 	if ws.drawing() and not was_drawing and a.pos.distance_to(_listener()) < 18:
