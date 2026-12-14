@@ -29,6 +29,8 @@ var charge_cycles := false
 var shell_port := Vector3.ZERO
 ## bolt action: the bolt cycles after each shot
 var bolt_action := false
+## lever action (Repeater): parts.lever swings under the receiver after each shot, bolt and hammer with it
+var lever_action := false
 ## revolver (Ranger): swing-out cylinder on a crane, rounds per chamber, hammer; the viewmodel twirls it
 var revolver := false
 ## revolver geometry: chamber count, how far the chambers sit from the cylinder axis, where the cylinder's back
@@ -898,6 +900,68 @@ func _b_tumbleweed() -> void:
 	shell_port = Vector3(0, -0.04, -0.12)
 	_eject_at(Vector3(0.03, 0.1, -0.1))
 	_finalize(Vector3(0, 0.062, -0.47), Vector3(0, -0.1, 0.07), Vector3(0, -0.13, 0.035), Vector3(0, -0.11, 0))
+
+
+func _b_repeater() -> void:
+	# our own slim toy lever-action: flat ink-blue receiver, long thin barrel over a rod magazine, honey-wood
+	# stock and fore-end, a sunny-yellow loop lever and bands, buckhorn sights
+	var k := GunKit.new()
+	var blue := GunKit.accent("#1d4e89")
+	var sun := GunKit.accent("#ffc43d")
+	var gm := GunKit.mat("gunmetal")
+	var steel := GunKit.mat("steel")
+	var port := GunKit.mat("port")
+	var wood := Mats.plastic("#b5702f", {"rough": 0.55})
+	var bore_y := 0.045
+	k.add(self, blue, GunKit.box(0.046, 0.075, 0.19, 0.01), Vector3(0, 0.025, -0.02))
+	k.add(self, port, GunKit.box(0.004, 0.022, 0.07, 0.001), Vector3(0.0235, 0.04, -0.03))
+	# the loading gate on the side
+	k.add(self, sun, GunKit.box(0.005, 0.016, 0.042, 0.002), Vector3(0.024, 0.008, -0.045))
+	k.add(self, gm, GunKit.tube(0.0125, 0.56, 10), Vector3(0, bore_y, -0.39))
+	k.add(self, steel, GunKit.tube(0.0095, 0.48, 10), Vector3(0, bore_y - 0.027, -0.35))
+	k.add(self, wood, GunKit.box(0.04, 0.046, 0.22, 0.016), Vector3(0, 0.018, -0.23))
+	for z in [-0.34, -0.565]:
+		k.add(self, sun, GunKit.box(0.034, 0.05, 0.016, 0.006), Vector3(0, bore_y - 0.013, z))
+	k.add(self, GunKit.mat("tip"), GunKit.tube(0.015, 0.02, 10), Vector3(0, bore_y, -0.665))
+	k.add(self, port, GunKit.tube(0.007, 0.004), Vector3(0, bore_y, -0.677))
+	# sights on the line y 0.092
+	k.add(self, gm, GunKit.box(0.008, 0.035, 0.012, 0.002), Vector3(0, 0.073, -0.63))
+	k.add(self, GunKit.mat("dot"), Geo.sphere(0.0042, 8, 6), Vector3(0, 0.092, -0.632))
+	k.add(self, gm, GunKit.box(0.03, 0.012, 0.018, 0.003), Vector3(0, 0.067, -0.1))
+	for s in [-1.0, 1.0]:
+		k.add(self, gm, GunKit.box(0.008, 0.022, 0.01, 0.002), Vector3(s * 0.011, 0.082, -0.1))
+	# trigger, straight wrist and stock with a yellow butt plate
+	k.add(self, gm, GunKit.box(0.009, 0.028, 0.009, 0.003), Vector3(0, -0.025, 0.012), Vector3(-0.25, 0, 0))
+	k.add(self, wood, GunKit.box(0.036, 0.05, 0.13, 0.016), Vector3(0, -0.012, 0.13), Vector3(-0.28, 0, 0))
+	k.add(self, wood, GunKit.box(0.04, 0.095, 0.17, 0.018), Vector3(0, -0.05, 0.265), Vector3(-0.12, 0, 0))
+	k.add(self, sun, GunKit.box(0.043, 0.11, 0.018, 0.007), Vector3(0, -0.062, 0.355), Vector3(-0.12, 0, 0))
+	# hammer: back when cocked, falls on the shot
+	var hammer := Node3D.new()
+	hammer.position = Vector3(0, 0.052, 0.072)
+	hammer.rotation = Vector3(0.6, 0, 0)
+	add_child(hammer)
+	parts.hammer = hammer
+	k.add(hammer, gm, GunKit.box(0.012, 0.036, 0.014, 0.004), Vector3(0, 0.015, 0.002))
+	k.add(hammer, sun, GunKit.box(0.016, 0.008, 0.02, 0.003), Vector3(0, 0.033, 0.008))
+	# the bolt slides back out of the receiver while the lever is open
+	var bolt := Node3D.new()
+	add_child(bolt)
+	parts.bolt = bolt
+	k.add(bolt, steel, GunKit.tube(0.009, 0.1, 10), Vector3(0, 0.055, 0.02))
+	# loop lever, hinged in front of the trigger
+	var lever := Node3D.new()
+	lever.position = Vector3(0, -0.015, -0.045)
+	add_child(lever)
+	parts.lever = lever
+	k.add(lever, sun, GunKit.box(0.012, 0.012, 0.1, 0.004), Vector3(0, -0.012, 0.05))
+	k.add(lever, sun, Geo.torus(0.036, 0.0065, 8, 24), Vector3(0, -0.044, 0.115), Vector3(0, PI / 2, 0))
+	k.bake()
+	real = true
+	lever_action = true
+	casing = "rifle"
+	shell_port = Vector3(0.03, 0.02, -0.05)
+	_eject_at(Vector3(0.01, 0.07, -0.02))
+	_finalize(Vector3(0, bore_y, -0.68), Vector3(0, -0.05, 0.12), Vector3(0, -0.02, -0.25), Vector3(0, -0.092, 0))
 
 
 func _b_ranger() -> void:

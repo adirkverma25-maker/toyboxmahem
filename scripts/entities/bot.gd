@@ -14,7 +14,7 @@ const PERSONALITIES := {
 	"turboTim": {"aggression": 0.75, "caution": 0.3, "jumpiness": 0.6, "speed": 1.12, "favorite": ["rapidRascal", "bubbleBlaster", "jackBlaster"], "dashUse": 0.9, "headshotBias": 0.15},
 	"mechaMax": {"aggression": 0.25, "caution": 0.85, "jumpiness": 0.1, "speed": 0.95, "favorite": ["thunderspring", "brickbreaker", "plungerBow", "slingshot"], "dashUse": 0.2, "headshotBias": 0.45},
 	"blockhead": {"aggression": 0.55, "caution": 0.45, "jumpiness": 0.35, "speed": 1.0, "favorite": ["crayonCannon", "brickbreaker"], "dashUse": 0.3, "headshotBias": 0.1},
-	"sergeantSnap": {"aggression": 0.45, "caution": 0.6, "jumpiness": 0.25, "speed": 1.0, "favorite": ["popcornPopper", "jackBlaster", "ranger"], "dashUse": 0.3, "headshotBias": 0.35},
+	"sergeantSnap": {"aggression": 0.45, "caution": 0.6, "jumpiness": 0.25, "speed": 1.0, "favorite": ["popcornPopper", "jackBlaster", "ranger", "repeater"], "dashUse": 0.3, "headshotBias": 0.35},
 	"dinaMite": {"aggression": 0.9, "caution": 0.2, "jumpiness": 0.55, "speed": 1.04, "favorite": ["crayonCannon", "bubbleBlaster", "sizzler", "harpoon"], "dashUse": 0.7, "headshotBias": 0.1},
 	"sparky": {"aggression": 0.6, "caution": 0.35, "jumpiness": 0.7, "speed": 1.1, "favorite": ["starlightZapper", "rapidRascal"], "dashUse": 0.6, "headshotBias": 0.2},
 	"duchessDazzle": {"aggression": 0.35, "caution": 0.7, "jumpiness": 0.4, "speed": 1.0, "favorite": ["thunderspring", "plungerBow", "walloper"], "dashUse": 0.3, "headshotBias": 0.5},
@@ -41,6 +41,8 @@ static func pick_bot_abilities(p: Dictionary, cls := "light") -> Array:
 		"cloak": 0.3 + p.caution * 0.5 + p.aggression * 0.3,
 		"shield": 0.2 + p.caution * 1.0,
 		"vortex": 0.4 + p.aggression * 0.4 + p.caution * 0.3,
+		"burst": 0.4 + p.aggression * 0.3 + p.jumpiness * 0.3,
+		"rewind": 0.4 + p.caution * 0.6,
 		"winch": 0.5 + p.aggression * 0.6,
 		"rush": 0.4 + p.aggression * 0.5 + p.dashUse * 0.3,
 		"hide": 0.4 + p.caution * 0.6,
@@ -334,7 +336,7 @@ func _perceive(now: float) -> void:
 		if ang > d.fov / 2 and dist > 5 and not recently_hurt_me and o != target:
 			continue
 		# line of sight to head or chest
-		if not (phys.los(eye, o.head_pos()) or phys.los(eye, o.chest_pos())):
+		if not (phys.los(eye, o.head_pos()) or phys.los(eye, o.chest_pos())) or w.combat.smoked(eye, o.chest_pos()):
 			continue
 		var score := dist
 		if recently_hurt_me:
@@ -582,7 +584,11 @@ func _use_abilities(now: float) -> void:
 	var t := target
 	var deps := _ability_deps()
 	var ws := a.weapon()
+	# think about one of the two gadgets at a time
+	a.gadget_slot = randi() % 2 if a.gadgets[1] != "" else 0
 	# a Remote Charge out: blow it when an enemy is right by it (not when we are)
+	if a.gadgets.has("remoteCharge"):
+		a.gadget_slot = a.gadgets.find("remoteCharge") if w.combat.has_remote(a) else a.gadget_slot
 	if a.gadget == "remoteCharge" and now >= a.gadget_ready_at and now >= _reaction_until:
 		var rc = w.combat.remote_of(a)
 		if rc != null and rc.stuck and (rc.pos as Vector3).distance_to(a.chest_pos()) > 4.5:
@@ -610,10 +616,22 @@ func _use_abilities(now: float) -> void:
 			elif gc.get("deploy", "") == "turret":
 				if dist > 8 and dist < 26:
 					Abilities.try_gadget(a, now, deps)
+			elif gc.has("air"):
+				if dist < float(gc.air.range) - 1.0 and facing > 0.85:
+					Abilities.try_gadget(a, now, deps)
+			elif gc.get("deploy", "") == "sensor":
+				if dist < 20 and randf() < 0.3:
+					Abilities.try_gadget(a, now, deps)
 			elif gc.has("deploy"):
 				pass  # stairs / launch pads: bots don't plan climbs
 			elif dist > 7 and dist < 24 and facing > 0.9:
 				Abilities.try_gadget(a, now, deps)
+		# Bounce Burst: scatter someone close, or launch out of trouble
+		if a.has("burst") and now >= a.burst_ready_at and now >= _reaction_until and dist > 3 and dist < 14 and facing > 0.93 and randf() < 0.03:
+			Abilities.try_burst(a, now, deps, (t.pos - a.eye_pos()).normalized())
+		# Rewind: hurt and under fire, go back to where it was safer
+		if a.has("rewind") and now >= a.rewind_ready_at and a.health < a.max_health * 0.4 and randf() < 0.05:
+			Abilities.try_rewind(a, now, deps)
 		# Gravity Vortex: suck them out of cover / together, a couple of seconds
 		if a.has("vortex") and now >= a.vortex_ready_at and now >= _reaction_until and dist > 5 and dist < Cfg.ABILITIES.vortex.range and facing > 0.95 and randf() < 0.05 + p.aggression * 0.04:
 			Abilities.try_vortex(a, now, deps, (t.pos + Vector3(0, 1.0, 0) - a.eye_pos()).normalized(), U.rand(1.8, 2.8))

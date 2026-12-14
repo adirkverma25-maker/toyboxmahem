@@ -18,9 +18,11 @@ const ACTIONS := [
 	{"id": "revive", "label": "Revive teammate (hold)", "kb": ["KeyE", ""], "pad": 2},
 	{"id": "swap", "label": "Next slot", "kb": ["", ""], "pad": 3},
 	{"id": "weapon1", "label": "Slot 1: weapon", "kb": ["Digit1", ""], "pad": -1},
-	{"id": "weapon2", "label": "Slot 2: gadget", "kb": ["Digit2", ""], "pad": -1},
+	{"id": "weapon2", "label": "Slot 2: first gadget", "kb": ["Digit2", ""], "pad": -1},
+	{"id": "weapon3", "label": "Slot 3: second gadget", "kb": ["Digit3", ""], "pad": -1},
 	{"id": "ability1", "label": "Ability", "kb": ["KeyQ", ""], "pad": 5},
-	{"id": "gadget", "label": "Gadget slot (toggle)", "kb": ["KeyF", ""], "pad": 4},
+	{"id": "gadget", "label": "First gadget (toggle)", "kb": ["KeyF", ""], "pad": 4},
+	{"id": "gadget2", "label": "Second gadget (toggle)", "kb": ["KeyG", ""], "pad": -1},
 	{"id": "inspect", "label": "Inspect weapon", "kb": ["KeyT", ""], "pad": 14},
 	{"id": "scoreboard", "label": "Scoreboard (hold)", "kb": ["Tab", ""], "pad": 8},
 ]
@@ -112,6 +114,18 @@ func load_binds() -> void:
 		var p = s.get("pad", {}).get(a.id) if s.get("pad") is Dictionary else null
 		if (p is float or p is int) and p >= -1 and p < 17 and not a.has("stick"):
 			pad[a.id] = int(p)
+	# an action added since the save was made gives way if its default key is already yours for something else
+	var saved: Dictionary = s.get("kb") if s.get("kb") is Dictionary else {}
+	for a in ACTIONS:
+		if not saved.has(a.id) and kb[a.id][0] != "" and _used_by_another(kb[a.id][0], a.id):
+			kb[a.id][0] = ""
+
+
+func _used_by_another(code: String, action: String) -> bool:
+	for a in ACTIONS:
+		if a.id != action and (kb[a.id] as Array).has(code):
+			return true
+	return false
 
 
 func _save() -> void:

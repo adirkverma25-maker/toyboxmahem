@@ -6,6 +6,7 @@ extends RefCounted
 static func run(g) -> void:
 	var tree: SceneTree = g.get_tree()
 	await tree.create_timer(1.0).timeout
+	Binds._defaults()  # the default keys, whatever this PC's player has bound (in memory only)
 	g.start_match("normal", "training")
 	while g.match_.phase != "playing":
 		await tree.process_frame
@@ -47,22 +48,28 @@ static func run(g) -> void:
 	for i in 5:
 		await tree.process_frame
 	var thrown: bool = pa.gadget_ready_at > g.time and pa.hand == 0
-	g.input.wheel = 1
-	await tree.process_frame
-	var wheel_g: bool = pa.hand == 1
-	g.input.wheel = 1
-	await tree.process_frame
-	var wheel_w: bool = pa.hand == 0
-	tap.call("gadget")
-	await tree.process_frame
-	var f_gadget: bool = pa.hand == 1
-	tap.call("gadget")
-	await tree.process_frame
-	print("[gadget] slots: 2 -> gadget %s, fire aims %s, release throws + back to weapon %s, wheel -> gadget %s, wheel -> weapon %s, F -> gadget %s, F again -> weapon %s" % [on_gadget, aimed, thrown, wheel_g, wheel_w, f_gadget, pa.hand == 0])
-	if not (on_gadget and aimed and thrown and wheel_g and wheel_w and f_gadget and pa.hand == 0):
+	# the wheel goes weapon -> first gadget -> second gadget -> weapon
+	var seen: Array = []
+	for i in 3:
+		g.input.wheel = 1
+		await tree.process_frame
+		seen.append(g.player.hand_slot())
+	var wheel_ok: bool = seen == [1, 2, 0]
+	var press := func(act: String) -> int:
+		tap.call(act)
+		await tree.process_frame
+		g.input._down.erase(Binds.kb[act][0])
+		await tree.process_frame
+		return g.player.hand_slot()
+	# F = first gadget (again: back to the weapon), G = second, 2 / 3 pick them straight
+	var keys: Array = [await press.call("gadget"), await press.call("gadget"), await press.call("gadget2"), await press.call("gadget2"),
+		await press.call("weapon2"), await press.call("weapon3"), await press.call("weapon1")]
+	var keys_ok: bool = keys == [1, 0, 2, 0, 1, 2, 0]
+	print("[gadget] slots: 2 -> gadget %s, fire aims %s, release throws + back to weapon %s, wheel %s, F F G G 2 3 1 %s" % [on_gadget, aimed, thrown, seen, keys])
+	if not (on_gadget and aimed and thrown and wheel_ok and keys_ok):
 		bad += 1
 	for gid in Cfg.GADGETS:
-		if not Cfg.GADGETS[gid].has("projectile") or Cfg.GADGETS[gid].has("remote"):
+		if not Cfg.GADGETS[gid].has("projectile") or Cfg.GADGETS[gid].has("remote") or float(Cfg.GADGETS[gid].explosion.get("maxDamage", 0)) <= 0:
 			continue  # placed gadgets, the infuser, the drill and the Remote Charge are checked below
 		pa.teleport(Vector3(0, 0.3, 10))
 		pa.yaw = 0
@@ -102,6 +109,7 @@ static func run(g) -> void:
 			dummy.spawn(Vector3(0, 0.3, 4), PI, g.time)  # a real respawn (collider back on)
 		dummy.respawn_at = -1.0
 	# Remote Charge: thrown, it sticks and waits (no proximity, no timer); F blows it from 30 m away
+	pa.gadget_slot = 0
 	pa.gadget = "remoteCharge"
 	pa.gadget_ready_at = 0
 	pa.hand = 0
@@ -461,5 +469,105 @@ static func run(g) -> void:
 	if not dug:
 		print("[gadget] pickaxe: no wall to swing at")
 		bad += 1
+	bad += await _wave(g, pa, dummy, shots)
 	print("[gadget] %d failures" % bad)
 	tree.quit(bad)
+
+
+## Smoke, foam, sensor, air blaster, bounce burst and rewind, in the open square.
+static func _wave(g, pa: Actor, dummy: Actor, shots: String) -> int:
+	var tree: SceneTree = g.get_tree()
+	var bad := 0
+	var wait := func(sec: float) -> void:
+		var t0: float = g.time
+		while g.time - t0 < sec:
+			await tree.process_frame
+	var reset := func(at: Vector3) -> void:
+		g.combat.clear()
+		if not dummy.alive:
+			dummy.spawn(at, PI, g.time)
+		dummy.respawn_at = -1.0
+		dummy.teleport(at)
+		dummy.health = dummy.max_health
+		dummy.shield = 0
+		dummy.spawn_protect_until = 0
+		pa.health = pa.max_health
+		pa.teleport(Vector3(0, 0.3, 14))
+		pa.yaw = 0
+		pa.pitch = -0.15
+	var aim := Vector3(0, -0.12, -1).normalized()
+	var snap := func(name: String) -> void:
+		if shots != "":
+			g._shot(shots.path_join(name + ".png"))
+	# smoke: blocks sight
+	await reset.call(Vector3(0, 0.3, 4))
+	g.combat.throw_gadget(pa, "smokeBomb", pa.eye_pos(), aim)
+	await wait.call(3.0)
+	var smoked: bool = g.combat.smoked(pa.eye_pos(), dummy.chest_pos())
+	snap.call("smoke")
+	print("[gadget] smoke: sight blocked %s" % smoked)
+	if not smoked:
+		bad += 1
+	# foam: a solid lump
+	await reset.call(Vector3(0, 0.3, -6))
+	g.combat.throw_gadget(pa, "foamCanister", pa.eye_pos(), aim)
+	await wait.call(2.6)
+	var blobs: Array = g.combat._deployed.filter(func(d): return d.kind == "foam")
+	var solid := false
+	if not blobs.is_empty():
+		var at: Vector3 = blobs[0].pos
+		var h: Dictionary = g.phys.raycast(at + Vector3(0, 0.3, 3), Vector3.FORWARD, 4.0, true)
+		solid = not h.is_empty() and (h.point as Vector3).distance_to(at) < 1.6
+		pa.teleport(Vector3(at.x, 0.3, at.z + 5))
+		await wait.call(0.2)
+		snap.call("foam")
+		g.combat._clear_foam(at, 2.0)
+	print("[gadget] foam: blob solid %s, cleared %s" % [solid, g.combat._deployed.filter(func(d): return d.kind == "foam").is_empty()])
+	if not solid:
+		bad += 1
+	# motion sensor: marks the dummy
+	await reset.call(Vector3(0, 0.3, 6))
+	g.combat.throw_gadget(pa, "motionSensor", pa.eye_pos(), Vector3(0, -0.4, -1).normalized())
+	await wait.call(1.0)
+	var marked: bool = g.combat._marks.any(func(m): return m.actor == dummy and (m.node as Label3D).visible)
+	snap.call("sensor")
+	print("[gadget] motion sensor: dummy marked %s" % marked)
+	if not marked:
+		bad += 1
+	# air blaster: a toy 5 m ahead goes flying and is scratched
+	await reset.call(Vector3(0, 0.3, 9))
+	pa.pitch = 0
+	await tree.process_frame
+	var hp0: float = dummy.health
+	g.combat.throw_gadget(pa, "airBlaster", pa.eye_pos(), (dummy.chest_pos() - pa.eye_pos()).normalized())
+	var flung: Vector3 = dummy.vel
+	print("[gadget] air blaster: dummy thrown %s, lost %.0f" % [flung.y > 2.0 and flung.z < -5.0, hp0 - dummy.health])
+	if flung.y <= 2.0 or flung.z >= -5.0 or hp0 <= dummy.health:
+		bad += 1
+	# bounce burst: at the dummy's feet, throws it up without hurting it
+	await reset.call(Vector3(0, 0.3, 4))
+	g.combat.throw_gadget(pa, "bounceBurst", pa.eye_pos(), Vector3(0, -0.2, -1).normalized())
+	var up := 0.0
+	var t1: float = g.time
+	while g.time - t1 < 2.0:
+		up = maxf(up, dummy.vel.y)
+		await tree.process_frame
+	print("[gadget] bounce burst: dummy launched at %.1f m/s up, health %.0f/%.0f" % [up, dummy.health, dummy.max_health])
+	if up < 5.0 or dummy.health < dummy.max_health:
+		bad += 1
+	# rewind: stand, move away, snap back
+	await reset.call(Vector3(30, 0.3, 30))
+	var was: Array = pa.abilities.duplicate()
+	pa.abilities = ["rewind"]
+	pa.rewind_ready_at = 0
+	pa.trail = []
+	await wait.call(3.5)
+	var home := pa.pos
+	pa.teleport(home + Vector3(0, 0, -8))
+	await wait.call(1.0)
+	var done: bool = Abilities.try_rewind(pa, g.time, {"combat": g.combat, "phys": g.phys, "audio": g.audio})
+	print("[gadget] rewind: used %s, back within %.1f m, again at once %s" % [done, pa.pos.distance_to(home), Abilities.try_rewind(pa, g.time, {"combat": g.combat})])
+	if not done or pa.pos.distance_to(home) > 1.0:
+		bad += 1
+	pa.abilities = was
+	return bad

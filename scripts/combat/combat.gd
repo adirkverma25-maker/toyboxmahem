@@ -23,6 +23,11 @@ var destruction: Destruction
 const BLAST_STRUCT := 6.0
 ## guest: (id: int, dmg: float, kind: String) its own attack hit a breakable piece (the host applies it)
 var on_piece_claim := Callable()
+## smoke clouds: {pos, r, until}
+var _smokes: Array = []
+## the local player's toy (Motion Sensor marks are only drawn for their own team)
+var viewer := Callable()
+var _marks: Array = []  # {node: Label3D, until}
 ## online: (shooter, gadget id, origin, dir) for every real (not replayed) gadget throw
 var on_gadget := Callable()
 ## burning patches left by pyro gadgets: {pos, r, dps, until, shooter, auth, tick, wid}
@@ -473,6 +478,8 @@ func update(dt: float) -> void:
 	_update_fires(dt)
 	_update_burns(dt)
 	_update_deployed(dt)
+	_update_smokes(dt)
+	_update_marks()
 	_update_chains(dt)
 	_update_vortices(dt)
 	# arrows stuck in walls fade away
@@ -730,6 +737,14 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 		var push := Vector3(h.x - center.x, 0.6, h.z - center.z).normalized() * (6 * f)
 		_kick(a, push.x, push.y, push.z)
 	events.emit("explosion", {"pos": center, "radius": ex.radius})
+	if ex.has("shove"):
+		_shove(center, ex.radius, ex.shove.push, ex.shove.lift)
+	if ex.has("smoke"):
+		_smokes.append({"pos": center + Vector3(0, 1.0, 0), "r": float(ex.smoke.radius), "until": now + float(ex.smoke.time)})
+	if ex.has("foam"):
+		_foam(shooter, ex.foam, center, p.cfg.colors)
+	elif float(ex.get("maxDamage", 0.0)) > 0:
+		_clear_foam(center, ex.radius)
 	if ex.has("flash"):
 		_flash_from(center, ex.flash.radius, shooter, "flashbang", true)
 	if ex.has("fire"):
@@ -755,6 +770,9 @@ func throw_gadget(shooter: Actor, gid: String, origin: Vector3, dir: Vector3, au
 		return
 	if cfg.has("heal"):
 		heal_burst(shooter, auth)
+		return
+	if cfg.has("air"):
+		_air_blast(shooter, cfg, origin, dir, auth)
 		return
 	if cfg.has("remote"):
 		# a zero direction = the owner pressed the key again: blow the charge that's out (this goes over the
@@ -895,6 +913,14 @@ func _deploy(owner: Actor, gid: String, origin: Vector3, dir: Vector3, auth: Str
 		body.queue_free()
 		d.body = null
 		d.cool = {}
+	elif cfg.deploy == "sensor":
+		var dark2 := Mats.plastic(cfg.colors.main, {"rough": 0.4})
+		node.add_child(Geo.cylinder(0.14, 0.2, 0.22, 12).mesh_instance(dark2, Vector3(0, 0.11, 0)))
+		node.add_child(Geo.sphere(0.11, 12, 8).mesh_instance(Mats.glow(cfg.colors.glow, 3.0), Vector3(0, 0.3, 0)))
+		node.add_child(Geo.torus(float(cfg.range), 0.03, 4, 64).mesh_instance(Mats.glow(cfg.colors.accent, 0.8), Vector3(0, 0.04, 0), Basis(Vector3.RIGHT, PI / 2), false))
+		body.queue_free()
+		d.body = null
+		d.next_shot = now
 	else:
 		var dark := Mats.plastic(cfg.colors.main, {"rough": 0.4})
 		var gold := Mats.plastic(cfg.colors.accent, {"rough": 0.3})
@@ -923,6 +949,165 @@ func _undeploy(d: Dictionary) -> void:
 	(d.node as Node).queue_free()
 
 
+## Throw every toy within r of `center` up and away (each game moves the toys it runs; the rest follow from
+## their owners' states).
+func _shove(center: Vector3, r: float, push: float, lift: float) -> void:
+	for a in actors.call():
+		if not a.alive or a.zip != null or a.chest_pos().distance_to(center) > r + 0.4:
+			continue
+		var away := Vector3(a.pos.x - center.x, 0, a.pos.z - center.z)
+		away = away.normalized() if away.length() > 0.15 else Vector3.ZERO
+		a.launch(away * push + Vector3(0, lift, 0))
+	audio.jump_pad(center)
+	for i in 28:
+		var d := Vector3(U.rand(-1, 1), U.rand(-0.3, 1), U.rand(-1, 1)).normalized()
+		fx.glow.emit(center, d * r * 3.0, Color("#9dffcb"), U.rand(0.2, 0.45), 0.3)
+
+
+## The Air Blaster: a cone of wind along `dir`.
+func _air_blast(shooter: Actor, cfg: Dictionary, origin: Vector3, dir: Vector3, auth: String) -> void:
+	var air: Dictionary = cfg.air
+	var reach: float = air.range
+	var cos_half := cos(deg_to_rad(air.angleDeg))
+	_auth = auth
+	for a in actors.call():
+		if not a.alive or a == shooter or a.zip != null:
+			continue
+		var to: Vector3 = a.chest_pos() - origin
+		if to.length() > reach or to.normalized().dot(dir) < cos_half or not phys.los(origin, a.chest_pos(), true):
+			continue
+		var f := 1.0 - 0.5 * to.length() / reach
+		if shooter.is_enemy(a):
+			apply_damage(a, shooter, float(air.damage), false, a.chest_pos(), cfg.id, dir)
+		a.launch(Vector3(dir.x, 0, dir.z).normalized() * float(air.push) * f + Vector3(0, float(air.lift), 0))
+	if destruction:
+		for at in [2.0, 4.0, 6.0]:
+			for e in destruction.blast_hits(origin + dir * at, 1.4, 20.0):
+				_piece_hit(e.id, e.dmg, "blast", e.point, e.normal, shooter)
+	_auth = "full"
+	_flush_claims()
+	for at in [2.5, 5.0]:
+		_clear_foam(origin + dir * at, 1.8)
+	_smokes = _smokes.filter(func(s): return (s.pos as Vector3).distance_to(origin + dir * 4.0) > float(s.r))
+	audio.jump_pad(origin)
+	for i in 50:
+		var d := U.cone_direction(dir, deg_to_rad(air.angleDeg))
+		fx.soft.emit(origin + d * 0.8, d * U.rand(12.0, 24.0), Color("#e8f8ff"), U.rand(0.25, 0.6), U.rand(0.25, 0.5), {"grow": 2.0, "drag": 3.0, "alpha": 0.5})
+
+
+## A solid blob of foam: blocks movement, shots and sight until it dissolves or gets blown apart.
+func _foam(owner: Actor, cfg: Dictionary, at: Vector3, colors: Dictionary) -> void:
+	var mine := _deployed.filter(func(d): return d.kind == "foam" and d.owner == owner)
+	if mine.size() >= int(cfg.max):
+		_undeploy(mine[0])
+	var r: float = cfg.radius
+	var node := Node3D.new()
+	node.position = at
+	add_child(node)
+	var body := StaticBody3D.new()
+	body.collision_layer = Phys.WORLD
+	body.collision_mask = 0
+	body.set_meta("mat", "fabric")
+	node.add_child(body)
+	var mat := Mats.plastic(colors.accent, {"rough": 0.9, "clearcoat": 0.0})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(at.snapped(Vector3.ONE * 0.5))  # the same lump in every game
+	for i in 7:
+		var off := Vector3.ZERO if i == 0 else Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 0.8), rng.randf_range(-1, 1)).normalized() * r * 0.6
+		var sr := r * (0.75 if i == 0 else rng.randf_range(0.42, 0.6))
+		var cs := CollisionShape3D.new()
+		var sh := SphereShape3D.new()
+		sh.radius = sr
+		cs.shape = sh
+		cs.position = off
+		body.add_child(cs)
+		node.add_child(Geo.sphere(sr, 14, 10).mesh_instance(mat, off))
+	node.scale = Vector3.ONE * 0.3
+	node.create_tween().tween_property(node, "scale", Vector3.ONE, 0.2)
+	_deployed.append({"kind": "foam", "owner": owner, "auth": _auth, "until": now + float(cfg.time), "node": node, "body": body, "pos": at, "yaw": 0.0, "next_shot": 0.0, "head": null})
+	audio.spring_wind(at, true)
+
+
+func _clear_foam(at: Vector3, r: float) -> void:
+	for d in _deployed.duplicate():
+		if d.kind == "foam" and (d.pos as Vector3).distance_to(at) < r + 0.6:
+			_undeploy(d)
+
+
+## Is there smoke between these two points (or around either end)?
+func smoked(a: Vector3, b: Vector3) -> bool:
+	for s in _smokes:
+		if Geometry3D.get_closest_point_to_segment(s.pos, a, b).distance_to(s.pos) < float(s.r) * 0.85:
+			return true
+	return false
+
+
+func _update_smokes(_dt: float) -> void:
+	if _smokes.is_empty():
+		return
+	_smokes = _smokes.filter(func(s): return now < s.until)
+	for s in _smokes:
+		var r: float = s.r
+		for i in 3:
+			var off := Vector3(U.rand(-1, 1), U.rand(-0.5, 0.7), U.rand(-1, 1)).limit_length(1.0) * r * 0.75
+			fx.soft.emit((s.pos as Vector3) + off, Vector3(U.rand(-0.2, 0.2), U.rand(0.0, 0.3), U.rand(-0.2, 0.2)),
+				Color("#b9bfc7"), r * U.rand(0.5, 0.75), U.rand(1.2, 1.8), {"grow": 1.4, "drag": 1.0, "alpha": 0.92})
+
+
+## Motion Sensor: mark every enemy of the owner's team that's close. The marks show through walls.
+func _update_sensor(d: Dictionary) -> void:
+	if now < d.next_shot:
+		return
+	d.next_shot = now + 0.4
+	var cfg: Dictionary = Cfg.GADGETS.motionSensor
+	var owner: Actor = d.owner
+	var me: Actor = viewer.call() if viewer.is_valid() else null
+	var mine := me != null and (me == owner or (me.team >= 0 and me.team == owner.team))
+	for a in actors.call():
+		if not a.alive or not owner.is_enemy(a) or a.pos.distance_to(d.pos) > float(cfg.range):
+			continue
+		a.reveal_at = now  # cloaks give way to it
+		if mine:
+			_mark(a)
+
+
+func _mark(a: Actor) -> void:
+	var l: Label3D = null
+	for m in _marks:
+		if m.until <= now or m.actor == a:
+			m.until = now + 0.5
+			m.actor = a
+			l = m.node
+			break
+	if l == null:
+		l = Label3D.new()
+		l.text = "▼"
+		l.font_size = 90
+		l.pixel_size = 0.006
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.modulate = Color("#ff4d6d")
+		l.outline_size = 18
+		add_child(l)
+		_marks.append({"node": l, "until": now + 0.5, "actor": a})
+	l.visible = true
+
+
+func _update_marks() -> void:
+	for m in _marks:
+		var a: Actor = m.actor
+		var on: bool = m.until > now and a != null and a.alive
+		(m.node as Label3D).visible = on
+		if on:
+			(m.node as Label3D).position = a.head_pos() + Vector3(0, 0.75, 0)
+
+
+func rewind_fx(from: Vector3, to: Vector3) -> void:
+	for p in [from, to]:
+		fx.glow.emit(p + Vector3(0, 1, 0), Vector3(0, 2, 0), Color("#8be9ff"), 1.4, 0.35)
+		audio.zap(p)
+
+
 ## Turrets look for the nearest enemy they can see and shoot it; everything folds away when its time is up.
 func _update_deployed(_dt: float) -> void:
 	for d in _deployed.duplicate():
@@ -931,6 +1116,9 @@ func _update_deployed(_dt: float) -> void:
 			continue
 		if d.kind == "pad":
 			_update_pad(d)
+			continue
+		if d.kind == "sensor":
+			_update_sensor(d)
 			continue
 		if d.kind == "portal":
 			_update_portal(d)
@@ -950,7 +1138,7 @@ func _update_deployed(_dt: float) -> void:
 			if not a.alive or a.cloaked or not d.owner.is_enemy(a):
 				continue
 			var dist := muzzle.distance_to(a.chest_pos())
-			if dist < bd and phys.los(muzzle + (a.chest_pos() - muzzle).normalized() * 0.6, a.chest_pos(), true):
+			if dist < bd and not smoked(muzzle, a.chest_pos()) and phys.los(muzzle + (a.chest_pos() - muzzle).normalized() * 0.6, a.chest_pos(), true):
 				bd = dist
 				best = a
 		if best == null:
@@ -1378,6 +1566,10 @@ func _eliminate(victim: Actor, killer, weapon: String, head: bool) -> void:
 
 
 func clear() -> void:
+	_smokes.clear()
+	for m in _marks:
+		(m.node as Node).queue_free()
+	_marks.clear()
 	barriers.clear()
 	_fires.clear()
 	_burns.clear()

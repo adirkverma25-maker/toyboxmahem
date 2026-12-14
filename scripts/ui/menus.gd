@@ -13,6 +13,8 @@ const ABILITY_INFO := {
 	"grapple": {"short": "Hook", "desc": "Pull yourself to a spot up to 48 m away, up and over ledges. 7 s cooldown."},
 	"cloak": {"short": "Cloak", "desc": "Invisible beyond 2.5 m for up to 15 s. Press again to drop it. Firing drops it."},
 	"shield": {"short": "Shield", "desc": "A hex-wire dome 2.6 m out from you on every side goes up round you for 7 s: enemy bullets, darts, blasts and claws from outside can't get in until it has soaked 260 damage. Teammates shoot out through it. 15 s cooldown."},
+	"burst": {"short": "Burst", "desc": "Throw a springy pulse: every toy it catches is flung up and away, you and your team too. Jump with it, scatter a room, or knock someone off a roof. 12 s cooldown."},
+	"rewind": {"short": "Rewind", "desc": "Snap back to where you stood 3 seconds ago. Your health stays as it is. 16 s cooldown."},
 	"vortex": {"short": "Vortex", "desc": "Hold to open a black hole where you aim (up to 18 m) for up to 3 s: it sucks every enemy nearby into it and glitches them while they are caught (no abilities or gadgets, half speed), then collapses with a 90-damage burst when you let go. No shooting while you hold it. 18 s cooldown."},
 	"winch": {"short": "Winch", "desc": "Chain claw up to 20 m: an enemy it catches takes 10, is dragged right in front of you and is stunned for 1 s (no moving, shooting, abilities or gadgets). 15 s cooldown (2.5 s on a miss)."},
 	"hide": {"short": "Iron", "desc": "Iron Hide: for 5 s every bullet, blast or swing that hits you bounces back and does its full damage to whoever sent it (a sniper's headshot pops the sniper). You can't attack meanwhile. 20 s cooldown."},
@@ -547,7 +549,8 @@ func main() -> void:
 	tags.add_child(_tag("%s  %d HP" % [Cfg.CLASSES[cls].name.to_upper(), int(Cfg.CLASSES[cls].health)], U.col(CLASS_COL[cls]), UI.INK))
 	tags.add_child(_tag(gname.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
 	tags.add_child(_tag(Cfg.ABILITIES[Loadout.abilities()[0]].name.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
-	tags.add_child(_tag(Cfg.GADGETS[Loadout.gadget()].name.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
+	for i in 2:
+		tags.add_child(_tag(Cfg.GADGETS[Loadout.gadget("", i)].name.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
 	plate.add_child(tags)
 	body.add_child(plate)
 	_pin(plate, 0.5, 0.82, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_END)
@@ -1109,7 +1112,7 @@ func _loadout_bb() -> String:
 	var ab := Loadout.abilities()
 	var gname: String = Cfg.MELEE[g].name if Cfg.MELEE.has(g) else Cfg.WEAPONS[g].name
 	return "[font_size=13][color=#fff8ecbf]Class[/color][/font_size] %s     [font_size=13][color=#fff8ecbf]Weapon[/color][/font_size] %s     [font_size=13][color=#fff8ecbf]Ability[/color][/font_size] %s     [font_size=13][color=#fff8ecbf]Gadget[/color][/font_size] %s" % [
-		UI.d(Cfg.CLASSES[c].name, 17), UI.d(gname, 17), UI.d(ABILITY_INFO[ab[0]].short, 17), UI.d(Cfg.GADGETS[Loadout.gadget()].short, 17)]
+		UI.d(Cfg.CLASSES[c].name, 17), UI.d(gname, 17), UI.d(ABILITY_INFO[ab[0]].short, 17), UI.d(Cfg.GADGETS[Loadout.gadget()].short + " + " + Cfg.GADGETS[Loadout.gadget("", 1)].short, 17)]
 
 
 # ------------------------------------------------------------------ online
@@ -1364,7 +1367,8 @@ func collection(back_to: String) -> void:
 	cols.add_child(left)
 	# 2. the item you're looking at
 	var ab: String = Loadout.abilities()[0]
-	var gsel := Loadout.gadget()
+	var gslot := 1 if loadout_slot == "gadget2" else 0
+	var gsel := Loadout.gadget("", gslot)
 	var gid := Loadout.gun()
 	var mid := UI.panel(UI.sb(Color(UI.INK, 0.74), 6, 0, Color.TRANSPARENT, Vector4(22, 16, 22, 16)))
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1377,8 +1381,8 @@ func collection(back_to: String) -> void:
 	match loadout_slot:
 		"ability":
 			_power_info(vv, "Ability", Cfg.ABILITIES[ab].name, ABILITY_INFO[ab].desc, GInput.action_name("ability1"))
-		"gadget":
-			_power_info(vv, "Gadget", Cfg.GADGETS[gsel].name, Cfg.GADGETS[gsel].blurb, GInput.action_name("gadget"))
+		"gadget", "gadget2":
+			_power_info(vv, "Gadget", Cfg.GADGETS[gsel].name, Cfg.GADGETS[gsel].blurb, GInput.action_name(loadout_slot))
 		_:
 			var pv := _preview_view()
 			pv.custom_minimum_size.y = 300
@@ -1391,7 +1395,12 @@ func collection(back_to: String) -> void:
 	var slots := UI.hbox(8)
 	slots.add_child(_slot_tab("weapon", "Weapon", _wname(gid), back_to))
 	slots.add_child(_slot_tab("ability", "Ability  [%s]" % GInput.action_name("ability1"), Cfg.ABILITIES[ab].name, back_to))
-	slots.add_child(_slot_tab("gadget", "Gadget  [%s]" % GInput.action_name("gadget"), Cfg.GADGETS[gsel].name, back_to))
+	for i in 2:
+		var tab: String = "gadget" if i == 0 else "gadget2"
+		var key: String = GInput.action_name(tab)
+		if key == "" or key == "unbound":
+			key = GInput.action_name("weapon2" if i == 0 else "weapon3")  # its hand-slot key still picks it
+		slots.add_child(_slot_tab(tab, "Gadget %d  [%s]" % [i + 1, key], Cfg.GADGETS[Loadout.gadget("", i)].name, back_to))
 	right.add_child(slots)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1404,11 +1413,12 @@ func collection(back_to: String) -> void:
 				grid.add_child(_item_tile(Cfg.ABILITIES[id].name, "", UI.SHIELD, "EQUIPPED" if id == ab else "", id == ab, func():
 					Loadout.set_ability(id)
 					collection(back_to)))
-		"gadget":
+		"gadget", "gadget2":
 			for g in Cfg.CLASSES[cls].gadgets:
 				if Cfg.GADGETS.has(g):
-					grid.add_child(_item_tile(Cfg.GADGETS[g].name, "", UI.PINK, "EQUIPPED" if g == gsel else "", g == gsel, func():
-						Loadout.set_gadget(g)
+					var other := Loadout.gadget("", 1 - gslot)
+					grid.add_child(_item_tile(Cfg.GADGETS[g].name, "", UI.PINK, "EQUIPPED" if g == gsel else ("IN SLOT %d" % (2 - gslot) if g == other else ""), g == gsel, func():
+						Loadout.set_gadget(g, gslot)
 						collection(back_to)))
 		_:
 			for id in Cfg.CLASSES[cls].guns:
@@ -1864,8 +1874,8 @@ func controls(back_to: String) -> void:
 		var lbl: String = a.label
 		if a.id == "ability1":
 			lbl = "Ability (%s)" % Cfg.ABILITIES[ab[0]].name
-		elif a.id == "gadget":
-			lbl = "Gadget (%s)" % Cfg.GADGETS[Loadout.gadget()].name
+		elif a.id == "gadget" or a.id == "gadget2":
+			lbl = "Gadget (%s)" % Cfg.GADGETS[Loadout.gadget("", 1 if a.id == "gadget2" else 0)].name
 		var k: Array = Binds.kb[a.id]
 		var cells := [_bind_btn(a.id, "0", Binds.key_label(k[0])), _bind_btn(a.id, "1", Binds.key_label(k[1]))]
 		if a.has("stick"):

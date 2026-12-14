@@ -46,6 +46,30 @@ static func try_gadget(a: Actor, now: float, deps: Dictionary) -> bool:
 	return true
 
 
+## Bounce Burst (Medium): throw a pulse that launches every toy it catches.
+static func try_burst(a: Actor, now: float, deps: Dictionary, dir: Vector3) -> bool:
+	if not a.alive or not a.has("burst") or now < a.burst_ready_at or a.stunned_until > now or a.glitched_until > now or a.hide_until > now:
+		return false
+	a.burst_ready_at = now + float(Cfg.ABILITIES.burst.cooldown)
+	a.reveal_at = now
+	deps.combat.throw_gadget(a, "bounceBurst", a.eye_pos() + Vector3(0, -0.15, 0), dir.normalized())
+	deps.audio.punch(false, _src(a))
+	return true
+
+
+## Rewind (Light): back to where you were a few seconds ago.
+static func try_rewind(a: Actor, now: float, deps: Dictionary) -> bool:
+	if not a.alive or not a.has("rewind") or now < a.rewind_ready_at or a.trail.is_empty() or a.zip != null or a.stunned_until > now or a.glitched_until > now or a.hide_until > now:
+		return false
+	a.rewind_ready_at = now + float(Cfg.ABILITIES.rewind.cooldown)
+	var from := a.pos
+	var to: Vector3 = a.trail[0][1]
+	a.teleport(to + Vector3(0, 0.05, 0))
+	a.trail = []
+	deps.combat.rewind_fx(from, to)
+	return true
+
+
 ## Melee swing (sword / spear). Returns false while the last swing is still going.
 static func try_melee(a: Actor, now: float, deps: Dictionary) -> bool:
 	if not a.alive or now < a.melee_ready_at or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:

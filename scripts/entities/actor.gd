@@ -131,15 +131,31 @@ var melee_ready_at := 0.0
 var grapple_ready_at := 0.0
 var cloak_ready_at := 0.0
 var shield_ready_at := 0.0
+var burst_ready_at := 0.0
+var rewind_ready_at := 0.0
+## [time, feet] every quarter second, newest last (Rewind)
+var trail: Array = []
 var cloaked := false
 var cloak_start := 0.0
 ## seconds left on the punch animation
 var melee_t := 0.0
 ## the sword / spear is in hand (instead of the blaster): fire swings it
 var melee_held := false
-## gadget (Cfg.GADGETS id, "" = none) and when it's ready again
-var gadget := ""
-var gadget_ready_at := 0.0
+## the two gadgets carried (Cfg.GADGETS ids, "" = none), each with its own recharge; `gadget` and
+## `gadget_ready_at` are the one selected (the one in your hand, or the one a bot is about to use)
+var gadgets: Array = ["", ""]
+var gadget_readies: Array = [0.0, 0.0]
+var gadget_slot := 0
+var gadget: String:
+	get:
+		return gadgets[gadget_slot]
+	set(v):
+		gadgets[gadget_slot] = v
+var gadget_ready_at: float:
+	get:
+		return gadget_readies[gadget_slot]
+	set(v):
+		gadget_readies[gadget_slot] = v
 ## the weapon id of the last hit this toy took (bots flinch harder at melee)
 var last_damage_weapon := ""
 ## hit by a Glitch Jug: no abilities or gadgets until then
@@ -469,7 +485,9 @@ func spawn(at: Vector3, y: float, now: float) -> void:
 	zip = null
 	launched = false
 	melee_t = 0
-	gadget_ready_at = 0.0
+	gadget_readies = [0.0, 0.0]
+	gadget_slot = 0
+	trail = []
 	glitched_until = 0.0
 	flashed_until = 0.0
 	burning_until = 0.0
@@ -583,6 +601,10 @@ func _try_step(start: Transform3D, horiz: Vector3, moved: float):
 func move(intent: Intent, dt: float, now: float, ev: Dictionary = {}) -> void:
 	if not alive or disposed:
 		return
+	if has("rewind") and (trail.is_empty() or now - float(trail[-1][0]) >= 0.25):
+		trail.append([now, pos])
+		while trail.size() > 1 and now - float(trail[1][0]) >= float(Cfg.ABILITIES.rewind.back):
+			trail.pop_front()
 	if stunned_until > now:
 		intent = Intent.new()  # stunned: nothing you press does anything
 	if reel_until > now:

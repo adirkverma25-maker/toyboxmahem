@@ -303,9 +303,9 @@ func on_fire(id: String, ads: bool, reduced: bool) -> void:
 		p.chamber.rotation.z += PI / 3
 	if p.has("wheel"):
 		p.wheel.rotation.x += TAU / 5
-	if current.real and current.eject and current.casing != "" and not current.bolt_action:
+	if current.real and current.eject and current.casing != "" and not current.bolt_action and not current.lever_action:
 		_throw_casing(current.casing)
-	if current.bolt_action:
+	if current.bolt_action or current.lever_action:
 		bolt_t = 1
 	if id == "thunderspring":
 		bolt_t = 1
@@ -329,7 +329,7 @@ func on_land(strength: float) -> void:
 func update(dt: float, c: Dictionary) -> void:
 	time += dt
 	_update_flying(dt)
-	if current and current.bolt_action:
+	if current and (current.bolt_action or current.lever_action):
 		bolt_t = maxf(0, bolt_t - dt * 1.8)
 	var m := current
 	if m == null:
@@ -768,12 +768,33 @@ func _real_reload(ws: WeaponState, rf: float, rv: float, c: Dictionary) -> void:
 		if m.charge_cycles:
 			z = maxf(z, maxf(fire_back, 0.05 if locked else 0.0))
 		(p.charge as Node3D).position = m.rest.charge.origin + Vector3(0, 0, z)
+	if m.lever_action:
+		_lever(ws, reloading)
 	if p.has("bcg") and m.rest.has("bcg"):
 		(p.bcg as Node3D).position = m.rest.bcg.origin + Vector3(0, 0, maxf(fire_back, 0.04 if locked else 0.0))
 	# the left hand: blend into the reload path and back to the grip
 	var k2 := clampf(rv * 1.2, 0, 1)
 	hand_l.position = lg.lerp(hand, k2)
 	hand_l.rotation = hand_rot * k2
+
+
+## Lever action: after a shot (and to finish a reload) the lever swings down and forward with the trigger hand in
+## it, the bolt comes back over the hammer and the spent case flips out of the top.
+func _lever(ws: WeaponState, reloading: bool) -> void:
+	var m := current
+	var p := m.parts
+	var bk := clampf((1 - bolt_t - 0.15) / 0.85, 0, 1) if bolt_t > 0 else 0.0
+	if reloading and ws.shell_phase() == "close":
+		bk = ws.shell_t()
+	if _prev_bolt_k < 0.45 and bk >= 0.45 and bolt_t > 0 and m.eject:
+		_throw_casing(m.casing)
+	_prev_bolt_k = bk
+	var open := U.smoothstep(0, 0.4, bk) * (1 - U.smoothstep(0.6, 1, bk))
+	(p.lever as Node3D).transform = m.rest.lever * Transform3D(Basis(Vector3.RIGHT, -open * 0.85), Vector3.ZERO)
+	(p.bolt as Node3D).position = m.rest.bolt.origin + Vector3(0, 0, open * 0.06)
+	# the hammer falls with the shot and the returning bolt cocks it again
+	(p.hammer as Node3D).rotation.x = 0.6 if bolt_t <= 0 or bk > 0.3 else 0.0
+	hand_r.position = m.right_grip + Vector3(0, -open * 0.045, -open * 0.03)
 
 
 ## Throw a copy of the magazine out of the gun: it falls away and disappears.

@@ -155,6 +155,7 @@ func _init_game() -> void:
 	combat = Combat.new(phys, fx, audio, events, func(): return actors, arena.loose_bricks)
 	r.world.add_child(combat)
 	combat.destruction = destruction
+	combat.viewer = func(): return player.actor if player else null
 	debris = Debris.new()
 	r.world.add_child(debris)
 	grenade_arc = GrenadeArc.new()
@@ -1364,7 +1365,7 @@ func _respawn(a: Actor, initial := false, at = null) -> void:
 			a.give_weapon(wid, 0, Loadout.scope(wid))
 			a.melee_held = false
 		a.abilities = Loadout.abilities(a.cls)
-		a.gadget = Loadout.gadget(a.cls)
+		a.gadgets = Loadout.gadget_pair(a.cls)
 		player.on_spawn()
 		if a.weapon():
 			a.weapon().equip(time, 0.3)
@@ -1384,7 +1385,9 @@ func _respawn(a: Actor, initial := false, at = null) -> void:
 		a.abilities = [] if bot.passive else ([ab] if ab != "" else Bot.pick_bot_abilities(bot.personality, bot.cls))
 		var gl := Loadout.gadgets_ready(bot.cls)
 		var gd: String = pick.get("gadget", "")
-		a.gadget = "" if bot.passive or gl.is_empty() else (gd if gd != "" else U.pick(gl))
+		var first: String = "" if bot.passive or gl.is_empty() else (gd if gd != "" else U.pick(gl))
+		var rest := gl.filter(func(x): return x != first)
+		a.gadgets = [first, "" if first == "" or rest.is_empty() else U.pick(rest)]
 		bot.on_spawn(time)
 		a.model.visible = true
 		a.model.scale_in = 0.01

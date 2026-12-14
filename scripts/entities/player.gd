@@ -86,21 +86,27 @@ func switch_to(s: int, now: float) -> void:
 	deps.audio.weapon_switch()
 
 
-## Put slot h in your hand: 0 weapon, 1 gadget.
+## Put slot h in your hand: 0 weapon, 1 first gadget, 2 second gadget.
 func set_hand(h: int, _now: float) -> void:
 	var a := actor
-	h = posmod(h, 2)
-	if h == 1 and a.gadget == "":
+	h = posmod(h, 3)
+	if h > 0 and a.gadgets[h - 1] == "":
 		return
-	if h == a.hand:
+	if h == hand_slot():
 		return
 	if a.weapon():
 		a.weapon().cancel_reload()
 	gadget_aiming = false
-	a.hand = h
+	a.hand = 0 if h == 0 else 1
+	if h > 0:
+		a.gadget_slot = h - 1
 	a.ads = 0
 	_apply_hand()
 	deps.audio.weapon_switch()
+
+
+func hand_slot() -> int:
+	return 0 if actor.hand == 0 else 1 + actor.gadget_slot
 
 
 ## Show what's in hand: the gun / melee weapon, or the gadget.
@@ -238,15 +244,28 @@ func update(dt: float, now: float) -> void:
 			want = 0
 		if input.act_pressed("weapon2"):
 			want = 1
-		if input.act_pressed("gadget"):
-			want = 0 if a.hand == 1 else 1
-			if Cfg.GADGETS.get(a.gadget, {}).has("remote") and combat.has_remote(a):
-				# a Remote Charge is out: the gadget key blows it, no need to take anything out
+		if input.act_pressed("weapon3"):
+			want = 2
+		for slot in 2:
+			if not input.act_pressed("gadget" if slot == 0 else "gadget2"):
+				continue
+			want = 0 if hand_slot() == slot + 1 else slot + 1
+			if Cfg.GADGETS.get(a.gadgets[slot], {}).has("remote") and combat.has_remote(a):
+				# a Remote Charge is out: its key blows it, no need to take anything out
 				want = -1
+				var was := a.gadget_slot
+				a.gadget_slot = slot
 				Abilities.try_gadget(a, now, {"combat": combat, "phys": deps.phys, "audio": audio})
+				if a.hand == 1:
+					a.gadget_slot = was
 		var step := (1 if input.act_pressed("swap") else 0) + signi(input.wheel)
-		if step != 0 and a.gadget != "":
-			want = posmod(a.hand + step, 2)
+		if step != 0:
+			var next := hand_slot()
+			for i in 3:
+				next = posmod(next + signi(step), 3)
+				if next == 0 or a.gadgets[next - 1] != "":
+					break
+			want = next
 		if want >= 0:
 			set_hand(want, now)
 	var ads_held := input.act("aim") and a.alive and a.hand == 0 and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
@@ -412,6 +431,14 @@ func _use_ability(id: String, now: float, adeps: Dictionary) -> void:
 		"hide":
 			if not Abilities.try_hide(a, now, adeps):
 				deny.call("hide")
+		"burst":
+			if not Abilities.try_burst(a, now, adeps, aim_dir()):
+				deny.call("burst")
+		"rewind":
+			if Abilities.try_rewind(a, now, adeps):
+				add_trauma(0.2)
+			else:
+				deny.call("rewind")
 		"vortex":
 			if not Abilities.try_vortex(a, now, adeps, aim_dir()):
 				deny.call("vortex")

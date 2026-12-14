@@ -15,9 +15,9 @@ static func _prog() -> Node:
 
 ## Default picks per class (free starter blasters only).
 const DEFAULTS := {
-	"light": {"gun": "plasti9", "abilities": ["dash"], "gadget": "fragGrenade"},
-	"medium": {"gun": "jackBlaster", "abilities": ["shield"], "gadget": "explosiveMine"},
-	"heavy": {"gun": "foamFury", "abilities": ["winch"], "gadget": "pyroMine"},
+	"light": {"gun": "plasti9", "abilities": ["dash"], "gadget": "fragGrenade", "gadget2": "flashbang"},
+	"medium": {"gun": "jackBlaster", "abilities": ["shield"], "gadget": "explosiveMine", "gadget2": "healthInfuser"},
+	"heavy": {"gun": "foamFury", "abilities": ["winch"], "gadget": "pyroMine", "gadget2": "barricade"},
 }
 
 
@@ -163,18 +163,36 @@ static func gadgets_ready(c: String) -> Array:
 	return (Cfg.CLASSES[c].gadgets as Array).filter(func(g): return Cfg.GADGETS.has(g))
 
 
-## The one gadget for a class (default: the current one).
-static func gadget(c := "") -> String:
+## A class's gadget in slot 0 or 1 (default: the current class). The two are never the same.
+static func gadget(c := "", slot := 0) -> String:
 	if c == "":
 		c = cls()
-	var g := str(_data()[c].get("gadget", ""))
-	return g if gadgets_ready(c).has(g) else DEFAULTS[c].gadget
+	var ready := gadgets_ready(c)
+	var first := str(_data()[c].get("gadget", ""))
+	if not ready.has(first):
+		first = DEFAULTS[c].gadget
+	if slot == 0:
+		return first
+	for g in [str(_data()[c].get("gadget2", "")), DEFAULTS[c].gadget2] + ready:
+		if ready.has(g) and g != first:
+			return g
+	return ""
 
 
-static func set_gadget(id: String) -> void:
+static func gadget_pair(c := "") -> Array:
+	return [gadget(c, 0), gadget(c, 1)]
+
+
+## Put a gadget in a slot; if the other slot had it, the two swap.
+static func set_gadget(id: String, slot := 0) -> void:
 	var c := cls()
 	if not gadgets_ready(c).has(id):
 		return
+	var pair := gadget_pair(c)
+	if pair[1 - slot] == id:
+		pair[1 - slot] = pair[slot]
+	pair[slot] = id
 	var d := _data()
-	d[c].gadget = id
+	d[c].gadget = pair[0]
+	d[c].gadget2 = pair[1]
 	_save(d)

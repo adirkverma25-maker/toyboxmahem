@@ -4,7 +4,7 @@ extends Control
 ## weapon + ammo, abilities, timer and scores, kill feed, announcements, death screen, scoreboard, team tags,
 ## objective markers. Corner panels scale like the original's CSS zoom; screen-space marks stay pixel-sized.
 
-const ABIL_UI := [["dash", "Dash"], ["grapple", "Hook"], ["cloak", "Cloak"], ["shield", "Shield"], ["vortex", "Vortex"], ["winch", "Winch"], ["hide", "Iron"], ["rush", "Rush"]]
+const ABIL_UI := [["dash", "Dash"], ["grapple", "Hook"], ["rewind", "Rewind"], ["burst", "Burst"], ["cloak", "Cloak"], ["shield", "Shield"], ["vortex", "Vortex"], ["winch", "Winch"], ["hide", "Iron"], ["rush", "Rush"]]
 const STREAKS := {2: "Double pop!", 3: "Triple pop!", 4: "Toy box tantrum!", 5: "Unstoppable toy!", 7: "Playroom legend!", 10: "Toy of the year!"}
 const FX_SHADER := preload("res://shaders/hud_fx.gdshader")
 
@@ -752,8 +752,9 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 			b.queue_redraw()
 	# weapon / slots: the gadget in hand shows that instead of the gun
 	var gleft := maxi(0, ceili(a.gadget_ready_at - now))
-	_remote_out = Cfg.GADGETS.get(a.gadget, {}).has("remote") and p.deps.has("combat") and (p.deps.combat as Combat).has_remote(a)
-	var hkey := "%d|%s|%d|%s|%s" % [a.hand, a.gadget, gleft, GInput.using_pad, _remote_out]
+	_remote_out = a.gadgets.any(func(g): return Cfg.GADGETS.get(g, {}).has("remote")) and p.deps.has("combat") and (p.deps.combat as Combat).has_remote(a)
+	_now = now
+	var hkey := "%d|%d|%s|%d|%d|%s|%s" % [a.hand, a.gadget_slot, a.gadgets, ceili(maxf(0.0, a.gadget_readies[0] - now)), ceili(maxf(0.0, a.gadget_readies[1] - now)), GInput.using_pad, _remote_out]
 	if a.hand != 0:
 		if "hand|" + hkey != last_weapon_key:
 			last_weapon_key = "hand|" + hkey
@@ -801,7 +802,7 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 		var e: Dictionary = abil_icons[i]
 		var id: String = e.id
 		var is_gadget := Cfg.GADGETS.has(id)
-		var slot := (1 if a.gadget == id else -1) if is_gadget else a.abilities.find(id)
+		var slot := (1 if a.gadgets.has(id) else -1) if is_gadget else a.abilities.find(id)
 		e.col.visible = slot >= 0
 		if slot < 0:
 			continue
@@ -837,6 +838,12 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 				active = a.vortex_until > now
 				if active:
 					active_frac = (a.vortex_until - now) / Cfg.ABILITIES.vortex.maxHold
+			"burst":
+				left = a.burst_ready_at - now
+				total = Cfg.ABILITIES.burst.cooldown
+			"rewind":
+				left = a.rewind_ready_at - now
+				total = Cfg.ABILITIES.rewind.cooldown
 			"winch":
 				left = a.winch_ready_at - now
 				total = Cfg.ABILITIES.winch.cooldown
@@ -1015,24 +1022,31 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 ## The two hand slots under the ammo: weapon, gadget (with its recharge).
 ## a Remote Charge is out (its pill says how to blow it)
 var _remote_out := false
+var _now := 0.0
 
 
-func _fill_slots(a: Actor, gleft: int) -> void:
+func _fill_slots(a: Actor, _gleft: int) -> void:
 	for c in w_slots.get_children():
 		c.queue_free()
+	var now := _now
 	var wname: String = a.melee_def().name if a.melee_held else (a.weapon().cfg.name if a.weapon() else "")
-	var gname: String = Cfg.GADGETS[a.gadget].short if Cfg.GADGETS.has(a.gadget) else ""
-	if gname != "" and gleft > 0:
-		gname += " %d" % gleft
-	elif _remote_out:
-		var gk := GInput.action_name("gadget", true)
-		gname = "[color=#ff6b6b]%s: BLOW IT[/color]" % (gk if gk != "unbound" else "Gadget")
-	var names := [wname, gname]
-	var acts := ["weapon1", "weapon2"]
-	for i in 2:
+	var names := [wname]
+	var acts := ["weapon1", "weapon2", "weapon3"]
+	for slot in 2:
+		var id: String = a.gadgets[slot]
+		var gname: String = Cfg.GADGETS[id].short if Cfg.GADGETS.has(id) else ""
+		var left := maxi(0, ceili(a.gadget_readies[slot] - now))
+		if gname != "" and left > 0:
+			gname += " %d" % left
+		elif _remote_out and Cfg.GADGETS.get(id, {}).has("remote"):
+			var gk := GInput.action_name("gadget" if slot == 0 else "gadget2", true)
+			gname = "[color=#ff6b6b]%s: BLOW IT[/color]" % (gk if gk != "unbound" else "Gadget")
+		names.append(gname)
+	var held := 0 if a.hand == 0 else 1 + a.gadget_slot
+	for i in 3:
 		if names[i] == "":
 			continue
-		var on: bool = i == a.hand
+		var on: bool = i == held
 		var sp := UI.panel(UI.slant(Color(UI.INK.lerp(UI.SUN, 0.3), 0.9) if on else Color(UI.INK, 0.65), 0.2, 2 if on else 0, UI.SUN, Vector4(12, 3, 12, 3), 3))
 		sp.modulate.a = 1.0 if on else 0.65
 		var kk := GInput.action_name(acts[i], true)

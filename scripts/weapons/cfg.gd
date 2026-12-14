@@ -169,8 +169,8 @@ const WEAPONS := {
 	},
 	"walloper": {
 		"id": "walloper", "name": "WALLOPER", "category": "Heavy marksman pistol", "slotHint": 2,
-		"blurb": "A hand cannon that hits like a truck. 90 body, 180 to the head (one shot on a Light or Medium), and it knocks toys off their feet. Only 3 rounds and a slow hammer.",
-		"damage": 90, "headMult": 2.0, "pellets": 1, "magSize": 3, "reserve": 18, "rpm": 48, "auto": false,
+		"blurb": "A hand cannon that hits like a truck. 100 body, 200 to the head (one headshot pops any toy with no shield), and it knocks toys off their feet. Only 3 rounds and a slow hammer.",
+		"damage": 100, "headMult": 2.0, "pellets": 1, "magSize": 3, "reserve": 18, "rpm": 48, "auto": false,
 		"reloadTime": 2.6, "effectiveRange": 55, "falloffEnd": 110, "minDamageMult": 0.75,
 		"adsZoom": 1.6, "adsTime": 0.24, "adsMoveMult": 0.7,
 		"projectile": {"kind": "hitscan", "tracer": "precision"},
@@ -229,6 +229,23 @@ const WEAPONS := {
 		"kick": {"back": 0.1, "up": 0.12, "roll": 0.05, "shake": 0.13},
 		"colors": {"main": "#e76f51", "accent": "#2a9d8f", "glow": "#ffd166", "tracer": "#ffb703"},
 		"botRange": [4, 35],
+	},
+	## 2.0 Beta 11: a slim lever-action rifle. One heavy bullet per shot, slow (75 RPM), 88 body / 150 head:
+	## two body shots pop a Light or a Medium, three a Heavy; one headshot pops a Light. Loaded a round at a time.
+	"repeater": {
+		"id": "repeater", "name": "REPEATER", "category": "Lever-action rifle", "slotHint": 1,
+		"blurb": "Slim, slow and very accurate. 88 a hit, 150 to the head, and you work the lever after every shot. Best at medium range. Cartridges go in one at a time.",
+		"damage": 88, "headMult": 1.70455, "pellets": 1, "magSize": 8, "reserve": 40, "rpm": 75, "auto": false,
+		"reloadTime": 4.2, "reloadPerShell": 0.42, "shellOpen": 0.35, "shellClose": 0.45,
+		"effectiveRange": 38, "falloffEnd": 75, "minDamageMult": 0.7,
+		"adsZoom": 1.6, "adsTime": 0.2, "adsMoveMult": 0.75,
+		"projectile": {"kind": "hitscan", "tracer": "heavy"},
+		"spread": {"hip": 1.8, "ads": 0.05, "move": 1.4, "air": 3.2, "bloomPerShot": 0.3, "bloomMax": 1.0, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 3.0, "pitchGrowth": 0, "pitchMax": 3.0, "yaw": 0.5, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 8, "recoveryDelay": 0.1, "adsRecoilMult": 0.75,
+		"kick": {"back": 0.12, "up": 0.1, "roll": 0.03, "shake": 0.14},
+		"colors": {"main": "#1d4e89", "accent": "#ffc43d", "glow": "#ffe08a", "tracer": "#ffd166"},
+		"botRange": [10, 45],
 	},
 	## 2.0 Beta 6: a reel-in harpoon gun. Every harpoon that hits a toy drags it a few metres toward you
 	## (a weaker Winch Claw: no stun) and glitches it for half a second. 70 body / 140 head, no spread at all
@@ -302,6 +319,7 @@ const WEAPON_SCOPES := {
 	"tumbleweed": ["iron", "dot"],
 	"slingshot": ["bare", "eagle"],
 	"ranger": ["iron", "dot", "ring"],
+	"repeater": ["iron", "dot", "ring", "x2", "x4"],
 	"harpoon": ["iron", "dot", "ring"],
 }
 
@@ -309,12 +327,12 @@ const WEAPON_SCOPES := {
 const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
-	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack",
+	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
-	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon",
+	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater",
 ]
 
 const MOVE := {
@@ -348,21 +366,21 @@ const CLASSES := {
 	"light": {
 		"name": "Light", "health": 110.0, "speed": 1.1, "melee": "sword", "melees": ["sword"],
 		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed"],
-		"abilities": ["dash", "grapple"],
-		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad"],
+		"abilities": ["dash", "grapple", "rewind"],
+		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"],
 	},
 	"medium": {
 		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear"],
-		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "slingshot", "starlightZapper", "ranger"],
-		"abilities": ["shield", "cloak", "vortex"],
-		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade"],
+		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "slingshot", "starlightZapper", "ranger", "repeater"],
+		"abilities": ["shield", "cloak", "vortex", "burst"],
+		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"],
 	},
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
 		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon"],
 		"abilities": ["winch", "hide", "rush"],
-		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge"],
+		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"],
 	},
 }
 const CLASS_ORDER := ["light", "medium", "heavy"]
@@ -372,6 +390,46 @@ const CLASS_ORDER := ["light", "medium", "heavy"]
 ## "fire" (in explosion): leaves a burning patch that hurts enemies standing in it.
 ## pieceDamage = what the blast does to walls and props (two frags take down a hard wall).
 const GADGETS := {
+	"smokeBomb": {"id": "smokeBomb", "gadget": true, "name": "Smoke Bomb", "short": "Smoke", "cooldown": 18.0,
+		"blurb": "Bursts into a thick cloud for 9 seconds. Nobody can see through it, bots and turrets included.",
+		"damage": 0.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "grenade", "speed": 21.0, "gravity": 18.0, "radius": 0.14, "life": 1.6},
+		"explosion": {"radius": 1.0, "maxDamage": 0.0, "selfDamageMult": 0.0, "pieceDamage": 0.0, "smoke": {"radius": 4.2, "time": 9.0}},
+		"colors": {"main": "#adb5bd", "accent": "#495057", "glow": "#e9ecef", "tracer": "#adb5bd"}},
+	"motionSensor": {"id": "motionSensor", "gadget": true, "name": "Motion Sensor", "short": "Sensor", "cooldown": 20.0,
+		"blurb": "Plant it and every enemy within 10 metres is marked for you and your team, even through walls. Lasts 25 seconds.",
+		"deploy": "sensor", "life": 25.0, "range": 10.0,
+		"colors": {"main": "#2b2d42", "accent": "#ff4d6d", "glow": "#ff8fa3", "tracer": "#ff4d6d"}},
+	"foamCanister": {"id": "foamCanister", "gadget": true, "name": "Foam Canister", "short": "Foam", "cooldown": 14.0,
+		"blurb": "Bursts into a solid blob of foam for 22 seconds: plug a hole, block a doorway, build a step. Explosions clear it.",
+		"damage": 0.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "grenade", "speed": 17.0, "gravity": 18.0, "radius": 0.14, "life": 2.0},
+		"explosion": {"radius": 1.0, "maxDamage": 0.0, "selfDamageMult": 0.0, "pieceDamage": 0.0, "foam": {"radius": 1.3, "time": 22.0, "max": 2}},
+		"colors": {"main": "#ffb703", "accent": "#fff3b0", "glow": "#ffd166", "tracer": "#ffb703"}},
+	"airBlaster": {"id": "airBlaster", "gadget": true, "name": "Air Blaster", "short": "Air", "cooldown": 12.0,
+		"blurb": "A cone of air straight ahead: toys go flying, glass shatters, smoke and foam are blown away.",
+		"air": {"range": 8.0, "angleDeg": 38.0, "push": 17.0, "lift": 6.0, "damage": 10.0},
+		"colors": {"main": "#48cae4", "accent": "#ffffff", "glow": "#ade8f4", "tracer": "#48cae4"}},
+	"bottleRocket": {"id": "bottleRocket", "gadget": true, "name": "Bottle Rocket", "short": "Rocket", "cooldown": 22.0,
+		"blurb": "Flies almost dead straight and rips open whatever it hits. Made for taking out a building's walls.",
+		"damage": 20.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "grenade", "speed": 36.0, "gravity": 3.0, "radius": 0.16, "life": 2.5},
+		"explosion": {"radius": 3.8, "maxDamage": 80.0, "selfDamageMult": 0.6, "pieceDamage": 2600.0},
+		"colors": {"main": "#d62828", "accent": "#f1faee", "glow": "#ffb347", "tracer": "#d62828"}},
+	"melter": {"id": "melter", "gadget": true, "name": "Melter", "short": "Melter", "cooldown": 20.0,
+		"blurb": "Sticks to a floor, roof or wall, fizzes for a second and a half, then eats clean through it. Barely hurts toys.",
+		"damage": 0.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "mine", "speed": 17.0, "gravity": 16.0, "radius": 0.16, "life": 3.0},
+		"drill": {"delay": 1.5, "sparks": true},
+		"explosion": {"radius": 2.6, "maxDamage": 20.0, "selfDamageMult": 0.3, "pieceDamage": 3000.0},
+		"colors": {"main": "#70e000", "accent": "#1d1d1f", "glow": "#ccff33", "tracer": "#70e000"}},
+	## not a gadget you carry: the Medium's Bounce Burst ability throws this
+	"bounceBurst": {"id": "bounceBurst", "gadget": true, "ability": true, "name": "Bounce Burst", "short": "Burst", "cooldown": 12.0,
+		"blurb": "A springy pulse that throws every toy nearby into the air.",
+		"damage": 0.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "grenade", "speed": 22.0, "gravity": 18.0, "radius": 0.14, "life": 1.4},
+		"explosion": {"radius": 4.5, "maxDamage": 0.0, "selfDamageMult": 0.0, "pieceDamage": 12.0, "shove": {"push": 11.0, "lift": 12.0}},
+		"colors": {"main": "#06d6a0", "accent": "#ffffff", "glow": "#9dffcb", "tracer": "#06d6a0"}},
 	"fragGrenade": {"id": "fragGrenade", "gadget": true, "name": "Frag Grenade", "short": "Frag", "cooldown": 14.0,
 		"blurb": "Thrown in an arc, goes off on impact. Big blast that blows a hole in the wall it hits.",
 		"damage": 20.0, "headMult": 1.0, "pellets": 1,
@@ -504,6 +562,10 @@ const PICKUPS := {
 }
 
 const ABILITIES := {
+	## Medium: throws a springy pulse (GADGETS.bounceBurst) that launches every toy it catches, you included
+	"burst": {"name": "Bounce Burst", "key": "Q", "cooldown": 12.0},
+	## Light: snap back to where you stood `back` seconds ago
+	"rewind": {"name": "Rewind", "key": "Q", "cooldown": 16.0, "back": 3.0},
 	"dash": {"name": "Wind-Up Dash", "key": "Q", "cooldown": 5.0},
 	"grapple": {"name": "Spring Hook", "key": "F", "cooldown": 7.0, "missCooldown": 1.0, "range": 48.0, "speed": 27.0, "maxTime": 2.4},
 	"cloak": {"name": "Cloak", "key": "Z", "maxActive": 15.0, "baseCooldown": 5.0, "revealDistance": 2.5},
@@ -525,4 +587,4 @@ const ABILITIES := {
 	## bounces back at whoever sent it for the full damage it would have done (a headshot stays a headshot).
 	"hide": {"name": "Iron Hide", "key": "Q", "cooldown": 20.0, "duration": 5.0},
 }
-const ABILITY_ORDER := ["dash", "grapple", "cloak", "shield", "vortex", "winch", "hide", "rush"]
+const ABILITY_ORDER := ["dash", "grapple", "rewind", "cloak", "shield", "vortex", "burst", "winch", "hide", "rush"]

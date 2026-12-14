@@ -18,6 +18,7 @@ const WEAPON_PRICES := {
 	"slingshot": 600,
 	"ranger": 1200,
 	"harpoon": 1100,
+	"repeater": 1400,
 }
 const TIER_COLORS := {"Starter": "#cfd8dc", "Common": "#7dff6b", "Rare": "#5ff4ff", "Epic": "#c77dff", "Legendary": "#ffd23f"}
 
