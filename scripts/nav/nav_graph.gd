@@ -10,7 +10,7 @@ extends RefCounted
 ## a node on one remembers it (`under`) and closes when it breaks, and drop links into the room below (`needs`
 ## = the panel) open only once it has.
 
-const CACHE_VERSION := 7
+const CACHE_VERSION := 8
 static var NONE := PackedInt32Array()
 
 var phys: Phys
@@ -131,7 +131,8 @@ func _ids(hits: Array) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for h in hits:
 		var id := destruction.piece_of(h.collider) if destruction else -1
-		if id >= 0 and not out.has(id):
+		# stairs are for walking on: they never block
+		if id >= 0 and not out.has(id) and not destruction.pieces[id].stair:
 			out.append(id)
 	return out
 

@@ -15,6 +15,8 @@ const MARGIN := 1.0  # riders stop this far before each end post
 var phys: Phys
 var audio
 var fx
+## set by the game: a pad or zipline whose roof comes down is folded away with it
+var destruction: Destruction
 var pads: Array = []  # {pos, to, top: Node3D, ring: MeshInstance3D, squash: float}
 var zips: Array = []  # {a, b, ca, cb, len, d}
 var _cool := {}  # actor -> time it may be launched again
@@ -74,7 +76,7 @@ func _init(p: Phys, aud, effects, pad_list: Array, zip_list: Array) -> void:
 		node.add_child(top)
 		var ring := Geo.torus(PAD_RADIUS + 0.05, 0.04, 6, 40).mesh_instance(ring_m, Vector3(0, 0.3, 0), Basis(Vector3.RIGHT, PI / 2), false)
 		node.add_child(ring)
-		pads.append({"pos": pos, "to": to, "top": top, "ring": ring, "squash": 0.0})
+		pads.append({"pos": pos, "to": to, "top": top, "ring": ring, "squash": 0.0, "node": node, "on": true, "rests": [pos, to]})
 	var cable_m := Mats.plastic("#2b2d42", {"rough": 0.5, "clearcoat": 0.0})
 	var post_m := Mats.plastic("#ff7b00", {"rough": 0.4})
 	var cap_m := Mats.plastic("#ffd23f", {"rough": 0.35})
@@ -85,16 +87,43 @@ func _init(p: Phys, aud, effects, pad_list: Array, zip_list: Array) -> void:
 		var cb := b + Vector3(0, CABLE_UP, 0)
 		var len := ca.distance_to(cb)
 		var d := (cb - ca) / maxf(0.01, len)
-		zips.append({"a": a, "b": b, "ca": ca, "cb": cb, "len": len, "d": d})
+		var node := Node3D.new()
+		add_child(node)
+		zips.append({"a": a, "b": b, "ca": ca, "cb": cb, "len": len, "d": d, "node": node, "on": true, "rests": [a, b]})
 		# cable
-		add_child(Geo.cylinder(0.035, 0.035, len, 6).mesh_instance(cable_m, (ca + cb) / 2, _y_to(d), false))
+		node.add_child(Geo.cylinder(0.035, 0.035, len, 6).mesh_instance(cable_m, (ca + cb) / 2, _y_to(d), false))
 		# end posts (from the feet point up past the cable) with a pulley cap
 		for e in [[ca, a], [cb, b]]:
 			var top: Vector3 = e[0]
 			var foot: Vector3 = e[1]
 			var h := top.y - foot.y + 0.4
-			add_child(Geo.cylinder(0.09, 0.11, h, 10).mesh_instance(post_m, Vector3(top.x, foot.y + h / 2, top.z)))
-			add_child(Geo.cylinder(0.16, 0.16, 0.12, 14).mesh_instance(cap_m, top, Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.UP, 0)))
+			node.add_child(Geo.cylinder(0.09, 0.11, h, 10).mesh_instance(post_m, Vector3(top.x, foot.y + h / 2, top.z)))
+			node.add_child(Geo.cylinder(0.16, 0.16, 0.12, 14).mesh_instance(cap_m, top, Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.UP, 0)))
+
+
+## Note which breakable pieces each pad and zip end stands on (call once the pieces exist).
+func find_footings() -> void:
+	if destruction == null:
+		return
+	for e in pads + zips:
+		var ids := []
+		for at in e.rests:
+			var h: Dictionary = phys.raycast(at + Vector3(0, 0.6, 0), Vector3.DOWN, 2.4)
+			var id := destruction.piece_of(h.collider) if not h.is_empty() else -1
+			if id >= 0:
+				ids.append(id)
+		e.rests = ids
+
+
+## Hide whatever lost its footing (and bring it back when the match resets).
+func _check_footings() -> void:
+	for e in pads + zips:
+		var on := true
+		for id in e.rests:
+			on = on and (id is not int or not destruction.is_broken(id))
+		if on != e.on:
+			e.on = on
+			(e.node as Node3D).visible = on
 
 
 ## Drop a point onto whatever surface is just below it (pads sit on the floor / furniture they're placed on).
@@ -151,6 +180,8 @@ func nearest_zip(eye: Vector3, look: Vector3) -> Array:
 	var best_d := REACH
 	for i in zips.size():
 		var z: Dictionary = zips[i]
+		if not z.on:
+			continue
 		var ca: Vector3 = z.ca
 		var t := clampf((eye - ca).dot(z.d) / z.len, MARGIN / z.len, 1 - MARGIN / z.len)
 		var p := ca.lerp(z.cb, t)
@@ -197,7 +228,11 @@ static func launch_velocity(p0: Vector3, p1: Vector3) -> Vector3:
 
 func update(dt: float, now: float, actors: Array, _listener: Vector3) -> void:
 	_t += dt
+	if destruction:
+		_check_footings()
 	for p in pads:
+		if not p.on:
+			continue
 		var pos: Vector3 = p.pos
 		for a in actors:
 			if not a.alive or a.zip != null:

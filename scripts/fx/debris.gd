@@ -4,8 +4,8 @@ extends Node3D
 ## world but not off toys, and hurt nobody), drawn by one MultiMesh. When the pool is full the oldest chunk is
 ## reused. Chunks shrink away after LIFE seconds.
 
-const MAX := 80
-const LIFE := 6.0
+const MAX := 180
+const LIFE := 11.0
 const SHRINK := 0.6
 
 var mm := MultiMesh.new()
@@ -59,7 +59,7 @@ func burst(mn: Vector3, mx: Vector3, color: Color, cls: String, dir: Vector3) ->
 	var ext := mx - mn
 	var vol := ext.x * ext.y * ext.z
 	var n := clampi(4 + int(vol * 2.0), 4, 8)
-	var scale := 0.35 if cls == "hard" or cls == "floor" else (0.25 if cls == "soft" else 0.14)
+	var scale := 0.35 if cls == "hard" or cls == "floor" or cls == "struct" else (0.25 if cls == "soft" else 0.14)
 	for k in n:
 		var i := _take()
 		var s := Vector3(U.rand(0.5, 1.2), U.rand(0.4, 1.0), U.rand(0.4, 1.0)) * scale

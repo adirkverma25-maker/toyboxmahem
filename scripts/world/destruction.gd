@@ -10,7 +10,13 @@ const CLASSES := {
 	"hard": {"hp": 700.0, "bullet": 0.0, "blast": 1.0, "pick": 1.0},
 	## storey floor panels: blasts and the pickaxe only (one frag landing on a panel opens it, the pickaxe takes three)
 	"floor": {"hp": 750.0, "bullet": 0.0, "blast": 1.0, "pick": 1.0},
+	## a building's frame: corners, lintels, stairs, gables
+	"struct": {"hp": 900.0, "bullet": 0.0, "blast": 1.0, "pick": 1.0},
+	## trim, rails and frames: no collider, can't be damaged, only comes down with its building
+	"decor": {"hp": 1.0, "bullet": 0.0, "blast": 0.0, "pick": 0.0},
 }
+## a storey gives way once less than this share of its load-bearing wall is left
+const GIVE_WAY := 0.5
 ## at or below this share of max HP a piece shows cracks
 const CRACKED := 0.6
 
@@ -28,6 +34,14 @@ var on_break_fx := Callable()
 ## (id: int, point: Vector3, normal: Vector3, cracked_now: bool) hit effects
 var on_hit_fx := Callable()
 
+## (info: {struct, level, ids, box: AABB, ground: float, by: Actor}) a building's upper storeys give way
+var on_collapse := Callable()
+## who last did damage to a piece (credited with anyone a collapse crushes)
+var last_by = null
+## struct -> {ids: PackedInt32Array, total: {level: length}, left: {level: length}, fallen: int, ground: float}
+var structs := {}
+
+var _collapsing := false
 var _groups := {}  # group -> {node: Node3D, ids: Array}
 var _dirty := {}  # groups to redraw at the end of this frame (many pieces can go in one blast)
 var _dark := {}  # Material -> darker twin for cracked pieces
@@ -42,27 +56,49 @@ func _init(p: Phys) -> void:
 ## uv_origin (Vector3 where the texture starts, so neighbouring panels of one wall line up; default mn),
 ## rests (it sits on the pieces right below it and breaks when any of them does: caps, stacked boxes),
 ## studs (pitch: toy-brick studs on top, drawn with the piece)
+## Building parts: struct (building id), level (storey), bear (length of load-bearing wall it counts for),
+## walk (toys stand on it), stair (never blocks nav), geo + xf (own mesh instead of the box), shape + shape_xf
+## (own collider instead of the box); class "decor" has no collider at all. mn/mx are then just its bounds.
 func add_piece(mn: Vector3, mx: Vector3, mat: Material, cls: String, group: String, surf: String, opts := {}) -> int:
 	var id := pieces.size()
 	var hp: float = CLASSES[cls].hp
-	var body := StaticBody3D.new()
-	body.name = "piece_%d" % id
-	body.collision_layer = Phys.WORLD | Phys.PIECE
-	body.collision_mask = 0
-	body.set_meta("mat", surf if surf != "" else "plastic")
-	body.set_meta("piece", id)
-	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = (mx - mn).abs()
-	cs.shape = sh
-	body.add_child(cs)
-	body.position = (mn + mx) / 2
-	phys.add_child(body)
+	var body: StaticBody3D = null
+	if cls != "decor":
+		body = StaticBody3D.new()
+		body.name = "piece_%d" % id
+		body.collision_layer = Phys.WORLD | Phys.PIECE
+		body.collision_mask = 0
+		body.set_meta("mat", surf if surf != "" else "plastic")
+		body.set_meta("piece", id)
+		var cs := CollisionShape3D.new()
+		if opts.has("shape"):
+			cs.shape = opts.shape
+			body.transform = opts.get("shape_xf", Transform3D())
+		else:
+			var sh := BoxShape3D.new()
+			sh.size = (mx - mn).abs()
+			cs.shape = sh
+			body.position = (mn + mx) / 2
+		body.add_child(cs)
+		phys.add_child(body)
+	var struct: String = opts.get("struct", "")
+	var level: int = opts.get("level", 0)
+	var bear: float = opts.get("bear", 0.0) if struct != "" else 0.0
 	pieces.append({"id": id, "mn": mn, "mx": mx, "mat": mat, "cls": cls, "group": group, "surf": surf,
 		"hp": hp, "max_hp": hp, "broken": false, "body": body,
 		"round": float(opts.get("round", 0.0)), "tile": float(opts.get("tile", 1.0 / 3)), "uv_origin": opts.get("uv_origin", mn),
 		"rests": bool(opts.get("rests", false)), "studs": float(opts.get("studs", 0.0)), "supports": PackedInt32Array(),
-		"floor": cls == "floor"})
+		"floor": cls == "floor" or bool(opts.get("walk", false)), "stair": bool(opts.get("stair", false)),
+		"struct": struct, "level": level, "bear": bear, "geo": opts.get("geo"), "xf": opts.get("xf", Transform3D())})
+	if struct != "":
+		if not structs.has(struct):
+			structs[struct] = {"ids": PackedInt32Array(), "total": {}, "left": {}, "fallen": 999, "ground": mn.y}
+		var st: Dictionary = structs[struct]
+		st.ids.append(id)
+		st.ground = minf(st.ground, mn.y)
+		if bear > 0:
+			st.total[level] = float(st.total.get(level, 0.0)) + bear
+			st.left[level] = st.total[level]
 	if not _groups.has(group):
 		_groups[group] = {"node": null, "ids": []}
 	_groups[group].ids.append(id)
@@ -147,13 +183,8 @@ func break_piece(id: int, impulse_dir: Vector3) -> void:
 	if id < 0 or id >= pieces.size() or pieces[id].broken:
 		return
 	var p: Dictionary = pieces[id]
-	p.broken = true
-	p.hp = 0.0
-	var body: StaticBody3D = p.body
-	body.collision_layer = 0
-	body.process_mode = Node.PROCESS_MODE_DISABLED
-	_dirty[p.group] = true
-	if on_break_fx.is_valid():
+	_remove(p)
+	if on_break_fx.is_valid() and not _collapsing:
 		on_break_fx.call(id, impulse_dir)
 	if on_break.is_valid():
 		on_break.call(id)
@@ -161,6 +192,71 @@ func break_piece(id: int, impulse_dir: Vector3) -> void:
 	for q in pieces:
 		if q.rests and not q.broken and q.supports.has(id):
 			break_piece(q.id, Vector3.DOWN)
+	if p.bear > 0 and not _collapsing:
+		var st: Dictionary = structs[p.struct]
+		if float(st.left[p.level]) < float(st.total[p.level]) * GIVE_WAY:
+			collapse(p.struct, p.level + 1)
+
+
+func _remove(p: Dictionary) -> void:
+	p.broken = true
+	p.hp = 0.0
+	var body: StaticBody3D = p.body
+	if body:
+		body.collision_layer = 0
+		body.process_mode = Node.PROCESS_MODE_DISABLED
+	if p.bear > 0:
+		var st: Dictionary = structs[p.struct]
+		st.left[p.level] = float(st.left[p.level]) - p.bear
+	_dirty[p.group] = true
+
+
+## The storey (0 = ground) that height y belongs to.
+func level_at(struct: String, y: float) -> int:
+	var levels: Array = structs[struct].get("levels", [])
+	var out := 0
+	for i in levels.size():
+		if y >= float(levels[i]) - 0.05:
+			out = i
+	return out
+
+
+## A sign or other plain node stuck on a building: it goes when its storey does.
+func attach(node: Node3D, struct: String, y: float) -> void:
+	if not structs.has(struct):
+		return
+	var st: Dictionary = structs[struct]
+	if not st.has("nodes"):
+		st.nodes = []
+	st.nodes.append([node, level_at(struct, y)])
+
+
+## Bring down every part of `struct` from storey `level` up.
+func collapse(struct: String, level: int) -> void:
+	if not structs.has(struct) or level >= int(structs[struct].fallen):
+		return
+	var st: Dictionary = structs[struct]
+	st.fallen = level
+	for n in st.get("nodes", []):
+		if n[1] >= level:
+			(n[0] as Node3D).visible = false
+	var ids := PackedInt32Array()
+	var box := AABB()
+	for id in st.ids:
+		var p: Dictionary = pieces[id]
+		if p.broken or p.level < level:
+			continue
+		var b := AABB(p.mn, p.mx - p.mn)
+		box = b if ids.is_empty() else box.merge(b)
+		ids.append(id)
+	if ids.is_empty():
+		return
+	if on_collapse.is_valid():
+		on_collapse.call({"struct": struct, "level": level, "ids": ids, "box": box, "ground": st.ground, "by": last_by})
+	_collapsing = true
+	for id in ids:
+		break_piece(id, Vector3.DOWN)
+	_collapsing = false
 
 
 ## Hook up break/hit effects: debris chunks, dust, chips, crack marks and sounds (fx / audio may be null).
@@ -253,10 +349,17 @@ func reset() -> void:
 		p.broken = false
 		p.hp = p.max_hp
 		var body: StaticBody3D = p.body
-		body.collision_layer = Phys.WORLD | Phys.PIECE
-		body.process_mode = Node.PROCESS_MODE_INHERIT
+		if body:
+			body.collision_layer = Phys.WORLD | Phys.PIECE
+			body.process_mode = Node.PROCESS_MODE_INHERIT
 	for g in dirty:
 		_dirty[g] = true
+	for st in structs.values():
+		st.fallen = 999
+		st.left = st.total.duplicate()
+		for n in st.get("nodes", []):
+			(n[0] as Node3D).visible = true
+	last_by = null
 
 
 ## Chips and dust where a hit landed, without any damage (shots replayed for the looks, guests' own hits).
@@ -300,7 +403,7 @@ func blast_hits(center: Vector3, radius: float, max_damage: float) -> Array:
 ## stay: the graph needs them to stand on, and each node remembers the panel under it).
 func set_nav_mode(on: bool) -> void:
 	for p in pieces:
-		if not p.broken and not p.floor:
+		if not p.broken and not p.floor and p.body:
 			(p.body as StaticBody3D).collision_layer = Phys.PIECE if on else Phys.WORLD | Phys.PIECE
 
 
@@ -308,7 +411,7 @@ func set_nav_mode(on: bool) -> void:
 func pieces_in_sphere(center: Vector3, r: float) -> Array[int]:
 	var out: Array[int] = []
 	for p in pieces:
-		if p.broken:
+		if p.broken or not p.body:
 			continue
 		if closest_point(p.id, center).distance_to(center) <= r:
 			out.append(p.id)
@@ -371,30 +474,37 @@ func _rebuild(group: String) -> void:
 	g.node = n
 	var b := Batcher.new()
 	for id in g.ids:
-		var p: Dictionary = pieces[id]
-		if p.broken:
-			continue
-		var size: Vector3 = p.mx - p.mn
-		var mat: Material = p.mat
-		if is_cracked(id):
-			mat = _darker(mat)
-		var geo: Geo
-		var center: Vector3 = (p.mn + p.mx) / 2
-		if mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture != null:
-			geo = _world_uv_box(size, center, p.uv_origin, p.tile)
-		elif p.round > 0:
-			geo = Geo.rounded_box(size.x, size.y, size.z, 2, p.round)
-		else:
-			geo = Geo.box(size.x, size.y, size.z)
-		b.add_at(geo, mat, center)
-		if p.studs > 0:
-			var pitch: float = p.studs
-			var stud := Geo.cylinder(pitch * 0.3, pitch * 0.3, pitch * 0.22, 14)
-			var nx := maxi(1, int(floor(size.x / pitch + 0.001)))
-			var nz := maxi(1, int(floor(size.z / pitch + 0.001)))
-			var ox: float = p.mn.x + (size.x - nx * pitch) / 2.0 + pitch / 2.0
-			var oz: float = p.mn.z + (size.z - nz * pitch) / 2.0 + pitch / 2.0
-			for i in nx:
-				for j in nz:
-					b.add_at(stud, mat, Vector3(ox + i * pitch, p.mx.y + pitch * 0.11, oz + j * pitch))
+		if not pieces[id].broken:
+			add_to(b, id)
 	b.build(n)
+
+
+## Put a piece's mesh into a batch (the group's own, or the falling copy of a collapse).
+func add_to(b: Batcher, id: int) -> void:
+	var p: Dictionary = pieces[id]
+	var size: Vector3 = p.mx - p.mn
+	var mat: Material = p.mat
+	if is_cracked(id):
+		mat = _darker(mat)
+	if p.geo:
+		b.add(p.geo, mat, p.xf)
+		return
+	var geo: Geo
+	var center: Vector3 = (p.mn + p.mx) / 2
+	if mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture != null:
+		geo = _world_uv_box(size, center, p.uv_origin, p.tile)
+	elif p.round > 0:
+		geo = Geo.rounded_box(size.x, size.y, size.z, 2, p.round)
+	else:
+		geo = Geo.box(size.x, size.y, size.z)
+	b.add_at(geo, mat, center)
+	if p.studs > 0:
+		var pitch: float = p.studs
+		var stud := Geo.cylinder(pitch * 0.3, pitch * 0.3, pitch * 0.22, 14)
+		var nx := maxi(1, int(floor(size.x / pitch + 0.001)))
+		var nz := maxi(1, int(floor(size.z / pitch + 0.001)))
+		var ox: float = p.mn.x + (size.x - nx * pitch) / 2.0 + pitch / 2.0
+		var oz: float = p.mn.z + (size.z - nz * pitch) / 2.0 + pitch / 2.0
+		for i in nx:
+			for j in nz:
+				b.add_at(stud, mat, Vector3(ox + i * pitch, p.mx.y + pitch * 0.11, oz + j * pitch))

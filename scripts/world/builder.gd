@@ -7,6 +7,45 @@ var phys: Phys
 var studs: Array = []
 ## breakable pieces go here (null: they are built as ordinary static boxes)
 var destruction: Destruction
+## While set ({struct, level, group}), everything built belongs to that building's storey and comes down with
+## it: solid shapes turn into breakable pieces, trim into "decor" ones. Extra keys: walk, stair, bear.
+var part := {}
+
+
+func _building_part() -> bool:
+	return destruction != null and not part.is_empty()
+
+
+## Everything built until end() sits on building `struct` at height y (rooftop props, balconies, signs).
+func begin(struct: String, y: float) -> void:
+	if destruction == null or not destruction.structs.has(struct):
+		return
+	part = {"struct": struct, "level": destruction.level_at(struct, y), "group": "%s-extra%d" % [struct, destruction.level_at(struct, y)]}
+
+
+func end() -> void:
+	part = {}
+
+
+## A plain node (sign, lamp) on building `struct` at its own height.
+func attach(node: Node3D, struct: String) -> void:
+	if destruction:
+		destruction.attach(node, struct, node.position.y)
+
+
+## One building part: a mesh (`g` placed at `xf`), and a collider when `shape` is given.
+func _part(g: Geo, xf: Transform3D, mat: Material, surf: String, shape: Shape3D = null, shape_xf := Transform3D(), bounds := AABB()) -> void:
+	var box := bounds if bounds.size != Vector3.ZERO else xf * g.aabb()
+	var o := part.duplicate()
+	o.erase("group")
+	o.geo = g
+	o.xf = xf
+	var cls := "decor"
+	if shape:
+		cls = "struct"
+		o.shape = shape
+		o.shape_xf = shape_xf
+	destruction.add_piece(box.position, box.end, mat, cls, part.group, surf, o)
 
 
 func _init(b: Batcher, p: Phys) -> void:
@@ -54,6 +93,13 @@ func box(mn: Array, mx: Array, mat: Material, surf: String, opts := {}) -> Vecto
 			g = Geo.tiled_box(w, h, d, opts.tile)
 		else:
 			g = Geo.box(w, h, d)
+		if _building_part():
+			var shape: BoxShape3D = null
+			if surf != "":
+				shape = BoxShape3D.new()
+				shape.size = Vector3(w, h, d)
+			_part(g, Transform3D(Basis(), c), mat, surf, shape, Transform3D(Basis(), c))
+			return c
 		batch.add_at(g, mat, c, Basis(), Vector3.ONE, opts.get("cast", true))
 	if surf != "":
 		phys.box(c, Vector3(w / 2, h / 2, d / 2), surf)
@@ -63,6 +109,13 @@ func box(mn: Array, mx: Array, mat: Material, surf: String, opts := {}) -> Vecto
 ## Rotated box by center/size/rotation.
 func obox(center: Array, size: Array, rot: Basis, mat: Material, surf: String, round := 0.0) -> void:
 	var g := Geo.rounded_box(size[0], size[1], size[2], 2, round) if round > 0 else Geo.box(size[0], size[1], size[2])
+	if _building_part():
+		var shape: BoxShape3D = null
+		if surf != "":
+			shape = BoxShape3D.new()
+			shape.size = v(size)
+		_part(g, Transform3D(rot, v(center)), mat, surf, shape, Transform3D(rot, v(center)))
+		return
 	batch.add_at(g, mat, v(center), rot)
 	if surf != "":
 		phys.box(v(center), Vector3(size[0] / 2.0, size[1] / 2.0, size[2] / 2.0), surf, rot)
@@ -73,6 +126,14 @@ func cyl(base: Array, r: float, h: float, mat: Material, surf: String, seg := 24
 	var rt := r if r_top < 0 else r_top
 	var g := Geo.cylinder(rt, r, h, seg)
 	var c := Vector3(base[0], base[1] + h / 2.0, base[2])
+	if _building_part():
+		var shape: CylinderShape3D = null
+		if surf != "":
+			shape = CylinderShape3D.new()
+			shape.height = h
+			shape.radius = maxf(r, rt)
+		_part(g, Transform3D(Basis(), c), mat, surf, shape, Transform3D(Basis(), c))
+		return
 	batch.add_at(g, mat, c)
 	if surf != "":
 		phys.cylinder(c, h / 2.0, maxf(r, rt), surf)
@@ -81,6 +142,9 @@ func cyl(base: Array, r: float, h: float, mat: Material, surf: String, seg := 24
 ## Any geometry, visual only.
 func geo(g: Geo, mat: Material, pos: Array, rot := Basis(), scale = null, cast := true) -> void:
 	var s := Vector3.ONE if scale == null else v(scale)
+	if _building_part():
+		_part(g, Transform3D(rot * Basis.from_scale(s), v(pos)), mat, "")
+		return
 	batch.add_at(g, mat, v(pos), rot, s, cast)
 
 
@@ -98,10 +162,32 @@ func wedge(low: Array, yaw: float, length: float, height: float, width: float, m
 
 ## Thin slab ramp between two surface points (open underneath).
 func slab(from: Array, to: Array, width: float, thickness: float, mat: Material, surf: String, round := 0.0) -> Dictionary:
+	if _building_part():
+		var rp := phys.ramp_frame(v(from), v(to), width, thickness)
+		var gp := Geo.rounded_box(width, thickness, rp.length, 2, round) if round > 0 else Geo.tiled_box(width, thickness, rp.length, 0.2)
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(width, thickness, rp.length)
+		var xf := Transform3D(rp.basis, rp.center)
+		_part(gp, xf, mat, surf, shape, xf)
+		return rp
 	var r := phys.ramp(v(from), v(to), width, surf, thickness)
 	var g := Geo.rounded_box(width, thickness, r.length, 2, round) if round > 0 else Geo.tiled_box(width, thickness, r.length, 0.2)
 	batch.add(g, mat, Transform3D(r.basis, r.center))
 	return r
+
+
+## A solid convex shape with its mesh (gable ends): `g` at `xf`, collider through `pts`.
+func hull(g: Geo, mat: Material, xf: Transform3D, pts: Array, surf: String) -> void:
+	if _building_part():
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = PackedVector3Array(pts)
+		var box := AABB(pts[0], Vector3.ZERO)
+		for p in pts:
+			box = box.expand(p)
+		_part(g, xf, mat, surf, shape, Transform3D(), box)
+		return
+	batch.add(g, mat, xf)
+	phys.convex(pts, surf)
 
 
 ## A toy construction brick: box + studs on top.

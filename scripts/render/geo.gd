@@ -17,6 +17,15 @@ func copy() -> Geo:
 	return g
 
 
+func aabb() -> AABB:
+	if v.is_empty():
+		return AABB()
+	var box := AABB(v[0], Vector3.ZERO)
+	for p in v:
+		box = box.expand(p)
+	return box
+
+
 func transformed(xf: Transform3D) -> Geo:
 	var g := Geo.new()
 	g.v.resize(v.size())

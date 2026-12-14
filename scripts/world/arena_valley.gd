@@ -422,16 +422,15 @@ static func _gable(B: Builder, ridge: String, at: float, wt: float, q0: float, q
 	var pts := []
 	if ridge == "x":
 		# triangle in the z/y plane: local x -> world z, extruded along -x from `at + wt`
-		B.geo(Geo.extrude(tri, wt), mat, [at + wt, 0, 0], Basis(Vector3.UP, -PI / 2))
 		for p in tri:
 			pts.append(Vector3(at, p.y, p.x))
 			pts.append(Vector3(at + wt, p.y, p.x))
+		B.hull(Geo.extrude(tri, wt), mat, Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(at + wt, 0, 0)), pts, "wood")
 	else:
-		B.geo(Geo.extrude(tri, wt), mat, [0, 0, at])
 		for p in tri:
 			pts.append(Vector3(p.x, p.y, at))
 			pts.append(Vector3(p.x, p.y, at + wt))
-	B.phys.convex(pts, "wood")
+		B.hull(Geo.extrude(tri, wt), mat, Transform3D(Basis(), Vector3(0, 0, at)), pts, "wood")
 
 
 ## Pitched roof (two walkable slabs + ridge cap) over [x0..x1] x [z0..z1] from eaves height H rising `rise`.
@@ -468,11 +467,14 @@ static func _cottage(B: Builder, c: Dictionary, key: String, timber: Material, H
 	var doors := {"n": [], "s": [], "w": [], "e": []}
 	if c.has("door"):
 		doors[c.door[0]].append([c.door[1], 1.6, 2.4])
+	B.part = {"struct": key, "level": 0, "group": key + "-shell"}
 	ArenaToyCity._wall(B, "x", x0, x1, z0, z0 + WT, 0, H, doors.n, wall, timber, key, "home")
 	ArenaToyCity._wall(B, "x", x0, x1, z1 - WT, z1, 0, H, doors.s, wall, timber, key, "home")
 	ArenaToyCity._wall(B, "z", z0 + WT, z1 - WT, x0, x0 + WT, 0, H, doors.w, wall, timber, key, "home")
 	ArenaToyCity._wall(B, "z", z0 + WT, z1 - WT, x1 - WT, x1, 0, H, doors.e, wall, timber, key, "home")
+	B.part = {}
 	B.box([x0 + WT, 0, z0 + WT], [x1 - WT, 0.03, z1 - WT], Real.mat("wood_floor", {"scale": 4.0, "tint": "#c8a67e", "vc": true}), "", {"tile": 1.0 / 6, "cast": false})
+	B.part = {"struct": key, "level": 1, "group": key + "-roof", "walk": true}
 	var ridge: String = c.ridge
 	if ridge == "x":
 		_gable(B, "x", x0, WT, z0, z1, H, rise, wall)
@@ -488,6 +490,7 @@ static func _cottage(B: Builder, c: Dictionary, key: String, timber: Material, H
 		var cz: float = ((z0 + z1) / 2.0 + 1.0) if ridge == "x" else (z1 - 1.3)
 		B.box([cx - 0.4, H, cz - 0.4], [cx + 0.4, H + rise + 0.9, cz + 0.4], stone, "plastic")
 		B.box([cx - 0.48, H + rise + 0.9, cz - 0.48], [cx + 0.48, H + rise + 1.05, cz + 0.48], stone, "")
+	B.part = {}
 	if not c.get("furniture", true):
 		return
 	# furniture: a table and a dresser (soft cover that breaks), against the walls away from the door
@@ -716,9 +719,13 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 		else:
 			d.mats = {"wall": Real.mat("white_plaster_02", {"grey": true, "tint": d.wall, "scale": 2.0, "vc": true, "chunk": d.wall}), "trim": timber, "roof": Real.mat("tarred_gravel", {"scale": 4.0}), "stair": timber, "tread": M.bed_wood}
 		ArenaToyCity._building(B, root, d, key, lights)
+		B.begin(key, d.roof)
 		ArenaRome._eaves(B, d, tiles)
+		B.end()
 	var inn: Dictionary = BUILDINGS.inn
-	root.add_child(Geo.plane(5.2, 1.0).mesh_instance(ArenaToyCity.sign_mat("THE BROOK INN", "#3b2a1c", "#f2c14e"), Vector3(-10.4, 4.6, inn.z1 + 0.13), Basis()))
+	var is_ := Geo.plane(5.2, 1.0).mesh_instance(ArenaToyCity.sign_mat("THE BROOK INN", "#3b2a1c", "#f2c14e"), Vector3(-10.4, 4.6, inn.z1 + 0.13), Basis())
+	root.add_child(is_)
+	B.attach(is_, "inn")
 	# inn: tables and benches out on the square side
 	for p in [[-11.6, -3.0], [-7.6, -3.0]]:
 		B.breakable_box([p[0] - 0.9, 0, p[1] - 0.5], [p[0] + 0.9, 0.85, p[1] + 0.5], timber, "soft", "inn-tables", "wood", {"round": 0.04})
@@ -747,7 +754,9 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 		B.breakable_box([p[0] - 0.6, 0, p[1] - 0.6], [p[0] + 0.6, 1.2, p[1] + 0.6], timber, "soft", "mill-crates", "wood")
 	for p in [[15.2, 3.4], [16.2, 3.3]]:
 		B.cyl([p[0], height(p[0], p[1]) - 0.05, p[1]], 0.45, 0.9, Real.mat("rough_linen", {"grey": true, "tint": "#d9c9a3", "scale": 1.0}), "fabric", 10, 0.35)
-	root.add_child(Geo.plane(4.2, 0.9).mesh_instance(ArenaToyCity.sign_mat("BROOKHOLLOW MILL", "#3b2a1c", "#f5ecd7"), Vector3(mill.x1 - 1.0 - 0.0, 4.6, mill.z1 + 0.13), Basis()))
+	var ms := Geo.plane(4.2, 0.9).mesh_instance(ArenaToyCity.sign_mat("BROOKHOLLOW MILL", "#3b2a1c", "#f5ecd7"), Vector3(mill.x1 - 1.0 - 0.0, 4.6, mill.z1 + 0.13), Basis())
+	root.add_child(ms)
+	B.attach(ms, "mill")
 
 	# ---------------------------------------------------------------- CHAPEL + BELL TOWER
 	var ch := CHAPEL

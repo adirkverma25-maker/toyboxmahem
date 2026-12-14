@@ -19,6 +19,7 @@ var combat: Combat
 ## breakable walls / cover and the chunks they leave
 var destruction: Destruction
 var debris: Debris
+var collapse: Collapse
 ## the throw preview while you hold the gadget key
 var grenade_arc: GrenadeArc
 var pickups: Pickups
@@ -144,8 +145,10 @@ func _init_game() -> void:
 	ambient = map.ambient.call(arena, phys, fx, audio)
 	r.world.add_child(ambient)
 	traversal = Traversal.new(phys, audio, fx, map.pads, map.zips)
+	traversal.destruction = destruction
 	r.world.add_child(traversal)
 	await phys.refresh()
+	traversal.find_footings()
 	var links := traversal.link_nav(nav)
 	if links < map.pads.size() + map.zips.size():
 		push_warning("[nav] only %d/%d jump pads + ziplines linked" % [links, map.pads.size() + map.zips.size()])
@@ -158,6 +161,10 @@ func _init_game() -> void:
 	r.world.add_child(grenade_arc)
 	destruction.fx_hooks(debris, fx, audio)
 	destruction.on_break = _on_piece_broken
+	collapse = Collapse.new(destruction, debris, fx, audio)
+	r.world.add_child(collapse)
+	collapse.landed = _on_collapse_landed
+	destruction.on_collapse = collapse.start
 	destruction.on_crack = func(id: int) -> void:
 		if host:
 			host.piece_cracked(id)
@@ -418,7 +425,7 @@ func _autotest() -> void:
 			var roof_id := -1
 			for n in nav.nodes:
 				var np2: Vector3 = n.pos
-				if absf(np2.y - d.roof) < 0.3 and np2.x > d.x0 + 1 and np2.x < d.x1 - 1 and np2.z > d.z0 + 1 and np2.z < d.z1 - 1:
+				if nav.node_open(n.id) and absf(np2.y - d.roof) < 0.3 and np2.x > d.x0 + 1 and np2.x < d.x1 - 1 and np2.z > d.z0 + 1 and np2.z < d.z1 - 1:
 					roof_id = n.id
 					break
 			# walking only: hide the special links while searching
@@ -470,6 +477,9 @@ func _autotest() -> void:
 						for l in nav.nodes[pc].links:
 							if l.to == k2 and not nav.clear_of(l.get("blockers")):
 								why.append("link blockers %s" % str(l.blockers))
+								for bi in l.blockers:
+									var bp: Dictionary = destruction.pieces[bi]
+									why.append("  %d %s level %d %s..%s" % [bi, bp.cls, bp.level, str(bp.mn), str(bp.mx)])
 					for w in why:
 						print("[interiors]   closed at %s: %s" % [str(nav.nodes[k2].pos), w])
 					k2 = pc
@@ -858,7 +868,7 @@ func _register_events() -> void:
 		var victim: Actor = k.victim
 		var killer = k.killer
 		match_.on_kill(killer, victim)
-		var wname: String = "FALLING BLOCK" if k.weapon == "block" else (Cfg.MELEE[k.weapon].name.to_upper() if Cfg.MELEE.has(k.weapon) else Cfg.GADGETS[k.weapon].name.to_upper() if Cfg.GADGETS.has(k.weapon) else Cfg.WEAPONS.get(k.weapon, {}).get("name", ""))
+		var wname: String = "COLLAPSE" if k.weapon == "collapse" else "FALLING BLOCK" if k.weapon == "block" else (Cfg.MELEE[k.weapon].name.to_upper() if Cfg.MELEE.has(k.weapon) else Cfg.GADGETS[k.weapon].name.to_upper() if Cfg.GADGETS.has(k.weapon) else Cfg.WEAPONS.get(k.weapon, {}).get("name", ""))
 		hud.kill_feed(killer, victim, wname, k.head, killer == pl or victim == pl)
 		if victim == pl and player:
 			player.on_death(killer)
@@ -898,6 +908,38 @@ func _register_events() -> void:
 
 
 # ------------------------------------------------------------------ match lifecycle
+## A collapsing building hit the ground: everyone under it (or who rode it down) is crushed. The host (or a
+## solo game) decides; guests only get the looks.
+func _on_collapse_landed(info: Dictionary) -> void:
+	var box: AABB = info.box
+	if player and player.actor.alive:
+		var d := player.actor.pos.distance_to(box.get_center())
+		player.add_trauma(clampf(1.3 - d / 35.0, 0.0, 1.0))
+	_drop_hill()
+	pickups.settle(phys)
+	if guest != null:
+		return
+	var by: Actor = info.by if info.by is Actor else null
+	for a in actors:
+		if not a.alive or a.pos.x < box.position.x or a.pos.x > box.end.x or a.pos.z < box.position.z or a.pos.z > box.end.z:
+			continue
+		if a.pos.y > float(info.ground) + 5.0 or a.pos.y < float(info.ground) - 1.0:
+			continue
+		var killer: Actor = by if by != null and (by == a or by.is_enemy(a)) else a
+		combat.apply_damage(a, killer, Cfg.COMBAT.get("crush", 160.0), false, a.chest_pos(), "collapse", Vector3.DOWN)
+
+
+## A toy box zone whose building came down drops to whatever is underneath now.
+func _drop_hill() -> void:
+	if match_ == null or match_.hill == null:
+		return
+	var at: Vector3 = match_.hill.pos
+	var d := phys.ray_dist(at + Vector3(0, 0.6, 0), Vector3.DOWN, 40.0)
+	if d != INF and d > 1.6:
+		match_.hill.pos = Vector3(at.x, at.y + 0.6 - d, at.z)
+		place_hill()
+
+
 ## A wall, prop or floor panel broke: routes through it open / over it close (bots re-plan on their next think),
 ## arrows and mines in it fall out, gadgets standing on it fold away.
 func _on_piece_broken(id: int) -> void:
@@ -926,6 +968,7 @@ func _clear_match() -> void:
 	fx.clear()
 	destruction.reset()
 	debris.clear()
+	collapse.clear()
 	ambient.clear_blocks()
 	pickups.reset()
 	hud.reset()
@@ -1867,6 +1910,7 @@ func on_match_event(e) -> void:
 		audio.announce()
 	elif e == "hillmove" and m.hill != null:
 		hill_zone.place(m.hill.pos, m.hill.site.radius, m.hill.site.height)
+		_drop_hill()
 		hud.announce("The toy box moved!", "Now at " + m.hill.site.name, 2.8)
 		audio.announce()
 		audio.block_land(m.hill.pos + Vector3(0, 2, 0))

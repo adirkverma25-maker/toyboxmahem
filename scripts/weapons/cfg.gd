@@ -482,6 +482,8 @@ const COMBAT := {
 	"regenDelay": 6.0,
 	"regenRate": 8.0,
 	"respawnTime": 7.0,
+	## damage to anyone a collapsing building lands on
+	"crush": 160.0,
 	"reviveTime": 1.0,
 	"reviveRange": 2.4,
 	"reviveHealth": 60.0,

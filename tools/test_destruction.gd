@@ -35,7 +35,44 @@ func _ray_hits(from: Vector3, to: Vector3) -> bool:
 	return not phys.raycast(from, (to - from).normalized(), from.distance_to(to)).is_empty()
 
 
+## A little two-storey frame: 4 ground posts, a slab on them, 4 upper posts, a roof.
+func _frame(d: Destruction, mat: Material) -> Dictionary:
+	var out := {"g": [], "up": [], "trim": 0}
+	for x in [0.0, 2.0, 4.0, 6.0]:
+		out.g.append(d.add_piece(Vector3(x, 0, 0), Vector3(x + 1, 3, 1), mat, "hard", "s0", "wood", {"struct": "h", "level": 0, "bear": 1.0}))
+		out.up.append(d.add_piece(Vector3(x, 3.3, 0), Vector3(x + 1, 6, 1), mat, "hard", "s1", "wood", {"struct": "h", "level": 1, "bear": 1.0}))
+	out.slab = d.add_piece(Vector3(0, 3, 0), Vector3(7, 3.3, 1), mat, "floor", "f", "wood", {"struct": "h", "level": 1})
+	out.trim = d.add_piece(Vector3(0, 6, 0), Vector3(7, 6.2, 1), mat, "decor", "f", "", {"struct": "h", "level": 2})
+	return out
+
+
+func _collapse_checks() -> void:
+	var mat := StandardMaterial3D.new()
+	var d := await _fresh()
+	var f := _frame(d, mat)
+	d.build()
+	await phys.refresh()
+	var seen := []
+	d.on_collapse = func(info: Dictionary): seen.append(info)
+	d.break_piece(f.g[0], Vector3.ZERO)
+	d.break_piece(f.g[1], Vector3.ZERO)
+	check(seen.is_empty() and not d.is_broken(f.slab), "half_the_wall_still_holds")
+	d.break_piece(f.g[2], Vector3.ZERO)
+	check(seen.size() == 1 and d.is_broken(f.slab) and d.is_broken(f.up[3]) and d.is_broken(f.trim), "upper_storeys_fall")
+	check(not d.is_broken(f.g[3]), "ground_stub_stays")
+	check(seen[0].ids.size() == 6 and seen[0].level == 1 and absf(seen[0].ground) < 0.01, "collapse_info")
+	d.reset()
+	await phys.refresh()
+	check(not d.is_broken(f.slab) and d.structs.h.left[0] == 4.0, "reset_rebuilds_the_frame")
+	d.break_piece(f.up[0], Vector3.ZERO)
+	d.break_piece(f.up[1], Vector3.ZERO)
+	d.break_piece(f.up[2], Vector3.ZERO)
+	check(d.is_broken(f.trim) and not d.is_broken(f.slab), "top_storey_drops_only_the_roof")
+	check(d.blast_hits(Vector3(3, 6.1, 0.5), 2.0, 100.0).all(func(e): return e.id != f.trim), "trim_takes_no_hits")
+
+
 func _run() -> void:
+	await _collapse_checks()
 	var mat := StandardMaterial3D.new()
 	var d := await _fresh()
 	var glass := d.add_piece(Vector3(0, 0, 0), Vector3(1, 2, 0.1), mat, "glass", "g", "glass")
@@ -87,9 +124,9 @@ func _run() -> void:
 	# Debris: pooled chunks, never more than MAX alive, oldest recycled
 	var deb := Debris.new()
 	add_child(deb)
-	for i in 20:
+	for i in 60:
 		deb.burst(Vector3(i, 0, 0), Vector3(i + 1, 2, 0.4), Color.WHITE, "soft", Vector3.FORWARD)
-	check(deb.live_count() == Debris.MAX and Debris.MAX == 80, "debris_caps_at_80")
+	check(deb.live_count() == Debris.MAX and Debris.MAX == 180, "debris_caps_at_max")
 	check(deb.mm.visible_instance_count == Debris.MAX, "debris_visible_count_tracks_live")
 	deb.clear()
 	check(deb.live_count() == 0 and deb.mm.visible_instance_count == 0, "debris_clear")

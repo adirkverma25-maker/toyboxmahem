@@ -129,12 +129,24 @@ func _make_item(kind: String, pos: Vector3, color: String, model: Node3D) -> Dic
 	var ring := Geo.ring(0.55, 0.75, 32).mesh_instance(additive(color, 0.6), Vector3(0, 0.04, 0), Basis(Vector3.RIGHT, -PI / 2), false)
 	group.add_child(ring)
 	add_child(group)
-	return {"kind": kind, "pos": pos, "group": group, "spinner": spinner, "halo": halo, "halo_mat": hm, "ring": ring,
+	return {"kind": kind, "pos": pos, "home": pos, "group": group, "spinner": spinner, "halo": halo, "halo_mat": hm, "ring": ring,
 		"available": true, "respawnAt": 0.0, "phase": randf() * 6, "color": color, "s": 1.0}
+
+
+## Anything whose floor came down falls to whatever is below it.
+func settle(phys: Phys) -> void:
+	for it in items:
+		var at: Vector3 = it.pos
+		var d := phys.ray_dist(at + Vector3(0, 0.6, 0), Vector3.DOWN, 40.0)
+		if d != INF and d > 1.6:
+			it.pos = Vector3(at.x, at.y + 0.6 - d, at.z)
+			(it.group as Node3D).position = it.pos
 
 
 func reset() -> void:
 	for it in items:
+		it.pos = it.home
+		(it.group as Node3D).position = it.home
 		it.available = true
 		it.group.visible = true
 		it.s = 1.0

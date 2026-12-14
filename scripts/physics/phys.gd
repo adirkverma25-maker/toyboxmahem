@@ -108,6 +108,13 @@ func convex(points: Array, mat: String) -> CollisionShape3D:
 
 ## Ramp built from a rotated box from `from` (low end, top-surface point) to `to` (high end).
 func ramp(from: Vector3, to: Vector3, width: float, mat: String, thickness := 0.4) -> Dictionary:
+	var f := ramp_frame(from, to, width, thickness)
+	f.collider = box(f.center, Vector3(width / 2.0, thickness / 2.0, f.length / 2.0), mat, f.basis)
+	return f
+
+
+## Where a ramp() slab sits: {center, basis, length}.
+func ramp_frame(from: Vector3, to: Vector3, _width: float, thickness := 0.4) -> Dictionary:
 	var dir := to - from
 	var length := dir.length()
 	var mid := (from + to) * 0.5
@@ -116,8 +123,7 @@ func ramp(from: Vector3, to: Vector3, width: float, mat: String, thickness := 0.
 	var q := U.euler(pitch, yaw, 0, "YXZ")
 	var up := q * Vector3.UP
 	mid += up * (-thickness / 2.0)
-	var c := box(mid, Vector3(width / 2.0, thickness / 2.0, length / 2.0), mat, q)
-	return {"collider": c, "center": mid, "basis": q, "length": length}
+	return {"center": mid, "basis": q, "length": length}
 
 
 ## Moving obstacle (rc cars, elevators): an AnimatableBody3D we move by setting its transform.

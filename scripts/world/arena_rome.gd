@@ -431,21 +431,28 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 			"stair": timber, "tread": M.bed_wood,
 		}
 		ArenaToyCity._building(B, root, d, key, lights)
+		B.begin(key, d.roof)
 		_eaves(B, d, tiles)
+		B.end()
 	# insula balconies and window shutters (south-west insula, street side)
 	var isw: Dictionary = BUILDINGS.insula_sw
 	for y in [6.4, 9.6, 12.8]:
+		B.begin("insula_sw", y)
 		B.box([isw.x0 + 2.0, y - 0.18, isw.z1], [isw.x1 - 2.0, y, isw.z1 + 1.2], timber, "wood")
 		B.box([isw.x0 + 2.0, y, isw.z1 + 1.1], [isw.x1 - 2.0, y + 0.85, isw.z1 + 1.2], timber, "")
+		B.end()
 	# shop counters in the insulae arcades (tabernae)
 	for c in [[-17.6, -22.5], [-17.6, -16.0]]:
 		B.breakable_box([c[0] - 0.4, 0, c[1] - 1.2], [c[0] + 0.4, 1.0, c[1] + 1.2], timber, "soft", "tabernae", "wood", {"round": 0.05})
 	# basilica: marble columns along its arcade and a sign
 	var bb: Dictionary = BUILDINGS.basilica
-	root.add_child(Geo.plane(8, 1.2).mesh_instance(sign_mat("BASILICA", "#efe4cf", "#7a5c2e"), Vector3(bb.x0 - 0.13, 4.6, 0), Basis(Vector3.UP, -PI / 2)))
+	var bs := Geo.plane(8, 1.2).mesh_instance(sign_mat("BASILICA", "#efe4cf", "#7a5c2e"), Vector3(bb.x0 - 0.13, 4.6, 0), Basis(Vector3.UP, -PI / 2))
+	root.add_child(bs)
+	B.attach(bs, "basilica")
 	# baths: a dome on the roof (solid drum + dome you can stand on)
 	var bt: Dictionary = BUILDINGS.baths
 	var dc := Vector3(20.0, bt.roof, -18.2)
+	B.begin("baths", bt.roof)
 	B.cyl([dc.x, dc.y, dc.z], 2.2, 1.2, Real.mat("plastered_wall", {"grey": true, "tint": bt.wall, "scale": 3.0, "vc": true}), "plastic", 24)
 	B.geo(Geo.sphere(2.2, 24, 12, 0, TAU, 0, PI / 2), Real.mat("metal_plate", {"grey": true, "tint": "#8fb3a3", "metal": 0.7, "rough": 0.5, "scale": 2.0}), [dc.x, dc.y + 1.2, dc.z])
 	var dome_pts := []
@@ -455,7 +462,10 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 			dome_pts.append(Vector3(dc.x + cos(a) * ring[0], dc.y + 1.2 + ring[1], dc.z + sin(a) * ring[0]))
 	dome_pts.append(Vector3(dc.x, dc.y + 3.4, dc.z))
 	phys.convex(dome_pts, "metal")
-	root.add_child(Geo.plane(6, 1.1).mesh_instance(sign_mat("THERMAE", "#d9a07a", "#fff3e0"), Vector3((bt.x0 + bt.x1) / 2.0 + 2.0, 4.6, bt.z1 + 0.13), Basis()))
+	B.end()
+	var ts := Geo.plane(6, 1.1).mesh_instance(sign_mat("THERMAE", "#d9a07a", "#fff3e0"), Vector3((bt.x0 + bt.x1) / 2.0 + 2.0, 4.6, bt.z1 + 0.13), Basis())
+	root.add_child(ts)
+	B.attach(ts, "baths")
 
 	# ---------------------------------------------------------------- COLOSSEUM (south-east)
 	var cc := COLOSSEUM

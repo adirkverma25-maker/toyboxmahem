@@ -234,13 +234,16 @@ static func _floor(B: Builder, mn: Array, mx: Array, keep: Array, hole: Array, m
 	var kz0: float = clampf(keep[1], mn[2], mx[2])
 	var kx1: float = clampf(keep[2], mn[0], mx[0])
 	var kz1: float = clampf(keep[3], mn[2], mx[2])
+	B.part["walk"] = true
 	_slab_with_hole(B, [kx0, mn[1], kz0], [kx1, mx[1], kz1], hole, mat, "wood", opts)
+	B.part.erase("walk")
 	var rects := [
 		[mn[0], mn[2], mx[0], kz0], [mn[0], kz1, mx[0], mx[2]],  # full-width bands either side of the strip
 		[mn[0], kz0, kx0, kz1], [kx1, kz0, mx[0], kz1],  # beside it
 	]
 	var po := opts.duplicate()
 	po.uv_origin = [mn[0], mn[1], mn[2]]
+	po.merge(_tag(B))
 	for r in rects:
 		if r[2] - r[0] < 0.05 or r[3] - r[1] < 0.05:
 			continue
@@ -249,6 +252,34 @@ static func _floor(B: Builder, mn: Array, mx: Array, keep: Array, hole: Array, m
 		for i in xs.size() - 1:
 			for k in zs.size() - 1:
 				B.breakable_box([xs[i], mn[1], zs[k]], [xs[i + 1], mx[1], zs[k + 1]], mat, "floor", group, "wood", po)
+
+
+## The building tags of the part being built, for pieces added straight with breakable_box.
+static func _tag(B: Builder) -> Dictionary:
+	if B.part.is_empty():
+		return {}
+	return {"struct": B.part.struct, "level": B.part.level}
+
+
+## A walkable roof slab with its hatch, cut into panels that can be blown open.
+static func _roof(B: Builder, mn: Array, mx: Array, hole: Array, mat: Material, group: String) -> void:
+	if B.destruction == null:
+		_slab_with_hole(B, mn, mx, hole, mat, "wood")
+		return
+	var opts := _tag(B)
+	opts.uv_origin = [mn[0], mn[1], mn[2]]
+	var hx0: float = maxf(hole[0], mn[0])
+	var hz0: float = maxf(hole[1], mn[2])
+	var hx1: float = minf(hole[2], mx[0])
+	var hz1: float = minf(hole[3], mx[2])
+	for r in [[mn[0], mn[2], mx[0], hz0], [mn[0], hz1, mx[0], mx[2]], [mn[0], hz0, hx0, hz1], [hx1, hz0, mx[0], hz1]]:
+		if r[2] - r[0] < 0.05 or r[3] - r[1] < 0.05:
+			continue
+		var xs := _cuts(r[0], r[2])
+		var zs := _cuts(r[1], r[3])
+		for i in xs.size() - 1:
+			for k in zs.size() - 1:
+				B.breakable_box([xs[i], mn[1], zs[k]], [xs[i + 1], mx[1], zs[k + 1]], mat, "floor", group, "wood", opts)
 
 
 ## Panel edges between a and b: the floor grid lines, skipping any that would leave a sliver under 0.7 m.
@@ -291,6 +322,9 @@ static func _wall(B: Builder, axis: String, a0: float, a1: float, c0: float, c1:
 			cc0 = mid - 0.03
 			cc1 = mid + 0.03
 		var opts := {"uv_origin": origin2, "rests": rests}
+		opts.merge(_tag(B))
+		if cls == "hard" and not rests and yb - ya >= (y1 - y0) - 0.05:
+			opts.bear = q1 - q0  # a full-height panel or jamb holds up what's above
 		if axis == "x":
 			B.breakable_box([q0, ya, cc0], [q1, yb, cc1], m, cls, group, "glass" if cls == "glass" else "wood", opts)
 		else:
@@ -298,10 +332,13 @@ static func _wall(B: Builder, axis: String, a0: float, a1: float, c0: float, c1:
 	var solid := func(p0: float, p1: float, ya: float, yb: float) -> void:
 		if p1 - p0 < 0.05 or yb - ya < 0.05:
 			return
+		if not B.part.is_empty() and yb - ya >= (y1 - y0) - 0.05:
+			B.part["bear"] = p1 - p0  # corner posts
 		if axis == "x":
 			B.box([p0, ya, c0], [p1, yb, c1], mat, "wood", {"tile": 1.0 / 3})
 		else:
 			B.box([c0, ya, p0], [c1, yb, p1], mat, "wood", {"tile": 1.0 / 3})
+		B.part.erase("bear")
 	var origin := [a0, y0, c0] if axis == "x" else [c0, y0, a0]
 	var box := func(p0: float, p1: float, ya: float, yb: float) -> void:
 		if p1 - p0 < 0.05 or yb - ya < 0.05:
@@ -398,6 +435,9 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 	for k in range(1, n_up):
 		levels.append(GF + k * h)
 	levels.append(R)
+	# every part belongs to a storey: lose half of one storey's wall and all above it comes down
+	var part := func(level: int, group: String) -> void:
+		B.part = {"struct": key, "level": level, "group": "%s-%s" % [key, group]}
 	# ---- staircase: lane A against the wall, lane B beside it; flights alternate lanes and direction
 	var st: Dictionary = d.stairs
 	var sa: float = st.a
@@ -426,7 +466,14 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 		var cm: float = (c[0] + c[1]) / 2.0
 		var from := [f.p0, f.y0, cm] if st.axis == "x" else [cm, f.y0, f.p0]
 		var to := [f.p1, f.y1, cm] if st.axis == "x" else [cm, f.y1, f.p1]
+		var lv: int = levels.find(f.y0)
+		# the ground flight stands on the ground; upper flights go with the storey under them
+		part.call(lv, "st%d" % lv)
+		B.part["walk"] = true
+		B.part["stair"] = true
 		var r := B.slab(from, to, LANE, 0.25, stair_m, "wood")
+		B.part.erase("walk")
+		B.part.erase("stair")
 		# treads (visual) and a handrail on the side away from the wall
 		var vf := Builder.v(from)
 		var vt := Builder.v(to)
@@ -449,10 +496,12 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 	for dd in d.doors:
 		doors[dd[0]].append([dd[1], dd[2], dd[3]])
 	var gg := key + "-g"
+	part.call(0, "g0")
 	_wall(B, "x", gx0, gx1, gz0, gz0 + WT, 0, GF, doors.n, shop, trim, gg, "shop")
 	_wall(B, "x", gx0, gx1, gz1 - WT, gz1, 0, GF, doors.s, shop, trim, gg, "shop")
 	_wall(B, "z", gz0 + WT, gz1 - WT, gx0, gx0 + WT, 0, GF, doors.w, shop, trim, gg, "shop")
 	_wall(B, "z", gz0 + WT, gz1 - WT, gx1 - WT, gx1, 0, GF, doors.e, shop, trim, gg, "shop")
+	B.part = {}
 	B.box([gx0 + WT, 0, gz0 + WT], [gx1 - WT, 0.03, gz1 - WT], floor_m, "", {"tile": 1.0 / 6, "cast": false})
 	# ---- upper walls (full footprint, painted windows inside and out)
 	# one band per storey, so a blast takes out a panel of one floor
@@ -460,6 +509,7 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 		var b0: float = levels[k]
 		var b1: float = levels[k + 1] if k + 2 < levels.size() else R - SL
 		var sg := "%s-s%d" % [key, k]
+		part.call(k, "t%d" % k)
 		_wall(B, "x", x0, x1, z0, z0 + WT, b0, b1, [], wall, trim, sg, "home")
 		_wall(B, "x", x0, x1, z1 - WT, z1, b0, b1, [], wall, trim, sg, "home")
 		_wall(B, "z", z0 + WT, z1 - WT, x0, x0 + WT, b0, b1, [], wall, trim, sg, "home")
@@ -475,8 +525,9 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 	for j in range(1, levels.size()):
 		var y: float = levels[j]
 		var hole: Array = hole_of.call(flights[j - 1])
+		part.call(j, "d%d" % j)
 		if j == levels.size() - 1:
-			_slab_with_hole(B, [x0 - 0.25, y - SL, z0 - 0.25], [x1 + 0.25, y, z1 + 0.25], hole, roof_m, "wood")
+			_roof(B, [x0 - 0.25, y - SL, z0 - 0.25], [x1 + 0.25, y, z1 + 0.25], hole, roof_m, key + "-roof")
 			var hm := Mats.plastic("#ffd23f", {"rough": 0.4})
 			B.box([hole[0] - 0.1, y, hole[1] - 0.1], [hole[2] + 0.1, y + 0.12, hole[1]], hm, "")
 			B.box([hole[0] - 0.1, y, hole[3]], [hole[2] + 0.1, y + 0.12, hole[3] + 0.1], hm, "")
@@ -486,11 +537,14 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 			_floor(B, [x0 + WT, y - SL, z0 + WT], [x1 - WT, y, z1 - WT], keep, hole, floor_m, "%s-fl%d" % [key, j], {"tile": 1.0 / 6})
 			if j == 1:
 				# the arcade's ceiling strip along the outer edge
+				B.part["walk"] = true
 				match d.arcade:
 					"n": B.box([x0, y - SL, z0], [x1, y, z0 + WT], trim, "wood")
 					"s": B.box([x0, y - SL, z1 - WT], [x1, y, z1], trim, "wood")
 					"w": B.box([x0, y - SL, z0], [x0 + WT, y, z1], trim, "wood")
 					"e": B.box([x1 - WT, y - SL, z0], [x1, y, z1], trim, "wood")
+				B.part.erase("walk")
+	B.part = {}
 	# ---- furniture on the upper storeys (cover), against the wall opposite the staircase
 	var furn_cols := [d.trim, "#6c757d", "#e9c46a", "#2a9d8f"]
 	var stairs_low: bool = sa < (((z0 + z1) / 2) if st.axis == "x" else ((x0 + x1) / 2))
@@ -501,11 +555,11 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 			if st.axis == "x":
 				var fx: float = lerpf(x0 + WT, x1 - WT, fr)
 				var fz: float = (z1 - WT - 1.0) if stairs_low else (z0 + WT + 1.0)
-				B.breakable_box([fx - 1.1, y, fz - 0.5], [fx + 1.1, y + 1.1, fz + 0.5], fm, "soft", key + "-f", "wood", {"round": 0.08, "rests": true})
+				B.breakable_box([fx - 1.1, y, fz - 0.5], [fx + 1.1, y + 1.1, fz + 0.5], fm, "soft", key + "-f", "wood", {"round": 0.08, "rests": true, "struct": key, "level": j})
 			else:
 				var fz2: float = lerpf(z0 + WT, z1 - WT, fr)
 				var fx2: float = (x1 - WT - 1.0) if stairs_low else (x0 + WT + 1.0)
-				B.breakable_box([fx2 - 0.5, y, fz2 - 1.1], [fx2 + 0.5, y + 1.1, fz2 + 1.1], fm, "soft", key + "-f", "wood", {"round": 0.08, "rests": true})
+				B.breakable_box([fx2 - 0.5, y, fz2 - 1.1], [fx2 + 0.5, y + 1.1, fz2 + 1.1], fm, "soft", key + "-f", "wood", {"round": 0.08, "rests": true, "struct": key, "level": j})
 	# ---- arcade columns along the open edge
 	var cols := []
 	match d.arcade:
@@ -523,7 +577,9 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 				cols.append([cx, z])
 				z += 3.0
 			cols.append([cx, z1 - 0.45])
+	part.call(0, "col")
 	for c in cols:
+		B.part["bear"] = 1.2
 		B.box([c[0] - 0.4, 0, c[1] - 0.4], [c[0] + 0.4, GF - SL, c[1] + 0.4], trim, "wood", {"round": 0.08})
 	# ---- exterior trim: floor bands and the cornice, as strips round the outside only
 	var band := func(y0: float, y1: float, out: float) -> void:
@@ -531,9 +587,15 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 		B.box([x0 - out, y0, z1], [x1 + out, y1, z1 + out], trim, "")
 		B.box([x0 - out, y0, z0], [x0, y1, z1], trim, "")
 		B.box([x1, y0, z0], [x1 + out, y1, z1], trim, "")
+	B.part = {}
 	for j in range(1, levels.size() - 1):
+		part.call(j, "band%d" % j)
 		band.call(levels[j] - 0.15, levels[j] + 0.15, 0.12)
+	part.call(levels.size() - 1, "cornice")
 	band.call(R - 0.45, R - 0.25, 0.35)
+	B.part = {}
+	if B.destruction:
+		B.destruction.structs[key].levels = levels
 	# ---- interior light (no shadows; it reaches every storey)
 	lights.append(ArenaBedroom.omni(root, "#ffe9c4", 9, maxf(x1 - x0, z1 - z0) + R, 1.3, Vector3((x0 + x1) / 2, R * 0.5, (z0 + z1) / 2)))
 
@@ -661,6 +723,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	# town hall: front steps, a clock gable and a flagpole on the roof
 	for i in 3:
 		B.box([-6.5 + i * 0.4, 0, tb.z1 + 1.4 - i * 0.45], [6.5 - i * 0.4, 0.22 * (i + 1), tb.z1 + 1.85 - i * 0.45 + 0.45], stone, "plastic")
+	B.begin("townhall", tb.roof)
 	B.box([-3.5, tb.roof, -25.2], [3.5, tb.roof + 3.0, -24.2], Mats.plastic(tb.wall, {"rough": 0.6}), "wood")
 	B.geo(Geo.cylinder(1.2, 1.2, 0.2, 24), white, [0, tb.roof + 1.6, -24.05], E(PI / 2, 0, 0))
 	B.geo(Geo.box(0.12, 0.9, 0.05), Mats.plastic("#1d1d1f"), [0, tb.roof + 1.85, -23.92], Basis(), null, false)
@@ -668,38 +731,55 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	B.cyl([7.5, tb.roof, -23.5], 0.1, 5, pole, "", 8)
 	B.geo(Geo.box(2.2, 1.3, 0.05), red, [6.3, tb.roof + 4.3, -23.5], Basis(), null, false)
 	var th_sign := sign_mat("TOWN HALL", "#b5651d", "#fff3e0")
-	root.add_child(Geo.plane(8, 1.5).mesh_instance(th_sign, Vector3(0, 6.1, tb.z1 + 0.13), Basis()))
+	var th := Geo.plane(8, 1.5).mesh_instance(th_sign, Vector3(0, 6.1, tb.z1 + 0.13), Basis())
+	root.add_child(th)
+	B.attach(th, "townhall")
 	_ac_unit(B, [-7.5, tb.roof, -18.8], 0)
 	_ac_unit(B, [4.5, tb.roof, -16.6], PI / 2)
+	B.end()
 	# department store: rooftop billboard (cover) and a sign over the arcade
 	var sb: Dictionary = BUILDINGS.store
+	B.begin("store", sb.roof)
 	B.box([23.2, sb.roof, -6.5], [23.6, sb.roof + 3.4, -0.8], white, "wood")
-	root.add_child(Geo.plane(5.6, 3.0).mesh_instance(sign_mat("TOY STORE", "#ffd23f", "#e63946"), Vector3(23.15, sb.roof + 1.9, -3.65), Basis(Vector3.UP, -PI / 2)))
-	root.add_child(Geo.plane(8, 1.5).mesh_instance(sign_mat("DEPARTMENT STORE", "#e86a5c", "#fff3e0"), Vector3(sb.x0 - 0.13, 6.1, 0), Basis(Vector3.UP, -PI / 2)))
+	for sg in [[Geo.plane(5.6, 3.0), sign_mat("TOY STORE", "#ffd23f", "#e63946"), Vector3(23.15, sb.roof + 1.9, -3.65)], [Geo.plane(8, 1.5), sign_mat("DEPARTMENT STORE", "#e86a5c", "#fff3e0"), Vector3(sb.x0 - 0.13, 6.1, 0)]]:
+		var m: MeshInstance3D = sg[0].mesh_instance(sg[1], sg[2], Basis(Vector3.UP, -PI / 2))
+		root.add_child(m)
+		B.attach(m, "store")
 	_ac_unit(B, [17, sb.roof, -1.5], 0)
 	_ac_unit(B, [20.5, sb.roof, 3.5], PI / 2)
+	B.end()
 	# apartments: water tank on stilts, washing lines, balconies
 	var ab: Dictionary = BUILDINGS.apartments
+	B.begin("apartments", ab.roof)
 	for p in [[-19.6, 20.5], [-17.4, 20.5], [-19.6, 22.5], [-17.4, 22.5]]:
 		B.box([p[0] - 0.15, ab.roof, p[1] - 0.15], [p[0] + 0.15, ab.roof + 1.6, p[1] + 0.15], pole, "metal")
 	B.cyl([-18.5, ab.roof + 1.6, 21.5], 1.5, 2.4, Mats.plastic("#adb5bd", {"rough": 0.5}), "metal", 18)
 	B.geo(Geo.cone(1.6, 0.8, 18), Mats.plastic("#6c757d"), [-18.5, ab.roof + 4.4, 21.5])
 	for y in [6.6, 9.6, 12.6]:
+		B.begin("apartments", y)
 		B.box([ab.x0 + 2.5, y - 0.15, ab.z1], [ab.x1 - 2.5, y, ab.z1 + 1.2], Mats.plastic(ab.trim), "plastic")
 		B.box([ab.x0 + 2.5, y, ab.z1 + 1.1], [ab.x1 - 2.5, y + 0.8, ab.z1 + 1.2], pole, "")
+	B.begin("apartments", ab.roof)
 	_ac_unit(B, [-23.5, ab.roof, 14.2], 0)
+	B.end()
 	# fire station: hose tower, big door frames on the open (east) side, a fire engine inside
 	var fb: Dictionary = BUILDINGS.firestation
+	B.begin("firestation", fb.roof)
 	B.box([-25, fb.roof, -10], [-22, 12, -7], Real.mat("plastered_wall", {"grey": true, "tint": fb.wall, "scale": 3.0, "vc": true}), "wood")
 	B.box([-25.2, 12, -10.2], [-21.8, 12.4, -6.8], Real.mat("tarred_gravel", {"scale": 4.0}), "wood")
-	root.add_child(Geo.plane(7, 1.3).mesh_instance(sign_mat("FIRE STATION", "#f8f9fa", "#d62828"), Vector3(fb.x1 + 0.13, 4.9, -4), Basis(Vector3.UP, PI / 2)))
+	var fs := Geo.plane(7, 1.3).mesh_instance(sign_mat("FIRE STATION", "#f8f9fa", "#d62828"), Vector3(fb.x1 + 0.13, 4.9, -4), Basis(Vector3.UP, PI / 2))
+	root.add_child(fs)
+	B.attach(fs, "firestation")
+	B.end()
 	# fire engine (cover in the garage)
 	B.box([-20.5, 0.4, -7.5], [-16.3, 2.4, -5.2], red, "plastic", {"round": 0.2})
 	B.box([-17.6, 2.4, -7.3], [-16.3, 3.3, -5.4], red, "plastic", {"round": 0.2})
 	B.box([-20.3, 2.4, -6.9], [-17.8, 2.6, -5.8], Mats.metal("#ced4da"), "")
 	for w in [[-19.6, -7.6], [-19.6, -5.1], [-17.0, -7.6], [-17.0, -5.1]]:
 		B.geo(Geo.cylinder(0.45, 0.45, 0.3, 14), Mats.rubber("#1d1d1d"), [w[0], 0.45, w[1]], E(PI / 2, 0, 0))
+	B.begin("firestation", fb.roof)
 	_ac_unit(B, [-17.5, fb.roof, -8.5], 0)
+	B.end()
 	# hotel: striped awning over the arcade and a roof sign
 	var hb: Dictionary = BUILDINGS.hotel
 	var stripe_t := Tex.make("toycity:awning", 64, 64, func(ci: CanvasItem):
@@ -708,10 +788,16 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	, {"placeholder": Color("#7b2cbf")})
 	var awning := Mats.textured(stripe_t, 0.6)
 	awning.uv1_scale = Vector3(6, 1, 1)
+	B.begin("hotel", 3.9)
 	B.obox([(hb.x0 + hb.x1) / 2, 3.9, hb.z0 - 0.7], [hb.x1 - hb.x0, 0.12, 1.8], E(-0.25, 0, 0), awning, "")
+	B.begin("hotel", hb.roof)
 	B.box([23.4, hb.roof, 15.0], [23.8, hb.roof + 2.6, 21.0], white, "wood")
-	root.add_child(Geo.plane(5.8, 2.2).mesh_instance(sign_mat("HOTEL", "#7b2cbf", "#ffd23f"), Vector3(23.85, hb.roof + 1.4, 18.0), Basis(Vector3.UP, PI / 2)))
+	B.begin("hotel", hb.roof)
+	var ho := Geo.plane(5.8, 2.2).mesh_instance(sign_mat("HOTEL", "#7b2cbf", "#ffd23f"), Vector3(23.85, hb.roof + 1.4, 18.0), Basis(Vector3.UP, PI / 2))
+	root.add_child(ho)
+	B.attach(ho, "hotel")
 	_ac_unit(B, [21.8, hb.roof, 16.6], 0)
+	B.end()
 
 	# ---------------------------------------------------------------- PLAZA + FOUNTAIN (centre)
 	B.cyl([0, 0, 0], 3.3, 0.8, stone, "plastic", 32)

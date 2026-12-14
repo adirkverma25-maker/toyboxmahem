@@ -22,7 +22,7 @@ static func run(g) -> void:
 	var D: Destruction = g.destruction
 	var nav: NavGraph = g.nav
 	var bad := 0
-	var count := {"glass": 0, "soft": 0, "hard": 0, "floor": 0}
+	var count := {"glass": 0, "soft": 0, "hard": 0, "floor": 0, "struct": 0, "decor": 0}
 	for p in D.pieces:
 		count[p.cls] += 1
 	print("[destruct] pieces: %s" % str(count))
@@ -41,7 +41,8 @@ static func run(g) -> void:
 		spots.append(["zip end", z.b])
 	for sp in spots:
 		var h: Dictionary = g.phys.raycast(sp[1] + Vector3(0, 2.5, 0), Vector3.DOWN, 5.0)
-		if not h.is_empty() and D.piece_of(h.collider) >= 0:
+		# building roofs can come down now (their pads and ziplines go with them); loose props still mustn't
+		if not h.is_empty() and D.piece_of(h.collider) >= 0 and D.pieces[D.piece_of(h.collider)].struct == "":
 			print("[destruct] FAIL: %s at %s stands on breakable piece %d" % [sp[0], sp[1], D.piece_of(h.collider)])
 			bad += 1
 
@@ -194,8 +195,90 @@ static func run(g) -> void:
 		print("[destruct] glass broke on one pistol shot: %s" % (shot_id >= 0 and D.is_broken(shot_id)))
 		if shot_id < 0 or not D.is_broken(shot_id):
 			bad += 1
+	if not D.structs.is_empty():
+		bad += await _collapse_test(g, shots)
 	print("[destruct] %d failures" % bad)
 	tree.quit(bad)
+
+
+## Take out the ground wall of the tallest building: everything above comes down, pads / zips / nodes up
+## there go with it, and nothing breaks.
+static func _collapse_test(g, shots: String) -> int:
+	var tree: SceneTree = g.get_tree()
+	var D: Destruction = g.destruction
+	var nav: NavGraph = g.nav
+	D.reset()
+	var key := ""
+	var top := 0.0
+	for k in D.structs:
+		for id in D.structs[k].ids:
+			if D.pieces[id].mx.y > top:
+				top = D.pieces[id].mx.y
+				key = k
+	var st: Dictionary = D.structs[key]
+	var box := AABB(D.pieces[st.ids[0]].mn, Vector3.ZERO)
+	for id in st.ids:
+		box = box.expand(D.pieces[id].mn).expand(D.pieces[id].mx)
+	var above := 0
+	for id in st.ids:
+		above += 1 if D.pieces[id].level > 0 else 0
+	var bearing := []
+	for id in st.ids:
+		if D.pieces[id].level == 0 and D.pieces[id].bear > 0:
+			bearing.append(id)
+	print("[destruct] collapse: %s, %d parts (%d above the ground storey), %d load-bearing below" % [key, st.ids.size(), above, bearing.size()])
+	var c := box.get_center()
+	var cam: Camera3D = null
+	if shots != "":
+		cam = Camera3D.new()
+		g.r.world.add_child(cam)
+		cam.fov = 60
+		var off := Vector3(-signf(c.x) if absf(c.x) > 4 else 1.0, 0, -signf(c.z) if absf(c.z) > 4 else 1.0).normalized()
+		cam.position = c + off * (maxf(box.size.x, box.size.z) + top) + Vector3(0, top * 0.55, 0)
+		cam.look_at(Vector3(c.x, box.position.y + box.size.y * 0.3, c.z))
+		cam.current = true
+		for i in 5:
+			await tree.process_frame
+		g._shot(shots.path_join("collapse_0_before.png"))
+	var broke := 0
+	for id in bearing:
+		if D.structs[key].fallen < 999:
+			break
+		D.break_piece(id, Vector3.ZERO)
+		broke += 1
+	var left := 0
+	for id in st.ids:
+		left += 1 if D.pieces[id].level > 0 and not D.pieces[id].broken else 0
+	var bad := 0
+	print("[destruct] collapse: gave way after %d of %d, %d parts above still standing" % [broke, bearing.size(), left])
+	if left > 0 or broke >= bearing.size():
+		print("[destruct] FAIL: upper storeys should fall once half the wall is gone")
+		bad += 1
+	var stuck := 0
+	for n in nav.nodes:
+		var u: int = n.get("under", -1)
+		if u >= 0 and D.pieces[u].struct == key and D.pieces[u].level > 0 and nav.node_open(n.id):
+			stuck += 1
+	if stuck > 0:
+		print("[destruct] FAIL: %d nav nodes still open on the fallen floors" % stuck)
+		bad += 1
+	var t := 0.0
+	var mid := false
+	while t < 3.5:
+		await tree.process_frame
+		t += g.get_process_delta_time()
+		if shots != "" and not mid and t > 0.45:
+			mid = true
+			g._shot(shots.path_join("collapse_1_falling.png"))
+	if shots != "":
+		g._shot(shots.path_join("collapse_2_after.png"))
+		cam.queue_free()
+	D.reset()
+	for i in 3:
+		await tree.process_frame
+	if D.structs[key].fallen != 999:
+		bad += 1
+	return bad
 
 
 static func _floor_test(g, shots: String) -> int:
@@ -211,7 +294,7 @@ static func _floor_test(g, shots: String) -> int:
 			continue
 		for l in a.links:
 			var nd = l.get("needs")
-			if nd == null or nd.size() != 1 or D.is_broken(nd[0]):
+			if nd == null or nd.size() != 1 or D.is_broken(nd[0]) or not String(D.pieces[nd[0]].group).contains("-fl") or (D.pieces[nd[0]].mx.x - D.pieces[nd[0]].mn.x) * (D.pieces[nd[0]].mx.z - D.pieces[nd[0]].mn.z) < 3.0:
 				continue
 			if not nav.node_open(l.to):
 				continue

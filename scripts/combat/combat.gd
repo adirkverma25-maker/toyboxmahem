@@ -388,7 +388,7 @@ func _hit_piece(world: Dictionary, dmg: float) -> void:
 
 ## Damage a piece the way the current shot's authority allows: replays only show chips, a guest's own hits are
 ## claimed (the host decides), everything else is applied here.
-func _piece_hit(id: int, dmg: float, kind: String, point: Vector3, normal: Vector3) -> void:
+func _piece_hit(id: int, dmg: float, kind: String, point: Vector3, normal: Vector3, by: Actor = null) -> void:
 	match _auth:
 		"visual":
 			destruction.hit_fx(id, point, normal)
@@ -397,6 +397,7 @@ func _piece_hit(id: int, dmg: float, kind: String, point: Vector3, normal: Vecto
 			if on_piece_claim.is_valid():
 				on_piece_claim.call(id, dmg, kind)
 		_:
+			destruction.last_by = by
 			destruction.damage(id, dmg, kind, point, normal)
 
 
@@ -701,7 +702,7 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 		bricks.blast(center, ex.radius, 3.2)
 	if destruction:
 		for e in destruction.blast_hits(center, ex.radius, ex.get("pieceDamage", ex.maxDamage * BLAST_STRUCT) * p.power):
-			_piece_hit(e.id, e.dmg, "blast", e.point, e.normal)
+			_piece_hit(e.id, e.dmg, "blast", e.point, e.normal, p.shooter)
 	var shooter: Actor = p.shooter
 	for a in actors.call():
 		if not a.alive or a == direct:

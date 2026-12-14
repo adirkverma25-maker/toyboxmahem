@@ -270,8 +270,10 @@ func _prewarm() -> void:
 	for m in ["plastic", "wood", "fabric", "carpet", "metal", "cardboard", "glass"]:
 		impact(m, o)
 		footstep(m, o)
-	for c in ["glass", "soft", "hard", "floor"]:
+	for c in ["glass", "soft", "hard", "floor", "struct"]:
 		break_piece(c, o)
+	collapse(o)
+	collapse_land(o)
 	hitmarker(false, false)
 	hitmarker(true, false)
 	hitmarker(false, true)
@@ -520,7 +522,7 @@ static func _r_break(cls: String) -> Array:
 			o.append(_N("pink", "bandpass", 700 * p, 1.2, 0, _E(0.001, 0.18, 0.9)))
 			o.append(_T("sine", 220 * p, 90, 0, 0.18, _E(0.002, 0.16, 0.7)))
 			o.append(_N("pink", "bandpass", 1600 * p, 2, 0.05, _E(0.001, 0.08, 0.4)))
-		"hard", "floor":
+		"hard", "floor", "struct", "decor":
 			if cls == "floor":
 				# a floor giving way: a deeper boom and a long rumble of planks and plaster coming down
 				o.append(_T("sine", 52 * p, 28, 0, 0.7, _E(0.004, 0.7, 1.0)))
@@ -781,6 +783,25 @@ func weapon_switch() -> void:
 # ------------------------------------------------------------------ impacts & bodies
 func break_piece(cls: String, pos: Vector3) -> void:
 	_play("break:" + cls, func(): return _r_break(cls), 0.9 if cls == "hard" or cls == "floor" else 0.7, pos, "SFX", 6)
+
+
+## A building starting to give way: timber cracking over a long rumble.
+func collapse(pos: Vector3) -> void:
+	_play("collapse", func():
+		var o := [_N("brown", "lowpass", 500, 0.8, 0, _E(0.15, 0.9, 1.8), 90), _T("sine", 70, 34, 0, 0.5, _E(0.1, 0.6, 1.6))]
+		for i in 26:
+			o.append(_C(randf() * 1.1, U.rand(700, 3200), U.rand(0.12, 0.45), U.rand(0.01, 0.04)))
+		return o, 1.2, pos, "SFX", 14)
+
+
+## ... and hitting the ground.
+func collapse_land(pos: Vector3) -> void:
+	_play("collapse:land", func():
+		var o := [_T("sine", 65, 24, 0, 1.0, _E(0.004, 0.9, 2.2)), _N("brown", "lowpass", 900, 0.7, 0, _E(0.004, 0.9, 2.4), 80),
+			_N("white", "bandpass", 1400, 0.8, 0, _E(0.02, 0.5, 1.1))]
+		for i in 30:
+			o.append(_C(0.05 + randf() * 1.3, U.rand(900, 4500), U.rand(0.08, 0.3), 0.012))
+		return o, 1.3, pos, "SFX", 16)
 
 
 func impact(mat: String, pos: Vector3, vol := 1.0) -> void:
