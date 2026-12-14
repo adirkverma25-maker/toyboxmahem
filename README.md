@@ -2,7 +2,7 @@
 
 # Toybox Mayhem
 
-A first-person arena shooter where living toys battle across a kid's bedroom, a tabletop Toy City, Restored Reels (a film studio's model of ancient Rome) and Brookhollow (a model valley with a cottage town, a brook, an old stone bridge and rocky tors on the hills). Play against bots, or online with up to 8 friends.
+A first-person arena shooter where living toys battle across a kid's bedroom, a tabletop Toy City, Restored Reels (a film studio's model of ancient Rome) and Brookhollow (a model valley with a cottage town, a brook, an old stone bridge and rocky tors on the hills). Play against bots, or online with up to 8 human players total.
 
 **[⬇ Download for Windows (ToyboxMayhem-Setup.exe)](https://github.com/adirkverma25-maker/toyboxmahem/releases/latest/download/ToyboxMayhem-Setup.exe)**
 
@@ -48,17 +48,28 @@ Up to 8 players per room. Everyone needs the same version of the game.
 
 ## Modes
 
+**Gem Run** pits four squads of three against each other. Pick **Play → Gem Run** to start. Online rooms fill the remaining seats with bots by default. Your host can change the bot count.
+
+1. Hold the yellow vault ring uncontested for three seconds. Touch the gem to carry it.
+2. Follow the bank marker. Use **Inspect** (default **T** or D-pad left) to pass the gem. Crouch and press Inspect to drop it. A popped carrier drops it automatically.
+3. Enter the bank ring to start a 30-second countdown. Rivals can steal control by holding it uncontested for 3.5 seconds. The countdown keeps running through a steal.
+4. The squad in control at zero earns $10,000 in match points. First to $20,000 wins. If the ten-minute clock expires during a deposit countdown, the bank finishes in overtime before scores are compared.
+
+[See the Gem Run playtest and screenshots](docs/codex/GEM_RUN.md).
+
 Walls, cover and glass can be shot and blown apart: blast your own way into a building. Every window breaks with one shot, and a frag grenade or explosive mine blows a hole in the wall it hits. The floors inside buildings break too: a frag or mine on the floor (or three swings of the pickaxe) opens a hole, and anyone standing on it drops to the storey below.
 
 ## Classes
 
-Pick a class in **Loadout**:
+Choose one weapon, one ability and two gadgets in **Loadout**. Switch with **1**, **2**, **3**, the mouse wheel, or **F** and **G** for the gadgets.
 
-- **Light:** 110 health and fast. Blasters: Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Plasti-9, Tumbleweed (a burst pistol: three shells of three bullets, loaded by hand), or the Toy Sword instead. Ability: Wind-Up Dash or Spring Hook. Gadget: Frag Grenade, Flashbang, Glitch Jug, Portal or Launch Pad.
-- **Medium:** 160 health. Blasters: Brickbreaker, Popcorn Popper, Jack-in-the-Blaster, Pebble Pinger (a quick slingshot), Starlight Zapper, Ranger (a five-shot revolver that spins round your finger after every shot: one headshot pops a Light, two pop anyone), or the Toy Spear instead. Ability: Mesh Shield (a hex-wire dome round you that keeps out shots from outside), Cloak, or Gravity Vortex (hold it to open a black hole where you aim that sucks in every enemy nearby and glitches them while they are caught, then let go to collapse it in a 90-damage burst). Gadget: Explosive Mine, Pyro Grenade, Turret or Health Infuser.
-- **Heavy:** 200 health, big and slow. Blasters: Foam Fury, Walloper, Crayon Cannon, Sizzler (a burning shotgun), Harpooner (a harpoon gun with no spread, even from the hip: 70 a hit, 140 to the head, and every hit reels the enemy 3.5 m toward you and glitches them for half a second), or the Toy Pickaxe instead. Ability (pick one): Winch Claw (a chain that hooks an enemy up to 20 m away, drags them right in front of you and stuns them for a second), Iron Hide (for 5 seconds every bullet, blast or swing that hits you bounces back and does its full damage to whoever sent it; you can't attack meanwhile) or Wrecking Rush (charge through walls, bowling over anyone in the way). Gadget: Pyro Mine, Glitch Mine, Sticky Bomb, Barricade or Remote Charge.
+| Class | HP | Weapons | Abilities |
+|---|---|---|---|
+| Light | 110 | Zip Pop, Starlight Zapper, Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Plasti-9, Tumbleweed, Toy Sword | Wind-Up Dash, Spring Hook, Rewind |
+| Medium | 160 | ATM, Brickbreaker, Popcorn Popper, Jack-in-the-Blaster, Ranger, Repeater, Toy Spear | Mesh Shield, Cloak, Gravity Vortex, Bounce Burst |
+| Heavy | 200 | Pebble Pinger, Foam Fury, Walloper, Crayon Cannon, Sizzler, Harpooner, Toy Pickaxe | Winch Claw, Iron Hide, Wrecking Rush |
 
-You carry one weapon, one ability and one gadget. Your weapon and gadget sit in two slots (bottom right): switch with **1** / **2**, the **mouse wheel** or **F** (gadget). With the gadget out, hold fire to aim and let go to throw.
+Zip Pop and ATM are free starters. The ATM delivers 19 damage per hit at 600 RPM with 30 rounds. Brickbreaker hits harder at 28 damage, with 420 RPM and 18 rounds. Players who already unlocked Starlight Zapper or Pebble Pinger keep them in their new classes.
 
 **Toy Pickaxe** (the Heavy's melee weapon): 60 a hit, breaks a wall in two hits.
 
