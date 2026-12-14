@@ -18,6 +18,7 @@ var top_row := HBoxContainer.new()
 var my_chip: Dictionary
 var lead_chip: Dictionary
 var third_chip: Dictionary
+var fourth_chip: Dictionary
 var timer_panel: PanelContainer
 var timer_label: Label
 var mini := PanelContainer.new()
@@ -166,6 +167,7 @@ func _build_panels() -> void:
 	my_chip = _chip()
 	lead_chip = _chip()
 	third_chip = _chip()
+	fourth_chip = _chip()
 	timer_panel = UI.panel(UI.slant(Color(UI.INK, 0.88), 0.2, 2, Color(1, 1, 1, 0.25), Vector4(20, 8, 20, 3)))
 	timer_label = _outline(UI.label("10:00", UI.DISPLAY, 32, UI.SUN, true))
 	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -173,6 +175,8 @@ func _build_panels() -> void:
 	timer_panel.add_child(timer_label)
 	timer_panel.pivot_offset = Vector2(52, 22)
 	top_row.add_child(my_chip.panel)
+	top_row.add_child(fourth_chip.panel)
+	fourth_chip.panel.visible = false
 	top_row.add_child(timer_panel)
 	top_row.add_child(lead_chip.panel)
 	top_row.add_child(third_chip.panel)
@@ -340,7 +344,7 @@ func _process(_dt: float) -> void:
 	# centered elements
 	var ps := panels.size
 	center.position = Vector2((ps.x - center.size.x) / 2, ps.y * 0.27)
-	announce_box.position = Vector2((ps.x - announce_box.size.x) / 2, ps.y * 0.16)
+	announce_box.position = Vector2((ps.x - announce_box.size.x) / 2, maxf(ps.y * 0.16, obj_status.size.y + 100 if obj_status.visible else 0))
 	announce_box.pivot_offset = announce_box.size / 2
 	countdown_label.position = Vector2((ps.x - countdown_label.size.x) / 2, ps.y * 0.4 - countdown_label.size.y / 2)
 	countdown_label.pivot_offset = countdown_label.size / 2
@@ -353,7 +357,7 @@ func _process(_dt: float) -> void:
 	board.position = ((ps - board.size) / 2).max(Vector2(0, 70))
 	board_dim.position = Vector2.ZERO
 	board_dim.size = ps
-	obj_status.position = Vector2((ps.x - obj_status.size.x) / 2, 92)
+	obj_status.position = Vector2((ps.x - obj_status.size.x) / 2, 94)
 
 
 func _pop(c: Control, from := 0.4, dur := 0.35) -> void:
@@ -371,9 +375,10 @@ func set_mode(m: Match) -> void:
 	conquest_mode = m.mode.id == "conquest"
 	last_mini = ""
 	last_obj = ""
-	obj_status.visible = m.mode.id == "takeover" or m.mode.id == "conquest"
+	obj_status.visible = m.mode.id in ["takeover", "conquest", "gemrun"]
 	third_chip.panel.visible = m.team_count() >= 3
-	for c in [my_chip, lead_chip, third_chip]:
+	fourth_chip.panel.visible = m.mode.id == "gemrun"
+	for c in [my_chip, lead_chip, third_chip, fourth_chip]:
 		c.meter.visible = teams_mode
 		var st: StyleBoxFlat = _dark(0.78, 4, Vector4(18, 6, 18, 6), 0.2)
 		if teams_mode:
@@ -678,6 +683,8 @@ static func _mini_tag(text: String, bg: Color, fg: Color) -> Control:
 static func goal_text(m: Match) -> String:
 	var tgt := m.kill_target()
 	match m.mode.id:
+		"gemrun":
+			return "First squad to $20,000"
 		"takeover":
 			return "Hold the toy box. First to %d" % tgt
 		"conquest":
@@ -883,7 +890,7 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 		prompt.reset_size()
 	# timer + scores
 	var t: float = m.mode.timeLimit if m.phase == "countdown" else m.time_left
-	timer_label.text = U.format_time(t)
+	timer_label.text = "OT" if m.gem and t <= 0 and m.phase == "playing" else U.format_time(t)
 	var training: bool = m.mode.get("training", false)
 	var tlow := t < 30 and m.phase == "playing" and not training
 	timer_label.add_theme_color_override("font_color", UI.PINK if tlow else UI.PAPER)
@@ -900,7 +907,9 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 		var chip := func(c: Dictionary, team: int) -> void:
 			var sc: float = m.team_scores[team]
 			c.big.text = str(floori(sc)) + ("/%d" % tgt if conq else "")
-			c.small.text = "Team " + Modes.TEAMS[team].name
+			if m.gem:
+				c.big.text = "$%dK" % int(sc / 1000)
+			c.small.text = ("YOU   " if m.gem and team == mine else "Team ") + Modes.TEAMS[team].name
 			c.meter.frac = minf(1, sc / tgt)
 			c.meter.fill_a = U.col(Modes.TEAMS[team].color)
 			c.meter.fill_b = c.meter.fill_a
@@ -911,6 +920,8 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 			chip.call(lead_chip, others[0])
 		if others.size() > 1:
 			chip.call(third_chip, others[1])
+		if m.gem:
+			chip.call(fourth_chip, others[2])
 		var mates := m.standings(actors.filter(func(x): return x.team == a.team))
 		var mk := ""
 		for x in mates:
@@ -1130,6 +1141,48 @@ func _update_obj_status(_now: float, a: Actor, m: Match) -> void:
 			var l := UI.label(state, UI.BODY, 14, UI.PAPER, true)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			obj_box.add_child(l)
+	elif m.gem:
+		var run := m.gem
+		var title := "OPEN THE VAULT"
+		var hint := "Stay inside the yellow ring for 3 seconds"
+		tc = "#ffd23f"
+		if run.stage == "loose":
+			title = "GRAB THE GEM"
+			hint = "Run over it to pick it up"
+		elif run.carrier:
+			var mine := run.carrier == a
+			title = "RUN TO THE BANK" if mine else ("ESCORT" if run.carrier.team == a.team else "INTERCEPT")
+			if mine:
+				hint = "%s  Throw    •    %s + %s  Drop" % [GInput.action_name("inspect"), GInput.action_name("crouch"), GInput.action_name("inspect")]
+			else:
+				hint = run.carrier.name + " has the gem"
+			tc = Modes.TEAMS[run.carrier.team].light
+		elif run.stage == "bank":
+			title = "%s   $10,000   %ds" % ["DEFEND" if run.owner == a.team else "STEAL", ceili(run.remaining)]
+			var deciding: bool = m.team_scores[run.owner] + GemRun.VALUE >= m.mode.scoreTarget
+			hint = Modes.TEAMS[run.owner].name + (" wins on payout" if deciding else " controls the bank")
+			tc = Modes.TEAMS[run.owner].light
+		if run.contested:
+			hint = "Contested   •   Clear the ring"
+		elif run.challenger >= 0:
+			var duration := GemRun.OPEN if run.stage == "vault" else GemRun.STEAL
+			hint = "%s   •   %d%%" % [Modes.TEAMS[run.challenger].name, floori(20 * run.progress / duration) * 5]
+		key = title + hint + tc
+		if run.stage == "bank" and run.remaining <= 5:
+			tc = "#ff6389"
+		if last_obj == key and obj_box.get_child_count() > 0:
+			var meter := obj_box.get_child(-1) as GemMeter
+			if meter:
+				meter.run = run
+				meter.queue_redraw()
+		build = func():
+			for label in [UI.label(title, UI.DISPLAY, 19, U.col(tc), true), UI.label(hint, UI.BODY, 14, UI.PAPER, true)]:
+				label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				obj_box.add_child(label)
+			var meter := GemMeter.new()
+			meter.run = run
+			meter.custom_minimum_size = Vector2(276, 10)
+			obj_box.add_child(meter)
 	elif m.hill != null and m.mode.id == "takeover":
 		var h = m.hill
 		var inside := m.in_hill(a)
@@ -1152,7 +1205,7 @@ func _update_obj_status(_now: float, a: Actor, m: Match) -> void:
 	for c in obj_box.get_children():
 		obj_box.remove_child(c)
 		c.queue_free()
-	var st := _dark(0.72, 14, Vector4(16, 6, 16, 5))
+	var st := _dark(0.9, 3, Vector4(22, 5, 22, 8), 0.14) if m.gem else _dark(0.72, 14, Vector4(16, 6, 16, 5))
 	st.border_width_bottom = 4
 	st.border_color = U.col(tc)
 	obj_status.add_theme_stylebox_override("panel", st)
@@ -1161,6 +1214,32 @@ func _update_obj_status(_now: float, a: Actor, m: Match) -> void:
 
 
 # ======================================================================== widgets
+## The bank clock stays visible while another squad is stealing.
+class GemMeter extends Control:
+	var run: GemRun
+
+	func _draw() -> void:
+		if not run:
+			return
+		var banked := run.stage == "bank"
+		var fraction := run.remaining / GemRun.PAYOUT if banked else run.progress / GemRun.OPEN
+		var team := run.owner if banked else run.challenger
+		var tint := U.col(Modes.TEAMS[team].light) if team >= 0 else UI.SUN
+		if banked and run.remaining <= 5:
+			tint = UI.PINK
+		if not banked and run.stage != "vault":
+			fraction = 1
+		var width := size.x / 30.0
+		for i in 30:
+			var rect := Rect2(i * width, 0, width - 2, 5)
+			draw_rect(rect, Color(UI.PAPER, 0.18))
+			rect.size.x *= clampf(fraction * 30 - i, 0, 1)
+			if rect.size.x > 0:
+				draw_rect(rect, tint)
+		if banked and run.challenger >= 0:
+			draw_rect(Rect2(0, 7, size.x * run.progress / GemRun.STEAL, 3), U.col(Modes.TEAMS[run.challenger].light))
+
+
 ## Health / shield / energy bar (styles.css .bar).
 class Bar extends Control:
 	var frac := 1.0
@@ -1463,6 +1542,12 @@ class Overlay extends Control:
 						_text(t.name, sp + Vector2(0, -dd * 2 - 4 * k), 13 * k, Color(1, 1, 1, al), true, UI.BOLD)
 		# toy box objective marker, pinned to the screen edge when off-screen
 		var h = m.hill
+		if m.gem and alive:
+			var run := m.gem
+			var target := run.target(a)
+			var at_bank := run.carrier == a or run.stage == "bank"
+			var symbol := "BANK" if at_bank else ("VAULT" if run.stage == "vault" else "GEM")
+			h = {"pos": target, "site": {"height": 5.8}, "contested": run.contested, "owner": run.owner, "symbol": symbol}
 		if h != null and alive and not m.in_hill(a):
 			var wp: Vector3 = h.pos + Vector3(0, h.site.height * 0.5, 0)
 			var behind := cam.is_position_behind(wp)
@@ -1479,9 +1564,17 @@ class Overlay extends Control:
 			var col := U.col("#ff4d8d" if h.contested else (Modes.TEAMS[h.owner].color if h.owner >= 0 else "#fff6d8"))
 			draw_set_transform(pos, -0.105, Vector2.ONE)
 			var bs := 40.0 * k
-			draw_circle(Vector2.ZERO, bs * 0.75, Color(col, 0.25))
-			draw_style_box(UI.sb(col, int(12 * k), int(3 * k), Color.WHITE), Rect2(Vector2(-bs / 2, -bs / 2), Vector2(bs, bs)))
-			_gear(Vector2.ZERO, 10 * k, UI.INK)
+			if m.gem:
+				if h.owner < 0 and not h.contested:
+					col = U.col("#32ffd1") if h.symbol == "BANK" else UI.SUN
+				draw_set_transform(pos, 0, Vector2.ONE * k)
+				draw_style_box(UI.slant(UI.INK, 0.18, 2, col), Rect2(-34, -20, 68, 28))
+				_text(h.symbol, Vector2(0, 0), 16, col, false, UI.DISPLAY)
+				draw_colored_polygon(PackedVector2Array([Vector2(-8, 10), Vector2(8, 10), Vector2(0, 18)]), col)
+			else:
+				draw_circle(Vector2.ZERO, bs * 0.75, Color(col, 0.25))
+				draw_style_box(UI.sb(col, int(12 * k), int(3 * k), Color.WHITE), Rect2(Vector2(-bs / 2, -bs / 2), Vector2(bs, bs)))
+				_gear(Vector2.ZERO, 10 * k, UI.INK)
 			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 			_text("%d m" % roundi(a.pos.distance_to(h.pos)), pos + Vector2(0, bs / 2 + 16 * k), 15 * k, Color.WHITE, true, UI.DISPLAY)
 		# conquest sector markers

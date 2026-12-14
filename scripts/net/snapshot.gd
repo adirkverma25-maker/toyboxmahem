@@ -239,7 +239,7 @@ static func pack_match(m: Match, actors: Array, sites: Array) -> Dictionary:
 		"ph": PHASES.find(m.phase), "cd": r2(m.countdown), "tl": r2(m.time_left),
 		"ts": m.team_scores.map(func(x): return r2(x)), "wt": m.winner_team,
 		"w": actors.find(m.winner) if m.winner else -1, "er": 1 if m.end_reason == "time" else 0,
-		"h": hp, "s": s,
+		"h": hp, "s": s, "gem": m.gem.pack(actors) if m.gem else null,
 	}
 
 
@@ -253,6 +253,8 @@ static func unpack_match_into(p: Dictionary, m: Match, actors: Array, sites: Arr
 	var w := int(p.w)
 	m.winner = actors[w] if w >= 0 and w < actors.size() else null
 	m.end_reason = "time" if p.er else "score"
+	if m.gem and p.get("gem") != null:
+		m.gem.unpack(p.gem, actors)
 	if p.h != null and sites.size():
 		var hh: Array = p.h
 		var si := int(hh[0])

@@ -16,7 +16,7 @@ const ZONE_LOOPS := [
 	["rug", "pink", "lowpass", 400.0, 0.03],
 	["brook", "white", "bandpass", 1500.0, 0.03],
 ]
-const RELOAD_PITCH := {"plasti9": 1.25, "foamFury": 1.0, "brickbreaker": 0.8, "bubbleBlaster": 1.1, "thunderspring": 0.9, "rapidRascal": 1.15, "crayonCannon": 0.7, "starlightZapper": 1.3, "jackBlaster": 0.95, "plungerBow": 1.1, "popcornPopper": 1.2, "walloper": 0.7, "sizzler": 0.9, "tumbleweed": 0.85, "slingshot": 1.2, "ranger": 0.95, "harpoon": 0.8, "repeater": 0.95}
+const RELOAD_PITCH := {"plasti9": 1.25, "atm": 1.05, "zipPop": 1.4, "foamFury": 1.0, "brickbreaker": 0.8, "bubbleBlaster": 1.1, "thunderspring": 0.9, "rapidRascal": 1.15, "crayonCannon": 0.7, "starlightZapper": 1.3, "jackBlaster": 0.95, "plungerBow": 1.1, "popcornPopper": 1.2, "walloper": 0.7, "sizzler": 0.9, "tumbleweed": 0.85, "slingshot": 1.2, "ranger": 0.95, "harpoon": 0.8, "repeater": 0.95}
 ## Real gunshot profiles (Synth.gun): what each blaster sounds like. Energy / string blasters keep their recipes.
 const GUN_KINDS := {
 	"pistol": {"gain": 0.85, "crack": 0.45, "hiss_tau": 0.004, "body": 1.0, "body_tau": 0.03, "body_f0": 7000.0, "body_f1": 900.0, "thump": 0.7, "thump_f": 95.0, "thump_tau": 0.05,
@@ -39,6 +39,8 @@ const GUN_SOUNDS := {
 	"plasti9": ["pistol", {}],
 	"tumbleweed": ["pistol", {"thump": 0.85, "thump_f": 85.0, "body_tau": 0.035, "tail": 0.55}],
 	"rapidRascal": ["smg", {}],
+	"atm": ["rifle", {"thump_f": 84.0, "body_tau": 0.035}],
+	"zipPop": ["smg", {"thump_f": 124.0, "body_tau": 0.022}],
 	"foamFury": ["rifle", {"thump": 0.75, "thump_f": 85.0, "tail": 0.6}],
 	"brickbreaker": ["rifle", {"thump_f": 68.0, "body_tau": 0.05}],
 	"popcornPopper": ["rifle", {"thump": 0.7, "body_tau": 0.035, "tail": 0.55, "mech_f": 2800.0}],
@@ -561,7 +563,7 @@ static func _r_footstep(mat: String) -> Array:
 
 
 ## Reload foley size per blaster: how big (and so how low) its metal parts ring.
-const FOLEY_SIZE := {"plasti9": 1.25, "tumbleweed": 1.1, "ranger": 1.05, "rapidRascal": 1.15, "foamFury": 1.0, "brickbreaker": 0.9, "popcornPopper": 1.0, "thunderspring": 0.9, "bubbleBlaster": 0.95, "jackBlaster": 0.9, "sizzler": 0.85, "walloper": 0.75, "crayonCannon": 0.8, "harpoon": 0.8, "repeater": 0.95}
+const FOLEY_SIZE := {"plasti9": 1.25, "tumbleweed": 1.1, "ranger": 1.05, "rapidRascal": 1.15, "atm": 1.05, "zipPop": 1.4, "foamFury": 1.0, "brickbreaker": 0.9, "popcornPopper": 1.0, "thunderspring": 0.9, "bubbleBlaster": 0.95, "jackBlaster": 0.9, "sizzler": 0.85, "walloper": 0.75, "crayonCannon": 0.8, "harpoon": 0.8, "repeater": 0.95}
 
 
 static func _r_reload(w: String, part: String) -> Array:
@@ -977,6 +979,20 @@ func ui_click() -> void:
 
 func ui_back() -> void:
 	_play("uiback", func(): return [_T("triangle", 900, 500, 0, 0.08, _E(0.002, 0.1, 0.3))], 0.25, null, "UI")
+
+
+## Short toy-register motif, with a separate countdown click for the last five seconds.
+func gem_chime(cue: String) -> void:
+	_play("gem:" + cue, func():
+		if cue == "tick":
+			return [_C(0, 1800, 0.5, 0.02), _T("sine", 660, 540, 0, 0.08, _E(0.002, 0.09, 0.3))]
+		var notes := [659, 988, 1319] if cue == "open" else [494, 659, 784, 988, 1319, 1568]
+		var tones := [_C(0, 2200, 0.45, 0.03)]
+		for i in notes.size():
+			var f: float = notes[i]
+			tones.append(_T("sine", f * 1.02, f, i * 0.085, 0.34, _E(0.002, 0.36, 0.35)))
+			tones.append(_T("triangle", f / 2, f / 2, i * 0.085, 0.16, _E(0.004, 0.18, 0.22)))
+		return tones, 0.46, null, "UI")
 
 
 func countdown(final: bool) -> void:

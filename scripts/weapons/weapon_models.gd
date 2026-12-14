@@ -390,15 +390,30 @@ func _b_popcornPopper() -> void:
 	_finalize(Vector3(0, 0.01, -0.61), Vector3(0, -0.1, 0.07), Vector3(0, -0.06, -0.38), Vector3(0, -0.128, 0))
 
 
-func _b_brickbreaker() -> void:
+func _b_atm() -> void:
+	_b_brickbreaker(true)
+
+
+func _b_brickbreaker(atm := false) -> void:
 	# battle rifle: one-piece gunmetal upper, toy-yellow side panels / cheek / baseplate, big muzzle brake
 	var k := GunKit.new()
-	var yellow := GunKit.accent("#ffcc00")
+	var yellow := GunKit.accent("#ff7335" if atm else "#ffcc00")
 	var gm := GunKit.mat("gunmetal")
 	var poly := GunKit.mat("polymer")
 	var port := GunKit.mat("port")
 	k.add(self, gm, GunKit.box(0.072, 0.075, 0.5, 0.01), Vector3(0, 0.025, -0.17))
-	k.add(self, gm, GunKit.rail(0.5), Vector3(0, 0.067, -0.17))
+	if atm:
+		# Burnt-orange shell, ivory race stripes and a short navy spine.
+		var navy := GunKit.accent("#20355b")
+		var ivory := GunKit.accent("#fff2bc")
+		k.add(self, navy, GunKit.box(0.073, 0.028, 0.28, 0.012), Vector3(0, 0.062, -0.056))
+		k.add(self, yellow, GunKit.box(0.081, 0.061, 0.207, 0.018), Vector3(0, 0.04, -0.305))
+		for i in 3:
+			k.add(self, navy, GunKit.box(0.084, 0.012, 0.024, 0.004), Vector3(0, 0.05, -0.255 - 0.048 * i))
+		for i in 2:
+			k.add(self, ivory, GunKit.box(0.075, 0.029, 0.014, 0.005), Vector3(0, 0.062, -0.12 - i * 0.023))
+	else:
+		k.add(self, gm, GunKit.rail(0.5), Vector3(0, 0.067, -0.17))
 	k.add(self, poly, GunKit.box(0.066, 0.055, 0.2, 0.01), Vector3(0, -0.035, -0.02))
 	k.add(self, poly, GunKit.box(0.07, 0.06, 0.09, 0.01), Vector3(0, -0.065, -0.11))
 	k.add(self, poly, GunKit.box(0.012, 0.008, 0.09, 0.003), Vector3(0, -0.08, -0.01))
@@ -433,7 +448,7 @@ func _b_brickbreaker() -> void:
 	add_child(bcg)
 	parts.bcg = bcg
 	k.add(bcg, GunKit.mat("steel"), GunKit.box(0.003, 0.02, 0.07, 0.001), Vector3(0.036, 0.025, -0.05))
-	# straight 20-round magazine
+	# The ATM has a curved striped toy magazine.
 	var mag := Node3D.new()
 	mag.position = Vector3(0, -0.14, -0.11)
 	mag.rotation = Vector3(0.06, 0, 0)
@@ -443,7 +458,12 @@ func _b_brickbreaker() -> void:
 	for s in [-1.0, 1.0]:
 		for i in 4:
 			k.add(mag, GunKit.mat("dark"), GunKit.box(0.003, 0.005, 0.07, 0.001), Vector3(s * 0.029, 0.06 - i * 0.04, 0))
-	k.add(mag, yellow, GunKit.box(0.062, 0.016, 0.092, 0.006), Vector3(0, -0.1, 0))
+	if atm:
+		for i in 4:
+			k.add(mag, yellow if i == 3 else poly, GunKit.box(0.06, 0.028, 0.09, 0.005), Vector3(0, -0.096 - i * 0.021, -0.003 * i * i), Vector3(0.15 * i, 0, 0))
+		k.add(self, yellow, GunKit.box(0.08, 0.055, 0.19, 0.012), Vector3(0, -0.014, -0.315))
+	else:
+		k.add(mag, yellow, GunKit.box(0.062, 0.016, 0.092, 0.006), Vector3(0, -0.1, 0))
 	rounds = Node3D.new()
 	rounds.name = "rounds"
 	mag.add_child(rounds)
@@ -555,11 +575,15 @@ func _b_thunderspring() -> void:
 	_finalize(Vector3(0, 0.035, -0.88), Vector3(0, -0.1, 0.085), Vector3(0, -0.06, -0.4), Vector3(0, -0.13, 0.05))
 
 
-func _b_rapidRascal() -> void:
+func _b_zipPop() -> void:
+	_b_rapidRascal(true)
+
+
+func _b_rapidRascal(compact := false) -> void:
 	# compact SMG: boxy polymer receiver, toy-green panels, pink tip and baseplate, wire stock
 	var k := GunKit.new()
-	var green := GunKit.accent("#39ff88")
-	var pink := GunKit.accent("#ff4fd8")
+	var green := GunKit.accent("#ad64ff" if compact else "#39ff88")
+	var pink := GunKit.accent("#70ffda" if compact else "#ff4fd8")
 	var gm := GunKit.mat("gunmetal")
 	var poly := GunKit.mat("polymer")
 	var steel := GunKit.mat("steel")
@@ -581,11 +605,17 @@ func _b_rapidRascal() -> void:
 	k.add(self, poly, GunKit.box(0.05, 0.012, 0.1, 0.004), Vector3(0, -0.06, 0.0))
 	k.add(self, gm, GunKit.box(0.01, 0.028, 0.01, 0.003), Vector3(0, -0.045, 0.01), Vector3(-0.2, 0, 0))
 	k.add(self, poly, GunKit.box(0.038, 0.075, 0.04, 0.014), Vector3(0, -0.07, -0.2))
-	# folding wire stock
-	for s in [-1.0, 1.0]:
-		k.add(self, steel, GunKit.tube(0.006, 0.22), Vector3(s * 0.026, 0.015, 0.16))
-	k.add(self, poly, GunKit.box(0.065, 0.09, 0.016, 0.006), Vector3(0, 0.0, 0.27))
-	k.add(self, pink, GunKit.box(0.066, 0.06, 0.008, 0.003), Vector3(0, 0.0, 0.28))
+	if compact:
+		k.add(self, green, GunKit.box(0.075, 0.06, 0.14, 0.014), Vector3(0, 0.002, -0.002))
+		k.add(self, pink, GunKit.box(0.052, 0.02, 0.01, 0.004), Vector3(0, 0.014, 0.07))
+		for i in 3:
+			k.add(self, pink, GunKit.box(0.076, 0.012, 0.016, 0.004), Vector3(0, 0.025, -0.23 + i * 0.035))
+	else:
+		# folding wire stock
+		for s in [-1.0, 1.0]:
+			k.add(self, steel, GunKit.tube(0.006, 0.22), Vector3(s * 0.026, 0.015, 0.16))
+		k.add(self, poly, GunKit.box(0.065, 0.09, 0.016, 0.006), Vector3(0, 0.0, 0.27))
+		k.add(self, pink, GunKit.box(0.066, 0.06, 0.008, 0.003), Vector3(0, 0.0, 0.28))
 	# side cocking handle
 	var ch := Node3D.new()
 	add_child(ch)

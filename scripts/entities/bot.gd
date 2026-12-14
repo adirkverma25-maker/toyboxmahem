@@ -255,7 +255,7 @@ func _ability_deps() -> Dictionary:
 
 
 func on_spawn(now: float) -> void:
-	role = "holder" if w.mode == "conquest" or randf() < 0.75 else "hunter"
+	role = "holder" if w.mode in ["gemrun", "conquest"] or randf() < 0.75 else "hunter"
 	_sneaking = false
 	_fleeing = false
 	_revive_target = null
@@ -443,6 +443,9 @@ func _think(now: float) -> void:
 		return
 	var obj = w.objective.call(a)
 	var in_obj: bool = _in_zone(obj) if obj != null else false
+	if obj != null and w.mode == "gemrun" and not in_obj:
+		_set_state("objective", now)
+		return
 	if target and _target_visible:
 		var far := target.pos.distance_to(a.pos) > 20
 		# holders don't get dragged into long-range fights away from the toy box (they still shoot while moving)

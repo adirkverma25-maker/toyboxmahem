@@ -51,9 +51,8 @@ static func _data() -> Dictionary:
 	return d
 
 
-## 2.0 added the Heavy and moved things between classes: picks that changed class follow their weapon (Walloper,
-## Crayon Cannon, Sizzler, Foam Fury and the Pickaxe are Heavy now, Starlight Zapper and Pyro Grenade Medium,
-## Pyro Mine Heavy). If your class's weapon left it, you become a Heavy (or Medium) with that weapon.
+## Migrate two-class saves using today's class lists. Modern saves retain their class
+## and unlocks. gun() supplies a starter if the equipped blaster moved.
 static func _add_heavy(d: Dictionary) -> void:
 	d.heavy = DEFAULTS.heavy.duplicate(true)
 	var cur := str(Settings.get_v("class"))

@@ -21,6 +21,7 @@ var end_reason := "score"
 var team_scores: Array = [0.0, 0.0]
 ## {site, pos, next, timeLeft, counts, owner, contested} or null
 var hill = null
+var gem: GemRun
 ## [{def, pos, owner, progress, progressTeam, counts, contested, active, lastAttackNote}]
 var sectors: Array = []
 var started_at := 0.0
@@ -69,6 +70,7 @@ func reset(now: float) -> void:
 	_last_count = 4
 	_site_bag = []
 	hill = null
+	gem = _new_run() if mode.id == "gemrun" else null
 	sectors = []
 	if mode.id == "takeover":
 		var first := _draw_site()
@@ -80,6 +82,11 @@ func reset(now: float) -> void:
 			sectors.append({"def": def, "pos": _snap(def), "owner": home, "progress": 1.0 if home >= 0 else 0.0, "progressTeam": home,
 				"counts": [0, 0, 0], "contested": false, "active": -1, "lastAttackNote": -99.0})
 		_refresh_sector_scores()
+
+
+func _new_run() -> GemRun:
+	var vault := _draw_site()
+	return GemRun.new(phys, _snap(vault), _snap(_draw_site(vault)))
 
 
 func _draw_site(avoid = null) -> Dictionary:
@@ -260,6 +267,7 @@ func update(dt: float, actors: Array, now: float) -> Array:
 		# training never ends: the clock counts the session up instead
 		time_left += dt
 		return out
+	var previous_time := time_left
 	time_left -= dt
 	if block_drops_enabled:
 		next_block_drop -= dt
@@ -267,6 +275,26 @@ func update(dt: float, actors: Array, now: float) -> Array:
 			next_block_drop = U.rand(80, 150)
 			if time_left > 20:
 				out.append("blockdrop")
+	if gem:
+		var stage := gem.stage
+		var team := gem.owner
+		var before := ceili(gem.remaining)
+		var paid := gem.tick(dt, actors)
+		if stage == "vault" and gem.stage == "loose":
+			out.append(gem.event("open"))
+		if gem.stage == "bank" and paid < 0:
+			if team != gem.owner:
+				out.append(gem.event("deposit" if team < 0 else "steal"))
+			if time_left <= 0 and previous_time > 0:
+				out.append(gem.event("extra"))
+			if before > ceili(gem.remaining) and before <= 6:
+				out.append(gem.event("tick"))
+		if paid >= 0:
+			team_scores[paid] += GemRun.VALUE
+			if team_scores[paid] < mode.scoreTarget and time_left > 0:
+				out.append(gem.event("paid"))
+		if paid >= 0 or gem.stranded():
+			gem = _new_run()
 	# toy box takeover scoring + movement
 	var h = hill
 	if h != null:
@@ -311,6 +339,8 @@ func update(dt: float, actors: Array, now: float) -> Array:
 		if reached >= 0:
 			_end_team(reached, "score", actors, now)
 			out.append("end")
+		elif time_left <= 0 and gem and gem.stage == "bank":
+			time_left = 0
 		elif time_left <= 0:
 			time_left = 0
 			var fl := team_scores.map(func(s): return floori(s))
@@ -360,6 +390,10 @@ func is_winner(a: Actor) -> bool:
 func intensity(actors: Array) -> int:
 	if phase != "playing":
 		return 1
+	if gem and gem.stage == "bank":
+		if gem.remaining <= 8 or team_scores[gem.owner] + GemRun.VALUE >= mode.scoreTarget:
+			return 3
+		return 2
 	var top := top_score(actors)
 	var t: float = mode.scoreTarget
 	if mode.id == "conquest":

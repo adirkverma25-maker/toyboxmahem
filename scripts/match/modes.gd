@@ -2,6 +2,11 @@ class_name Modes
 ## Game mode definitions (port of src/match/modes.ts). Tweak targets / timers here.
 
 const MODES := {
+	"gemrun": {
+		"id": "gemrun", "name": "Gem Run", "short": "Gem Run",
+		"blurb": "Open the vault, run the prize to the bank and defend it. Take over an enemy bank before it pays out. Two payouts win.",
+		"teams": true, "teamCount": 4, "botCount": 11, "scoreTarget": 20000, "timeLimit": 600.0, "scoreLabel": "cash",
+	},
 	"ffa": {
 		"id": "ffa", "name": "Toybox Free-for-All", "short": "Free-for-All",
 		"blurb": "You and fourteen toys, everyone for themselves. Seven of them start up on the high shelves. First to 30 pops wins, or whoever leads when the 10-minute timer runs out.",
@@ -34,7 +39,7 @@ const MODES := {
 	},
 }
 ## the Play screen's modes (Training has its own button on the main menu)
-const MODE_ORDER := ["ffa", "tdm", "duo", "takeover", "conquest"]
+const MODE_ORDER := ["gemrun", "ffa", "tdm", "duo", "takeover", "conquest"]
 
 const TEAMS := [
 	{"name": "Sunrise", "color": "#ff9f1c", "light": "#ffc46b", "dark": "#a85a00"},

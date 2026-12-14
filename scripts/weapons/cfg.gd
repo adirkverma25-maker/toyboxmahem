@@ -34,10 +34,41 @@ const WEAPONS := {
 		"colors": {"main": "#ff7a1a", "accent": "#2f6fe0", "glow": "#ffd08a", "tracer": "#ff9a3c"},
 		"casing": "rifle", "botRange": [6, 32],
 	},
+	"atm": {
+		"id": "atm", "name": "ATM", "category": "Automatic toy rifle", "slotHint": 1,
+		"blurb": "Steady midrange automatic. 30 rounds at 600 RPM, with a gentle sideways drift.",
+		"damage": 19, "headMult": 1.5, "pellets": 1, "magSize": 30, "reserve": 150, "rpm": 600, "auto": true,
+		"reloadTime": 2.1, "effectiveRange": 36, "falloffEnd": 90, "minDamageMult": 0.7,
+		"adsZoom": 1.3, "adsTime": 0.19, "adsMoveMult": 0.65,
+		"projectile": {"kind": "hitscan", "tracer": "heavy"},
+		"spread": {"hip": 2.6, "ads": 0.35, "move": 1.4, "air": 3.5, "bloomPerShot": 0.14, "bloomMax": 2.2, "bloomDecay": 5},
+		"recoil": {"kind": "pattern",
+			"pitch": [0.45, 0.48, 0.52, 0.55, 0.6, 0.65, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
+			"yaw": [0.12, 0.13, 0.15, 0.1, -0.12, -0.2, -0.25, -0.25, -0.15, 0.15, 0.25, 0.25, 0.15, -0.15, -0.25, -0.25, -0.15, 0.15],
+			"loopFrom": 6, "jitter": 0.04},
+		"recoveryRate": 7, "recoveryDelay": 0.13, "adsRecoilMult": 0.6,
+		"kick": {"back": 0.04, "up": 0.025, "roll": 0.025, "shake": 0.08},
+		"colors": {"main": "#1d1d1f", "accent": "#ff7335", "glow": "#ff3b30", "tracer": "#ffd54a"},
+		"casing": "rifle", "botRange": [5, 35],
+	},
+	"zipPop": {
+		"id": "zipPop", "name": "ZIP POP", "category": "Auto toy pistol", "slotHint": 1,
+		"blurb": "A pocket automatic for quick flanks. Tight opening shots and a one-second refill.",
+		"damage": 16, "headMult": 1.5, "pellets": 1, "magSize": 18, "reserve": 126, "rpm": 840, "auto": true,
+		"reloadTime": 1.0, "effectiveRange": 17, "falloffEnd": 42, "minDamageMult": 0.55,
+		"adsZoom": 1.2, "adsTime": 0.15, "adsMoveMult": 0.85,
+		"projectile": {"kind": "hitscan", "tracer": "buzz"},
+		"spread": {"hip": 1.0, "ads": 0.4, "move": 0.5, "air": 2, "bloomPerShot": 0.16, "bloomMax": 2.6, "bloomDecay": 4.5},
+		"recoil": {"kind": "random", "pitch": 0.12, "pitchGrowth": 0.014, "pitchMax": 0.42, "yaw": 0.05, "yawGrowth": 0.012, "yawBias": 0},
+		"recoveryRate": 9, "recoveryDelay": 0.1, "adsRecoilMult": 0.85,
+		"kick": {"back": 0.025, "up": 0.012, "roll": 0.03, "shake": 0.03},
+		"colors": {"main": "#ad64ff", "accent": "#70ffda", "glow": "#9dffcb", "tracer": "#ff8ae6"},
+		"casing": "pistol", "botRange": [0, 16],
+	},
 	"brickbreaker": {
 		"id": "brickbreaker", "name": "BRICKBREAKER", "category": "Heavy toy assault rifle", "slotHint": 1,
-		"blurb": "Hard-hitting brick rifle. Strong first-six climb, then a right-left-right sway.",
-		"damage": 22, "headMult": 1.5, "pellets": 1, "magSize": 24, "reserve": 120, "rpm": 540, "auto": true,
+		"blurb": "Heavy brick rifle. 28 damage a hit, 18 rounds at 420 RPM.",
+		"damage": 28, "headMult": 1.5, "pellets": 1, "magSize": 18, "reserve": 90, "rpm": 420, "auto": true,
 		"reloadTime": 2.4, "effectiveRange": 45, "falloffEnd": 90, "minDamageMult": 0.7,
 		"adsZoom": 1.45, "adsTime": 0.24, "adsMoveMult": 0.65,
 		"projectile": {"kind": "hitscan", "tracer": "heavy"},
@@ -305,6 +336,8 @@ const SCOPES := {
 const WEAPON_SCOPES := {
 	"plasti9": ["iron", "dot"],
 	"foamFury": ["iron", "dot", "ring", "x2"],
+	"atm": ["iron", "dot", "ring", "x2"],
+	"zipPop": ["iron", "dot"],
 	"brickbreaker": ["iron", "dot", "ring", "x2", "x4"],
 	"bubbleBlaster": ["iron", "dot"],
 	"thunderspring": ["spring", "x2", "x4", "x8", "dot", "ring"],
@@ -325,14 +358,14 @@ const WEAPON_SCOPES := {
 
 ## Every weapon draws its own reticle shape inside whatever scope is fitted.
 const RETICLES := {
-	"plasti9": "dot", "foamFury": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
+	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "zipPop": "circleDot", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
 	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
-	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater",
+	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm", "zipPop",
 ]
 
 const MOVE := {
@@ -365,20 +398,20 @@ const MOVE := {
 const CLASSES := {
 	"light": {
 		"name": "Light", "health": 110.0, "speed": 1.1, "melee": "sword", "melees": ["sword"],
-		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed"],
+		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "starlightZapper", "zipPop"],
 		"abilities": ["dash", "grapple", "rewind"],
 		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"],
 	},
 	"medium": {
 		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear"],
-		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "slingshot", "starlightZapper", "ranger", "repeater"],
+		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "atm", "ranger", "repeater"],
 		"abilities": ["shield", "cloak", "vortex", "burst"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"],
 	},
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
-		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon"],
+		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot"],
 		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"],
 	},

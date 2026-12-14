@@ -20,7 +20,7 @@ const ABILITY_INFO := {
 	"hide": {"short": "Iron", "desc": "Iron Hide: for 5 s every bullet, blast or swing that hits you bounces back and does its full damage to whoever sent it (a sniper's headshot pops the sniper). You can't attack meanwhile. 20 s cooldown."},
 	"rush": {"short": "Rush", "desc": "Wrecking Rush: charge forward, smashing through walls and bowling over enemies in the way (25 each). 14 s cooldown."},
 }
-const MODE_TAGS := {"ffa": "15 toys, everyone for themselves", "tdm": "4 vs 4", "takeover": "4 vs 4, moving objective", "conquest": "3 vs 3 vs 3, six sectors", "duo": "5 teams of 2"}
+const MODE_TAGS := {"gemrun": "4 squads of 3", "ffa": "15 toys, everyone for themselves", "tdm": "4 vs 4", "takeover": "4 vs 4, moving objective", "conquest": "3 vs 3 vs 3, six sectors", "duo": "5 teams of 2"}
 
 ## set before reloading the scene for a map change: land back on the Play screen with this mode
 static var resume_mode := ""
@@ -879,7 +879,7 @@ func play() -> void:
 		var m: Dictionary = Modes.MODES[id]
 		modes.add_child(UI.choice(m.short, m.blurb, id == mode, func():
 			mode = id
-			play(), MODE_TAGS[id], 24, 13))
+			play(), MODE_TAGS[id], 20, 13))
 	v.add_child(modes)
 	var seats := Squad.mates_for(mode)
 	if seats > 0:
@@ -1149,7 +1149,7 @@ func online_screen(msg := "") -> void:
 	hv.add_child(UI.para("Opens a room with a code to share. You pick the mode, the map and how many bots in the lobby, then start the match.", 15))
 	var host_b := UI.btn("Host a room", "primary", true, func():
 		connecting("Opening a room")
-		cb.host_room.call(mode if Modes.MODE_ORDER.has(mode) else "ffa", 4))
+		cb.host_room.call(mode if Modes.MODE_ORDER.has(mode) else "ffa", 11 if mode == "gemrun" else 4))
 	hv.add_child(_actions([host_b]))
 	hc.add_child(hv)
 	v.add_child(hc)
@@ -1264,7 +1264,7 @@ func lobby(info: Dictionary) -> void:
 			var md: Dictionary = Modes.MODES[id]
 			modes.add_child(UI.choice(md.short, "", id == mode_id, func():
 				mode = id
-				cb.lobby_set.call({"mode": id}), MODE_TAGS[id], 21))
+				cb.lobby_set.call({"mode": id, "bots": Roster.max_bots(id, players.size())} if id == "gemrun" else {"mode": id}), MODE_TAGS[id], 21))
 		v.add_child(modes)
 		v.add_child(UI.label("Map", UI.BODY, 15, Color(UI.PAPER, 0.8)))
 		var maps := UI.grid(3, 10, 10)

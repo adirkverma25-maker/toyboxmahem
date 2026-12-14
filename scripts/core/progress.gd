@@ -6,7 +6,7 @@ signal changed
 
 ## What each weapon costs to unlock. 0 = starter (always owned).
 const WEAPON_PRICES := {
-	"foamFury": 0, "jackBlaster": 0, "plasti9": 0,
+	"atm": 0, "zipPop": 0, "foamFury": 0, "jackBlaster": 0, "plasti9": 0,
 	"bubbleBlaster": 300, "rapidRascal": 300,
 	"brickbreaker": 600, "starlightZapper": 600,
 	"crayonCannon": 800,

@@ -211,7 +211,7 @@ func _aim_assist(dt: float, steering: bool) -> float:
 	return 1 - near * (0.55 if a.ads > 0.5 else 0.4)
 
 
-func update(dt: float, now: float) -> void:
+func update(dt: float, now: float, carrying := false) -> void:
 	var input: GInput = deps.input
 	var combat: Combat = deps.combat
 	var audio = deps.audio
@@ -301,7 +301,7 @@ func update(dt: float, now: float) -> void:
 				cw.vent(now)
 			elif cw.start_reload():
 				vm.cancel_inspect()
-		if input.act_pressed("inspect"):
+		if not carrying and input.act_pressed("inspect"):
 			vm.inspect()
 		var infinite := a.has_buff("infinite", now)
 		var can_fire := a.stunned_until <= now and a.hide_until <= now and a.vortex_until <= now  # winched / Iron Hide / holding a vortex: hands off

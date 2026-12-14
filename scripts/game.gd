@@ -12,6 +12,7 @@ var phys: Phys
 var arena: Dictionary
 var ambient
 var map: Dictionary
+var gem_display: GemDisplay
 var nav: NavGraph
 var fx: Effects
 var events := Emitter.new()
@@ -268,6 +269,33 @@ func _autotest() -> void:
 		if a.begins_with("--online="):
 			_online_test(a.trim_prefix("--online="), m if m != "" else "ffa", secs, shots)
 			return
+	if screen == "gemdemo":
+		# Staged HUD review on Bedroom. Use the current loadout and leave the profile untouched.
+		start_match("normal", "gemrun")
+		match_.phase = "playing"
+		match_.time_left = 76
+		match_.team_scores = [10000.0, 0.0, 10000.0, 0.0]
+		hud.countdown(null)
+		hud.announce_box.hide()
+		var pa := player.actor
+		pa.teleport(Vector3(0, 0.3, 10))
+		pa.yaw = 0
+		pa.pitch = -0.04
+		match_.gem = GemRun.new(phys, Vector3(-3, 0, 1), Vector3(10, 0, 1))
+		for i in 12:
+			await get_tree().process_frame
+		if shots != "":
+			_shot(shots + "/vault.png")
+		match_.gem.stage = "bank"
+		match_.gem.owner = 2
+		match_.gem.bank = match_.gem.pos
+		match_.gem.remaining = 12
+		for i in 6:
+			await get_tree().process_frame
+		if shots != "":
+			_shot(shots + "/bank.png")
+		get_tree().quit()
+		return
 	if screen == "mapthumb":
 		# photograph this map from the menu flyover for the game picker's tiles: assets/ui/maps/<id>.jpg
 		await get_tree().create_timer(1.0).timeout
@@ -932,6 +960,8 @@ func _on_collapse_landed(info: Dictionary) -> void:
 
 ## A toy box zone whose building came down drops to whatever is underneath now.
 func _drop_hill() -> void:
+	if match_ and match_.gem and guest == null:
+		match_.gem.settle()
 	if match_ == null or match_.hill == null:
 		return
 	var at: Vector3 = match_.hill.pos
@@ -974,6 +1004,8 @@ func _clear_match() -> void:
 	pickups.reset()
 	hud.reset()
 	hill_zone.hide_zone()
+	if gem_display:
+		gem_display.hide()
 	sector_zones.clear()
 	ropes.clear()
 	shelf_starters.clear()
@@ -994,6 +1026,8 @@ func _world_dict() -> Dictionary:
 		"objective": func(a: Actor):
 			if match_.phase != "playing":
 				return null
+			if match_.gem:
+				return {"pos": match_.gem.target(a), "radius": 2.2, "height": 2.0}
 			var h = match_.hill
 			if h != null:
 				return {"pos": h.pos, "radius": h.site.radius, "height": h.site.height}
@@ -1016,6 +1050,9 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 	difficulty = d
 	mode = m
 	match_.set_mode(m)
+	if m == "gemrun" and not gem_display:
+		gem_display = GemDisplay.new()
+		r.world.add_child(gem_display)
 	var def: Dictionary = Modes.MODES[m]
 	var team_mode: bool = def.teams
 	_clear_match()
@@ -1133,7 +1170,9 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 	if team_mode:
 		var my_team := maxi(0, pa.team)
 		var sub: String
-		if m == "takeover":
+		if m == "gemrun":
+			sub = "Stand by the vault, then carry the prize to the bank. First to $20,000 wins."
+		elif m == "takeover":
 			sub = "Hold the toy box. First to %d wins." % def.scoreTarget
 		elif m == "conquest":
 			sub = "You start with %s. Control 4 of the 6 sectors to win." % match_.sectors[Modes.CONQUEST_HOMES[my_team]].def.name
@@ -1706,7 +1745,14 @@ func _player_input(dt: float, now: float, frozen: bool, blocked := false) -> voi
 		pause()
 		return
 	if not frozen:
-		pl.update(dt, now)
+		var carrying := match_.gem != null and match_.gem.carrier == pl.actor
+		pl.update(dt, now, carrying)
+		if carrying and input.act_pressed("inspect"):
+			var drop := input.act("crouch") or pl.actor.crouching
+			if guest:
+				Net.send_game({"g": "gthrow", "drop": drop})
+			else:
+				match_.gem.release(pl.actor, drop)
 		if pl.gadget_aiming and pl.actor.alive and Cfg.GADGETS.get(pl.actor.gadget, {}).has("projectile") and not combat.has_remote(pl.actor):
 			var th := Abilities.gadget_throw(pl.actor)
 			grenade_arc.show_arc(phys, pl.actor.gadget, th[0], th[1])
@@ -1793,6 +1839,8 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 		if host:
 			host.match_event(e)
 		on_match_event(e)
+	if m.gem:
+		gem_display.sync(m.gem, player.actor, now)
 	hill_zone.update(dt, m.hill, Settings.get_v("reducedMotion"))
 	sector_zones.update(dt, m.sectors)
 	_update_revives(dt, now)
@@ -1863,6 +1911,8 @@ func _guest_tick(dt: float, real_dt: float, blocked: bool) -> void:
 	pickups.update(dt, now, [])
 	ambient.update(dt, actors, func(_a, _d, _p): pass, r.camera.global_position)
 	traversal.update(dt, now, [pa], r.camera.global_position)
+	if m.gem:
+		gem_display.sync(m.gem, player.actor, now)
 	hill_zone.update(dt, m.hill, Settings.get_v("reducedMotion"))
 	sector_zones.update(dt, m.sectors)
 	_update_rigs(dt)
@@ -1890,6 +1940,29 @@ func on_match_event(e) -> void:
 	if e is int:
 		hud.countdown(e)
 		audio.countdown(false)
+	elif e is Dictionary and e.has("gem"):
+		var team := int(e.team)
+		var pos := Snapshot.vec(e.at)
+		var tint: String = Modes.TEAMS[team].color if team >= 0 else "#ffd23f"
+		match e.gem:
+			"open":
+				audio.gem_chime("open")
+				fx.pickup_sparkle(pos, tint)
+			"deposit", "steal":
+				var verb := "stole the bank!" if e.gem == "steal" else "started the bank!"
+				hud.pickup("%s %s" % [Modes.TEAMS[team].name, verb], tint)
+				audio.sector_captured(team == pa.team)
+				fx.pickup_sparkle(pos, tint)
+			"paid":
+				hud.announce("Team %s banked $10,000!" % Modes.TEAMS[team].name, "A new vault is live", 2.5)
+				audio.gem_chime("paid")
+				for i in 5:
+					fx.pickup_sparkle(pos + Vector3.UP * i * 0.6, tint if i % 2 == 0 else "#ffd23f")
+			"tick":
+				audio.gem_chime("tick")
+			"extra":
+				hud.pickup("Overtime! Last bank decides the score", "#ffd23f")
+				audio.announce()
 	elif e is Dictionary:
 		_on_sector_event(e)
 	elif e == "go":
@@ -2331,7 +2404,7 @@ func _online_test(role_arg: String, m: String, secs: float, shots: String) -> vo
 	var t0 := Time.get_ticks_msec()
 	if role == "host":
 		if host == null:
-			host_room(code, m, 3)
+			host_room(code, m, Roster.max_bots(m, 1) if m == "gemrun" else 3)
 		while Net.status != "online" and Time.get_ticks_msec() - t0 < 15000:
 			await get_tree().process_frame
 			if not is_inside_tree():
@@ -2435,6 +2508,8 @@ func _online_test(role_arg: String, m: String, secs: float, shots: String) -> vo
 		score.append("%s %d/%d%s" % [o.name, o.kills, o.deaths, " (remote)" if remotes.has(o) else ""])
 	print("[online] %s: scoreboard %s | phase %s, time left %.0f" % [role, ", ".join(score), match_.phase, match_.time_left])
 	var obj := ""
+	if match_.gem:
+		obj = "Gem Run %s owner %d carrier seat %d" % [match_.gem.stage, match_.gem.owner, actors.find(match_.gem.carrier)]
 	if match_.hill != null:
 		obj = "toy box at %s owner %d" % [match_.hill.site.name, match_.hill.owner]
 	for sec in match_.sectors:

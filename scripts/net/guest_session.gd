@@ -234,7 +234,7 @@ func _on_event(ev: Dictionary) -> void:
 			var e = ev.ev
 			if e is float:
 				e = int(e)
-			elif e is Dictionary:
+			elif e is Dictionary and e.has("sector"):
 				e = {"kind": e.kind, "sector": int(e.sector), "team": int(e.team)}
 			g.on_match_event(e)
 		"blockdrop":

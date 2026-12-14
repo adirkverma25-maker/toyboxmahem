@@ -225,6 +225,9 @@ func _on_guest_msg(m: Dictionary, from: String) -> void:
 		return
 	var r: Dictionary = g.remotes[a]
 	match kind:
+		"gthrow":
+			if g.match_.gem and g.match_.phase == "playing" and a.alive:
+				g.match_.gem.release(a, bool(m.get("drop", false)))
 		"gstate":
 			var s: Dictionary = m.s
 			if int(s.life) >= int(r.life):
