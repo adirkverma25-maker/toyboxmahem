@@ -279,6 +279,16 @@ func _autotest() -> void:
 		if a.begins_with("--online="):
 			_online_test(a.trim_prefix("--online="), m if m != "" else "ffa", secs, shots)
 			return
+	if screen == "handles":
+		start_match("normal", "tdm")
+		hud.set_scoreboard(true)
+		input._down[Binds.kb["scoreboard"][0]] = true
+		for i in 8:
+			await get_tree().process_frame
+		if shots != "":
+			_shot(shots + "/handles.png")
+		get_tree().quit()
+		return
 	if screen == "gemdemo":
 		# Staged HUD review on Bedroom. Use the current loadout and leave the profile untouched.
 		start_match("normal", "gemrun")
@@ -1102,8 +1112,11 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 			var cast := Squad.cast(m, def.botCount)
 			mates = cast.mates
 			roster = mates.map(func(x): return x[0]) + cast.others
+		var handles := Roster.Handles.new([me])
 		for id in roster:
-			_make_bot(id, m == "ffa" and Chars.SHELF_ROSTER.has(id), world, training)
+			var toy := _make_bot(id, m == "ffa" and Chars.SHELF_ROSTER.has(id), world, training)
+			if not training and not Settings.get_v("classicBotNames"):
+				toy.name = handles.next()
 		# teams: you and your squad are always Sunrise; everyone else is dealt round the other teams so sizes match
 		if team_mode:
 			me.team = 0
@@ -1130,6 +1143,8 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 			else:
 				var cdef: Dictionary = Chars.CHARACTERS[bot_id] if bot_id != "" else Roster.human_def(str(st.name))
 				a = _make_remote(cdef, str(st.name), i, Roster.seat_human(st), bool(st.shelf) and guest == null)
+			if bot_id != "":
+				a.name = str(a.def.name if Settings.get_v("classicBotNames") else st.name)
 			a.team = int(st.team) if team_mode else -1
 			if team_mode and a.model:
 				a.model.set_team(Modes.TEAMS[a.team].color)

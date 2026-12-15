@@ -2030,6 +2030,7 @@ func settings_screen(back_to: String) -> void:
 	check_row.call(g, "showFps", "Show frame rate")
 	g = group.call("Comfort")
 	check_row.call(g, "reducedMotion", "Reduced motion")
+	check_row.call(g, "classicBotNames", "Original toy names for bots (next match)")
 	check_row.call(g, "cameraShake", "Camera shake")
 	check_row.call(g, "enemyOutlines", "Outline enemy toys")
 	check_row.call(g, "damageNumbers", "Floating damage numbers")

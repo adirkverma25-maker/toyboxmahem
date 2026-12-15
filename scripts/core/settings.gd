@@ -24,6 +24,7 @@ const DEFAULTS := {
 	"crosshairSize": 1.0,
 	"crosshairDot": true,
 	"reducedMotion": false,
+	"classicBotNames": false,
 	"cameraShake": true,
 	"motionBlur": false,
 	"enemyOutlines": false,
