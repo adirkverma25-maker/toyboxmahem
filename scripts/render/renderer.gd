@@ -20,6 +20,7 @@ var quality := "high"
 var menu_blur := false
 var motion_blur := false
 var sun: DirectionalLight3D = null
+var vm_env: Environment  # the held weapon has a world of its own
 var point_lights: Array = []
 
 
@@ -47,12 +48,13 @@ func _init() -> void:
 	vm_camera.far = 10
 	vm_viewport.add_child(vm_camera)
 	vm_viewport.add_child(vm_root)
-	var vm_env := WorldEnvironment.new()
-	vm_env.environment = Lighting.environment({"background": "#000000", "fog": ["#000000", 1000.0, 2000.0], "exposure": 0.98, "hemi": ["#fff1dc", "#7a5a40", 1.6]})
-	vm_env.environment.background_mode = Environment.BG_CLEAR_COLOR
-	vm_env.environment.fog_enabled = false
-	vm_env.environment.glow_enabled = false
-	vm_viewport.add_child(vm_env)
+	var vm_world := WorldEnvironment.new()
+	vm_world.environment = Lighting.environment({"background": "#000000", "fog": ["#000000", 1000.0, 2000.0], "exposure": 0.98, "hemi": ["#fff1dc", "#7a5a40", 1.6]})
+	vm_world.environment.background_mode = Environment.BG_CLEAR_COLOR
+	vm_world.environment.fog_enabled = false
+	vm_world.environment.glow_enabled = false
+	vm_viewport.add_child(vm_world)
+	vm_env = vm_world.environment
 	var key := DirectionalLight3D.new()
 	key.light_color = U.col("#ffe2b8")
 	key.light_energy = 2.4 * Lighting.SUN_SCALE

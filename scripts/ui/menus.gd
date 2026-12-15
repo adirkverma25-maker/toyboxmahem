@@ -13,7 +13,7 @@ const ABILITY_INFO := {
 	"grapple": {"short": "Hook", "desc": "Pull yourself to a spot up to 48 m away, up and over ledges. 7 s cooldown."},
 	"cloak": {"short": "Cloak", "desc": "Invisible beyond 2.5 m for up to 15 s. Press again to drop it. Firing drops it."},
 	"shield": {"short": "Shield", "desc": "A hex-wire dome 2.6 m out from you on every side goes up round you for 7 s: enemy bullets, darts, blasts and claws from outside can't get in until it has soaked 260 damage. Teammates shoot out through it. 15 s cooldown."},
-	"burst": {"short": "Burst", "desc": "Throw a springy pulse: every toy it catches is flung up and away, you and your team too. Jump with it, scatter a room, or knock someone off a roof. 12 s cooldown."},
+	"burst": {"short": "Burst", "desc": "Throw a springy pulse: every toy it catches is flung up and away, you and your team too. Jump with it, scatter a room, or knock someone off a roof. Two charges, each back after 7 s."},
 	"rewind": {"short": "Rewind", "desc": "Snap back to where you stood 3 seconds ago. Your health stays as it is. 16 s cooldown."},
 	"vortex": {"short": "Vortex", "desc": "Hold to open a black hole where you aim (up to 18 m) for up to 3 s: it sucks every enemy nearby into it and glitches them while they are caught (no abilities or gadgets, half speed), then collapses with a 90-damage burst when you let go. No shooting while you hold it. 18 s cooldown."},
 	"winch": {"short": "Winch", "desc": "Chain claw up to 20 m: an enemy it catches takes 10, is dragged right in front of you and is stunned for 1 s (no moving, shooting, abilities or gadgets). 15 s cooldown (2.5 s on a miss)."},
@@ -37,7 +37,6 @@ const GADGET_NAMES := {"glitchJug": "Glitch Jug", "portal": "Portal", "launchPad
 	"turret": "Turret", "healthInfuser": "Health Infuser", "explosiveMine": "Explosive Mine", "pyroMine": "Pyro Mine"}
 var mode := "ffa"
 var map_id := "bedroom"
-var abil_slot := 0
 var root := Control.new()
 var preview: Dictionary = {}
 var _resume_hint: Control = null
@@ -548,9 +547,11 @@ func main() -> void:
 	var gname: String = Cfg.MELEE[g].name if Cfg.MELEE.has(g) else Cfg.WEAPONS[g].name
 	tags.add_child(_tag("%s  %d HP" % [Cfg.CLASSES[cls].name.to_upper(), int(Cfg.CLASSES[cls].health)], U.col(CLASS_COL[cls]), UI.INK))
 	tags.add_child(_tag(gname.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
-	tags.add_child(_tag(Cfg.ABILITIES[Loadout.abilities()[0]].name.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
+	if Loadout.abilities()[0] != "":
+		tags.add_child(_tag(Cfg.ABILITIES[Loadout.abilities()[0]].name.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
 	for i in 2:
-		tags.add_child(_tag(Cfg.GADGETS[Loadout.gadget("", i)].name.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
+		if Loadout.gadget("", i) != "":
+			tags.add_child(_tag(Cfg.GADGETS[Loadout.gadget("", i)].name.to_upper(), Color(UI.INK, 0.85), UI.PAPER))
 	plate.add_child(tags)
 	body.add_child(plate)
 	_pin(plate, 0.5, 0.82, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_END)
@@ -890,6 +891,8 @@ func play() -> void:
 		for i in seats:
 			row.add_child(_mate_card(i, picks[i]))
 		v.add_child(row)
+	v.add_child(_section("Weather"))
+	v.add_child(_weather_row(play))
 	v.add_child(_section("Difficulty"))
 	var seg := UI.hbox(14)
 	for o in [["easy", "Easy", "Slow reactions, loose aim. Good for learning the room."], ["normal", "Normal", "Toys that fight back and use cover."], ["hard", "Hard", "Fast, accurate, and they go for heads."]]:
@@ -906,6 +909,19 @@ func play() -> void:
 	var now := UI.btn("Play now", "", false, _start_match)
 	v.add_child(_actions([ok, now]))
 	_focus_later(first if first else ok)
+
+
+## Random, or one of the four weathers (online, the host's pick counts).
+func _weather_row(refresh: Callable) -> Control:
+	var row := UI.hbox(10)
+	var cur := str(Settings.get_v("weather"))
+	for id in ["random"] + Weather.TYPES:
+		var c := UI.chip(Weather.NAMES[id], id == cur, func():
+			Settings.set_v("weather", id)
+			refresh.call(), 18)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(c)
+	return row
 
 
 ## A map tile: its photo with the name along the bottom, framed in yellow when chosen.
@@ -1112,7 +1128,7 @@ func _loadout_bb() -> String:
 	var ab := Loadout.abilities()
 	var gname: String = Cfg.MELEE[g].name if Cfg.MELEE.has(g) else Cfg.WEAPONS[g].name
 	return "[font_size=13][color=#fff8ecbf]Class[/color][/font_size] %s     [font_size=13][color=#fff8ecbf]Weapon[/color][/font_size] %s     [font_size=13][color=#fff8ecbf]Ability[/color][/font_size] %s     [font_size=13][color=#fff8ecbf]Gadget[/color][/font_size] %s" % [
-		UI.d(Cfg.CLASSES[c].name, 17), UI.d(gname, 17), UI.d(ABILITY_INFO[ab[0]].short, 17), UI.d(Cfg.GADGETS[Loadout.gadget()].short + " + " + Cfg.GADGETS[Loadout.gadget("", 1)].short, 17)]
+		UI.d(Cfg.CLASSES[c].name, 17), UI.d(gname, 17), UI.d(ABILITY_INFO[ab[0]].short if ab[0] != "" else "none", 17), UI.d(" + ".join(Loadout.gadget_pair().filter(func(x): return x != "").map(func(x): return Cfg.GADGETS[x].short)) if Loadout.gadget() != "" else "none", 17)]
 
 
 # ------------------------------------------------------------------ online
@@ -1274,6 +1290,8 @@ func lobby(info: Dictionary) -> void:
 				if id != map_id_l:
 					cb.lobby_map.call(id), "", 21, 13))
 		v.add_child(maps)
+		v.add_child(UI.label("Weather", UI.BODY, 15, Color(UI.PAPER, 0.8)))
+		v.add_child(_weather_row(func(): lobby(info)))
 		var brow := UI.hbox(12)
 		var bl := UI.label("Bots", UI.BODY, 17)
 		bl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1327,51 +1345,34 @@ func loading_map(nm: String) -> void:
 
 
 # ------------------------------------------------------------------ loadout
+## Laid out like a hero-shooter locker: the chosen item's details on the left, your toy full height in the middle
+## holding the weapon, and the loadout stacked down the right. A slot card opens its list in place.
+var loadout_picking := false
+
 func collection(back_to: String) -> void:
 	current = "collection"
 	back = back_to
 	var in_match := back_to == "pause"
 	var body := _shell("loadout", in_match, "Loadout")
 	var cls := Loadout.cls()
-	if not Cfg.CLASSES[cls].guns.has(selected_weapon) and not (Cfg.CLASSES[cls].melees as Array).has(selected_weapon):
+	if not loadout_picking or not Loadout.weapons(cls).has(selected_weapon):
 		selected_weapon = Loadout.gun()
-	var cols := UI.hbox(22)
+	var cols := UI.hbox(18)
 	cols.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cols.offset_left = 36
 	cols.offset_right = -36
 	cols.offset_top = 6
 	cols.offset_bottom = -6
 	body.add_child(cols)
-	# 1. class
+	# 1. class + details of what you're looking at
 	var left := UI.vbox(10)
-	left.custom_minimum_size.x = 300
-	left.add_child(_section("Class"))
-	var class_sub := {
-		"light": "Fast. Dash or Spring Hook, grenades, Toy Sword.",
-		"medium": "All-round. Mesh Shield, Cloak or Gravity Vortex, turret, heals, Toy Spear.",
-		"heavy": "Big and slow. Winch Claw, Iron Hide or Wrecking Rush, mines, Barricade, Toy Pickaxe.",
-	}
-	var first: Control = null
+	left.custom_minimum_size.x = 440
+	var seg := UI.hbox(4)
 	for c in Cfg.CLASS_ORDER:
-		var cd: Dictionary = Cfg.CLASSES[c]
-		var t := _item_tile(cd.name, "%d health, speed x%.2f. %s" % [int(cd.health), cd.speed, class_sub.get(c, "")], U.col(CLASS_COL[c]), "", c == cls, func():
-			Loadout.set_cls(c)
-			selected_weapon = Loadout.gun()
-			abil_slot = 0
-			collection(back_to), 30)
-		left.add_child(t)
-		if c == cls:
-			first = t
-	if in_match:
-		left.add_child(UI.para("Changes apply the next time you respawn.", 14, 0.8))
-	cols.add_child(left)
-	# 2. the item you're looking at
-	var ab: String = Loadout.abilities()[0]
-	var gslot := 1 if loadout_slot == "gadget2" else 0
-	var gsel := Loadout.gadget("", gslot)
-	var gid := Loadout.gun()
-	var mid := UI.panel(UI.sb(Color(UI.INK, 0.74), 6, 0, Color.TRANSPARENT, Vector4(22, 16, 22, 16)))
-	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		seg.add_child(_class_tab(c, c == cls, back_to))
+	left.add_child(seg)
+	var mid := UI.panel(UI.sb(Color(UI.INK, 0.82), 2, 0, Color.TRANSPARENT, Vector4(20, 14, 20, 14)))
+	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var msc := ScrollContainer.new()
 	msc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var vv := UI.vbox(8)
@@ -1380,64 +1381,340 @@ func collection(back_to: String) -> void:
 	mid.add_child(msc)
 	match loadout_slot:
 		"ability":
-			_power_info(vv, "Ability", Cfg.ABILITIES[ab].name, ABILITY_INFO[ab].desc, GInput.action_name("ability1"))
+			_power_info(vv, "ability", inspect_power if Cfg.CLASSES[cls].abilities.has(inspect_power) else Loadout.abilities()[0], back_to)
 		"gadget", "gadget2":
-			_power_info(vv, "Gadget", Cfg.GADGETS[gsel].name, Cfg.GADGETS[gsel].blurb, GInput.action_name(loadout_slot))
+			var slot := 1 if loadout_slot == "gadget2" else 0
+			_power_info(vv, "gadget", inspect_power if Loadout.gadgets_ready(cls).has(inspect_power) else Loadout.gadget("", slot), back_to)
 		_:
-			var pv := _preview_view()
-			pv.custom_minimum_size.y = 300
-			vv.add_child(pv)
 			_weapon_info(vv, back_to)
-	cols.add_child(mid)
-	# 3. the three slots and what goes in them
-	var right := UI.vbox(10)
-	right.custom_minimum_size.x = 500
-	var slots := UI.hbox(8)
-	slots.add_child(_slot_tab("weapon", "Weapon", _wname(gid), back_to))
-	slots.add_child(_slot_tab("ability", "Ability  [%s]" % GInput.action_name("ability1"), Cfg.ABILITIES[ab].name, back_to))
+	left.add_child(mid)
+	cols.add_child(left)
+	# 2. your toy
+	var stage := _toy_stage(Chars.CHARACTERS.player, cls, selected_weapon)
+	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_child(stage)
+	# 3. the loadout, or the list for the slot you opened
+	var right := UI.vbox(8)
+	right.custom_minimum_size.x = 480
+	var first: Control = null
+	if loadout_picking:
+		first = _pick_list(right, back_to)
+	else:
+		first = _slot_column(right, back_to)
+	if in_match:
+		right.add_child(UI.para("Changes apply the next time you respawn.", 14, 0.8))
+	cols.add_child(right)
+	_focus_later(first)
+
+
+var inspect_power := ""
+
+
+func _class_tab(c: String, on: bool, back_to: String) -> Button:
+	var cd: Dictionary = Cfg.CLASSES[c]
+	var b := _card(on, U.col(CLASS_COL[c]), 62, func():
+		Loadout.set_cls(c)
+		selected_weapon = Loadout.gun()
+		loadout_picking = false
+		loadout_slot = "weapon"
+		collection(back_to))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := UI.vbox(-2)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	for l in [UI.label(str(cd.name).to_upper(), UI.DISPLAY, 24, UI.PAPER), UI.label("%d HP" % int(cd.health), UI.BOLD, 12, Color(UI.PAPER, 0.65))]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	_fill(b, v, Vector4(4, 4, 4, 6))
+	return b
+
+
+## A flat square-cornered card: dark, with a bright bar down its left edge when chosen.
+func _card(on: bool, accent: Color, height: float, f: Callable) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_ALL
+	b.custom_minimum_size = Vector2(0, height)
+	b.clip_contents = true
+	var n := UI.sb(Color(UI.INK, 0.72), 2)
+	n.border_width_left = 4
+	n.border_color = Color(accent, 0.35)
+	var h := UI.sb(Color(UI.GRAPE3, 0.95), 2)
+	h.border_width_left = 4
+	h.border_color = accent
+	var a := UI.sb(Color(UI.INK.lerp(accent, 0.22), 0.96), 2, 2, accent)
+	a.border_width_left = 8
+	b.add_theme_stylebox_override("normal", a if on else n)
+	b.add_theme_stylebox_override("hover", a if on else h)
+	b.add_theme_stylebox_override("pressed", a)
+	b.add_theme_stylebox_override("focus", UI._focus_ring(2))
+	UI._wire(b, f)
+	return b
+
+
+static func _fill(parent: Control, child: Control, pad: Vector4) -> void:
+	parent.add_child(child)
+	child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	child.offset_left = pad.x
+	child.offset_top = pad.y
+	child.offset_right = -pad.z
+	child.offset_bottom = -pad.w
+
+
+## A still of a blaster or melee weapon, lying sideways.
+func _thumb(id: String, px: Vector2i) -> Control:
+	var tr := TextureRect.new()
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2(px) * 0.5
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := SubViewport.new()
+	vp.size = px
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	tr.add_child(vp)
+	var env := WorldEnvironment.new()
+	env.environment = Lighting.environment({"background": "#000000", "fog": ["#000000", 1000.0, 2000.0], "exposure": 1.0, "hemi": ["#fff1dc", "#5a4a80", 1.4]})
+	env.environment.background_mode = Environment.BG_CLEAR_COLOR
+	env.environment.fog_enabled = false
+	env.environment.glow_enabled = false
+	vp.add_child(env)
+	var key := DirectionalLight3D.new()
+	key.light_color = U.col("#ffe2b8")
+	key.light_energy = 2.6 * Lighting.SUN_SCALE
+	vp.add_child(key)
+	key.look_at_from_position(Vector3(2, 3, 2), Vector3.ZERO, Vector3.UP)
+	var m := Node3D.new()
+	if Cfg.MELEE.has(id):
+		var inner := MeleeModel.build(id)
+		inner.rotation = Vector3(0, PI / 2, 0.35)
+		m.add_child(inner)
+	else:
+		var gun := WeaponModel.build(id)
+		gun.rotation.y = PI / 2
+		m.add_child(gun)
+	var aabb := _model_aabb(m)
+	m.position = -aabb.get_center()
+	vp.add_child(m)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = maxf(aabb.size.y, aabb.size.x * px.y / float(px.x)) * 1.15 + 0.01
+	cam.near = 0.05
+	cam.far = 50
+	vp.add_child(cam)
+	cam.position = Vector3(0, 0, 10)
+	tr.texture = vp.get_texture()
+	return tr
+
+
+## One of the four slot cards: what's in it, or an invitation to buy something for it.
+func _slot_card(slot: String, label_text: String, id: String, height: float, back_to: String) -> Button:
+	var b := _card(loadout_slot == slot, UI.SUN, height, func():
+		loadout_slot = slot
+		loadout_picking = true
+		inspect_power = ""
+		if slot == "weapon":
+			selected_weapon = Loadout.gun()
+		collection(back_to))
+	var h := UI.hbox(14)
+	var v := UI.vbox(0)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(UI.label(label_text.to_upper(), UI.BOLD, 12, Color(UI.PAPER, 0.6)))
+	var name_text: String = "EMPTY" if id == "" else (_wname(id) if slot == "weapon" else (Cfg.ABILITIES[id].name if slot == "ability" else Cfg.GADGETS[id].name))
+	var nm := UI.label(name_text.to_upper(), UI.DISPLAY, 28 if slot == "weapon" else 23, UI.PAPER if id != "" else Color(UI.PAPER, 0.4))
+	nm.clip_text = true
+	v.add_child(nm)
+	if id == "":
+		v.add_child(UI.label("Press to buy one", UI.BODY, 13, UI.SUN))
+	h.add_child(v)
+	if slot == "weapon":
+		var t := _thumb(id, Vector2i(420, 190))
+		t.custom_minimum_size = Vector2(210, 0)
+		h.add_child(t)
+	else:
+		var ic := ItemIcon.new(id, UI.PAPER if id != "" else Color(UI.PAPER, 0.35), 58)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(ic)
+	_fill(b, h, Vector4(20, 6, 14, 6))
+	return b
+
+
+func _slot_column(right: VBoxContainer, back_to: String) -> Control:
+	right.add_child(_section("Loadout"))
+	var first := _slot_card("weapon", "Weapon", Loadout.gun(), 128, back_to)
+	right.add_child(first)
+	right.add_child(_slot_card("ability", "Ability  [%s]" % GInput.action_name("ability1"), Loadout.abilities()[0], 84, back_to))
 	for i in 2:
 		var tab: String = "gadget" if i == 0 else "gadget2"
 		var key: String = GInput.action_name(tab)
 		if key == "" or key == "unbound":
 			key = GInput.action_name("weapon2" if i == 0 else "weapon3")  # its hand-slot key still picks it
-		slots.add_child(_slot_tab(tab, "Gadget %d  [%s]" % [i + 1, key], Cfg.GADGETS[Loadout.gadget("", i)].name, back_to))
-	right.add_child(slots)
+		right.add_child(_slot_card(tab, "Gadget %d  [%s]" % [i + 1, key], Loadout.gadget("", i), 84, back_to))
+	right.add_child(_section("Playstyles"))
+	for st in Loadout.PLAYSTYLES[Loadout.cls()]:
+		right.add_child(_playstyle_card(st, back_to))
+	return first
+
+
+func _playstyle_card(st: Dictionary, back_to: String) -> Control:
+	var need := Loadout.missing(st)
+	var cost := 0
+	for k in need:
+		cost += Progress.price(k)
+	var row := UI.hbox(4)
+	var on := Loadout.is_playstyle(st)
+	var b := _card(on, UI.TEAL, 66, func():
+		Loadout.use_playstyle(st)
+		selected_weapon = Loadout.gun()
+		collection(back_to))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var h := UI.hbox(8)
+	var v := UI.vbox(-2)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(UI.label(str(st.name).to_upper(), UI.DISPLAY, 20, UI.PAPER))
+	var line := "%s  /  %s" % [st.blurb, _wname(st.gun)]
+	var sub := UI.label(line if need.is_empty() else "%d of 4 owned. %s" % [4 - need.size(), st.blurb], UI.BODY, 12, Color(UI.PAPER, 0.65))
+	sub.clip_text = true
+	v.add_child(sub)
+	h.add_child(v)
+	for id in [st.ability] + st.gadgets:
+		var k: String = ("ability:" if id == st.ability else "gadget:") + id
+		var ic := ItemIcon.new(id, UI.PAPER if Progress.owns(k) else Color(UI.PAPER, 0.3), 30)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(ic)
+	_fill(b, h, Vector4(16, 4, 10, 4))
+	row.add_child(b)
+	if not need.is_empty():
+		var buy := UI.btn("● " + UI.thousands(cost), "primary", true, func():
+			if Progress.coins < cost:
+				return
+			for k in need:
+				Progress.unlock(k)
+			audio.fanfare(true)
+			Loadout.use_playstyle(st)
+			selected_weapon = Loadout.gun()
+			collection(back_to))
+		buy.disabled = Progress.coins < cost
+		buy.tooltip_text = "Buy everything this playstyle is missing"
+		buy.custom_minimum_size.x = 96
+		row.add_child(buy)
+	return row
+
+
+## The list for the open slot: two columns of cards. Owned ones equip on press; the rest show their price and are
+## bought from the panel on the left.
+func _pick_list(right: VBoxContainer, back_to: String) -> Control:
+	var cls := Loadout.cls()
+	var head := UI.hbox(8)
+	var title: String = {"weapon": "Choose a weapon", "ability": "Choose an ability", "gadget": "Choose gadget 1", "gadget2": "Choose gadget 2"}[loadout_slot]
+	var t := _section(title)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	var done := UI.btn("Done", "ghost", true, func():
+		loadout_picking = false
+		selected_weapon = Loadout.gun()
+		collection(back_to))
+	head.add_child(done)
+	right.add_child(head)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var grid := UI.grid(2, 10, 10)
+	var grid := UI.grid(2, 8, 8)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(grid)
+	right.add_child(sc)
+	var first: Control = null
+	var slot := 1 if loadout_slot == "gadget2" else 0
 	match loadout_slot:
 		"ability":
 			for id in Cfg.CLASSES[cls].abilities:
-				grid.add_child(_item_tile(Cfg.ABILITIES[id].name, "", UI.SHIELD, "EQUIPPED" if id == ab else "", id == ab, func():
+				var k: String = "ability:" + id
+				var equipped: bool = Loadout.abilities()[0] == id
+				var card := _pick_card(Cfg.ABILITIES[id].name, id, k, equipped, "EQUIPPED" if equipped else "", inspect_power == id, func():
+					inspect_power = id
 					Loadout.set_ability(id)
-					collection(back_to)))
-		"gadget", "gadget2":
-			for g in Cfg.CLASSES[cls].gadgets:
-				if Cfg.GADGETS.has(g):
-					var other := Loadout.gadget("", 1 - gslot)
-					grid.add_child(_item_tile(Cfg.GADGETS[g].name, "", UI.PINK, "EQUIPPED" if g == gsel else ("IN SLOT %d" % (2 - gslot) if g == other else ""), g == gsel, func():
-						Loadout.set_gadget(g, gslot)
-						collection(back_to)))
-		_:
-			for id in Cfg.CLASSES[cls].guns:
-				var owned: bool = Progress.owns(id)
-				var tag := "EQUIPPED" if id == gid else ("" if owned else "● " + UI.thousands(Progress.price(id)))
-				var t := _item_tile(Cfg.WEAPONS[id].name, Cfg.WEAPONS[id].category, U.col(_wcolor(id)), tag, id == selected_weapon, func():
-					selected_weapon = id
 					collection(back_to))
-				if not owned and id != selected_weapon:
-					t.modulate.a = 0.7
-				grid.add_child(t)
-			for mel in Cfg.CLASSES[cls].melees:
-				grid.add_child(_item_tile(Cfg.MELEE[mel].name, "Melee, instead of a blaster", U.col(Cfg.MELEE[mel].color), "EQUIPPED" if mel == gid else "", mel == selected_weapon, func():
-					selected_weapon = mel
-					collection(back_to)))
-	sc.add_child(grid)
-	right.add_child(sc)
-	cols.add_child(right)
-	_focus_later(first)
+				grid.add_child(card)
+				if first == null or inspect_power == id:
+					first = card
+		"gadget", "gadget2":
+			var other := Loadout.gadget("", 1 - slot)
+			for id in Loadout.gadgets_ready(cls):
+				var equipped: bool = Loadout.gadget("", slot) == id
+				var tag := "EQUIPPED" if equipped else ("IN SLOT %d" % (2 - slot) if id == other else "")
+				var card := _pick_card(Cfg.GADGETS[id].name, id, "gadget:" + id, equipped, tag, inspect_power == id, func():
+					inspect_power = id
+					Loadout.set_gadget(id, slot)
+					collection(back_to))
+				grid.add_child(card)
+				if first == null or inspect_power == id:
+					first = card
+		_:
+			for id in Loadout.weapons(cls):
+				var equipped: bool = Loadout.gun() == id
+				var card := _pick_card(_wname(id), id, Progress.key_of(id), equipped, "EQUIPPED" if equipped else "", selected_weapon == id, func():
+					selected_weapon = id
+					Loadout.set_gun(id)
+					collection(back_to))
+				grid.add_child(card)
+				if first == null or selected_weapon == id:
+					first = card
+	return first
+
+
+func _pick_card(name_text: String, id: String, key: String, equipped: bool, tag: String, looking: bool, f: Callable) -> Button:
+	var owned: bool = Progress.owns(key)
+	var is_gun: bool = Cfg.WEAPONS.has(id) or Cfg.MELEE.has(id)
+	var b := _card(equipped or looking, UI.SUN if equipped else UI.PAPER, 124, f)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := UI.vbox(2)
+	if is_gun:
+		var t := _thumb(id, Vector2i(360, 140))
+		t.custom_minimum_size = Vector2(0, 70)
+		t.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(t)
+	else:
+		var ic := ItemIcon.new(id, UI.PAPER, 62)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
+		v.add_child(ic)
+	if not owned:
+		v.modulate.a = 0.45
+	var nm := UI.label(name_text.to_upper(), UI.DISPLAY, 17, UI.PAPER)
+	nm.clip_text = true
+	v.add_child(nm)
+	_fill(b, v, Vector4(14, 8, 10, 6))
+	var label := tag if owned else "● " + UI.thousands(Progress.price(key))
+	if label != "":
+		var badge := _tag(label, UI.SUN if owned else Color(UI.INK, 0.95), UI.INK if owned else UI.SUN)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(badge)
+		_pin(badge, 1.0, 0.0, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
+		badge.offset_left = -6
+		badge.offset_right = -6
+		badge.offset_top = 6
+		badge.offset_bottom = 6
+	return b
+
+
+## The "Unlock for N" row under something you don't own. then() runs after buying it.
+func _buy_row(vv: VBoxContainer, key: String, then: Callable) -> void:
+	var row := UI.vbox(4)
+	var can: bool = Progress.can_afford(key)
+	var ub := UI.btn("Unlock for ● " + UI.thousands(Progress.price(key)), "primary", true, func():
+		if not Progress.unlock(key):
+			return
+		audio.fanfare(true)
+		then.call())
+	ub.disabled = not can
+	row.add_child(ub)
+	if not can:
+		row.add_child(UI.para("You have %s. Earn %s more by finishing matches." % [UI.thousands(Progress.coins), UI.thousands(Progress.price(key) - Progress.coins)], 13, 0.8))
+	vv.add_child(row)
 
 
 ## A weapon's name in its own colour, lifted and outlined so dark paints still read.
@@ -1470,64 +1747,47 @@ func _item_tile(title_text: String, sub: String, col: Color, tag: String, chosen
 	return b
 
 
-## Weapon / Ability / Gadget: the open slot's list shows on the right.
-func _slot_tab(slot: String, label_text: String, value: String, back_to: String) -> Button:
-	var on := loadout_slot == slot
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_ALL
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, 72)
-	b.clip_text = true
-	var pad := Vector4(12, 8, 12, 8)
-	var n := UI.sb(Color(UI.INK, 0.6), 4, 0, Color.TRANSPARENT, pad)
-	var a := UI.sb(Color(UI.INK, 0.92), 4, 0, Color.TRANSPARENT, pad)
-	a.border_width_bottom = 5
-	a.border_color = UI.SUN
-	var h := UI.sb(Color(UI.GRAPE3, 0.95), 4, 0, Color.TRANSPARENT, pad)
-	b.add_theme_stylebox_override("normal", a if on else n)
-	b.add_theme_stylebox_override("hover", a if on else h)
-	b.add_theme_stylebox_override("pressed", a)
-	b.add_theme_stylebox_override("focus", UI._focus_ring(4))
-	var v := UI.vbox(0)
-	v.add_child(UI.label(label_text.to_upper(), UI.BOLD, 12, Color(UI.PAPER, 0.7)))
-	var vl := UI.label(value.to_upper(), UI.DISPLAY, 19, UI.SUN if on else UI.PAPER)
-	vl.clip_text = true
-	vl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	v.add_child(vl)
-	b.add_child(v)
-	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = pad.x
-	v.offset_right = -pad.z
-	v.offset_top = pad.y
-	v.offset_bottom = -pad.w
-	UI._wire(b, func():
-		loadout_slot = slot
-		collection(back_to))
-	return b
-
-
-## The middle of Loadout for an ability or a gadget: its key, name and what it does.
-func _power_info(vv: VBoxContainer, kind: String, nm: String, desc: String, key: String) -> void:
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 30
-	vv.add_child(gap)
-	var h := UI.hbox(18)
-	var cap := UI.panel(UI.slant(UI.SUN, 0.18, 0, Color.TRANSPARENT, Vector4(20, 10, 20, 4), 4))
-	var kl := UI.label(key, UI.DISPLAY, 52, UI.INK)
-	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cap.add_child(kl)
-	cap.custom_minimum_size = Vector2(96, 0)
-	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(cap)
+## The details of an ability or a gadget: its key, name, what it does, and equip / unlock.
+func _power_info(vv: VBoxContainer, kind: String, id: String, back_to: String) -> void:
+	if id == "":
+		vv.add_child(UI.title("Nothing yet", 34))
+		vv.add_child(UI.para("Pick one from the list to see what it does, then unlock it with coins.", 16, 0.9))
+		return
+	var def: Dictionary = Cfg.ABILITIES[id] if kind == "ability" else Cfg.GADGETS[id]
+	var h := UI.hbox(14)
+	h.add_child(ItemIcon.new(id, UI.SUN, 76))
 	var tv := UI.vbox(-4)
-	tv.add_child(UI.label(kind.to_upper(), UI.BOLD, 15, Color(UI.PAPER, 0.7)))
-	tv.add_child(UI.title(nm, 48))
+	var key := GInput.action_name("ability1" if kind == "ability" else ("gadget2" if loadout_slot == "gadget2" else "gadget"))
+	tv.add_child(UI.label("%s  [%s]" % [kind.to_upper(), key], UI.BOLD, 14, Color(UI.PAPER, 0.7)))
+	var nm := UI.title(def.name, 34)
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tv.add_child(nm)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(tv)
 	vv.add_child(h)
-	vv.add_child(UI.para(desc, 19, 0.95))
-	var t := _tag("EQUIPPED", UI.GOOD, UI.INK)
-	t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	vv.add_child(t)
+	vv.add_child(UI.para(ABILITY_INFO[id].desc if kind == "ability" else def.blurb, 18, 0.95))
+	if def.has("cooldown"):
+		vv.add_child(UI.para("Cooldown %s seconds" % str(def.cooldown).trim_suffix(".0"), 15, 0.7))
+	var slot := 1 if loadout_slot == "gadget2" else 0
+	var item_key := "%s:%s" % [kind, id]
+	if not Progress.owns(item_key):
+		_buy_row(vv, item_key, func():
+			if kind == "ability":
+				Loadout.set_ability(id)
+			else:
+				Loadout.set_gadget(id, slot)
+			collection(back_to))
+	elif (Loadout.abilities()[0] == id if kind == "ability" else Loadout.gadget("", slot) == id):
+		var t := _tag("EQUIPPED", UI.GOOD, UI.INK)
+		t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		vv.add_child(t)
+	else:
+		vv.add_child(UI.btn("Equip", "primary", true, func():
+			if kind == "ability":
+				Loadout.set_ability(id)
+			else:
+				Loadout.set_gadget(id, slot)
+			collection(back_to)))
 
 
 func _find_redeem_out(msg: String) -> void:
@@ -1546,53 +1806,6 @@ static func _wcolor(id: String) -> String:
 		return Cfg.MELEE[id].color
 	var c: Dictionary = Cfg.WEAPONS[id].colors
 	return c.accent if c.main in ["#1d1d1f", "#f2f7ff"] else c.main
-
-
-func _preview_view() -> Control:
-	var svc := SubViewportContainer.new()
-	svc.stretch = true
-	svc.custom_minimum_size = Vector2(0, 260)
-	var vp := SubViewport.new()
-	vp.own_world_3d = true
-	vp.transparent_bg = true
-	vp.msaa_3d = Viewport.MSAA_4X
-	svc.add_child(vp)
-	var env := WorldEnvironment.new()
-	env.environment = Lighting.environment({"background": "#000000", "fog": ["#000000", 1000.0, 2000.0], "exposure": 1.0, "hemi": ["#fff1dc", "#5a4a80", 1.2]})
-	env.environment.background_mode = Environment.BG_CLEAR_COLOR
-	env.environment.fog_enabled = false
-	env.environment.glow_enabled = false
-	vp.add_child(env)
-	var key := DirectionalLight3D.new()
-	key.light_color = U.col("#ffe2b8")
-	key.light_energy = 2.5 * Lighting.SUN_SCALE
-	vp.add_child(key)
-	key.look_at_from_position(Vector3(2, 3, 2), Vector3.ZERO, Vector3.UP)
-	var cam := Camera3D.new()
-	cam.fov = 32
-	cam.near = 0.1
-	cam.far = 50
-	vp.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 0.35, 2.9), Vector3.ZERO, Vector3.UP)
-	var m: Node3D
-	if Cfg.MELEE.has(selected_weapon):
-		# lay the sword / spear sideways across the view (wrapped so its turn counts when it's sized)
-		m = Node3D.new()
-		var inner := MeleeModel.build(selected_weapon)
-		inner.rotation = Vector3(0, PI / 2, 0.35)
-		m.add_child(inner)
-	else:
-		m = WeaponModel.build(selected_weapon)
-	var aabb := _model_aabb(m)
-	var sz := aabb.size.length()
-	var s := 1.6 / maxf(0.01, sz)
-	m.scale = Vector3.ONE * s
-	m.position = -aabb.get_center() * s
-	var holder := Node3D.new()
-	holder.add_child(m)
-	vp.add_child(holder)
-	preview = {"model": holder}
-	return svc
 
 
 static func _model_aabb(n: Node3D) -> AABB:
@@ -1667,39 +1880,36 @@ func _weapon_info(vv: VBoxContainer, back_to: String) -> void:
 	var sc := HFlowContainer.new()
 	sc.add_theme_constant_override("h_separation", 6)
 	var cur_scope := Loadout.scope(id)
-	for s in Cfg.WEAPON_SCOPES[id]:
-		sc.add_child(UI.chip(Cfg.SCOPES[s].name, s == cur_scope, func():
-			Loadout.set_scope(id, s)
-			collection(back_to)))
+	for sid in Cfg.WEAPON_SCOPES[id]:
+		var k: String = "scope:" + sid
+		var has: bool = Progress.owns(k)
+		var chip := UI.chip(Cfg.SCOPES[sid].name if has else "%s  ● %d" % [Cfg.SCOPES[sid].name, Progress.price(k)], sid == cur_scope, func():
+			if not Progress.owns(k):
+				if not Progress.unlock(k):
+					return
+				audio.fanfare(true)
+			Loadout.set_scope(id, sid)
+			collection(back_to))
+		if not has:
+			chip.modulate.a = 0.85 if Progress.can_afford(k) else 0.45
+		sc.add_child(chip)
 	vv.add_child(sc)
 	var sd: Dictionary = Cfg.SCOPES[cur_scope]
 	var zoom: float = sd.zoom if sd.zoom != null else w.adsZoom
 	var zs := ("%.2f" % zoom).trim_suffix("0")
-	vv.add_child(UI.para("%s Zoom %sx." % [sd.blurb, zs], 13.5, 0.9))
-	if owned:
-		var row := UI.hbox(8)
-		var is_eq := Loadout.gun() == id
-		var b := UI.btn("Equipped" if is_eq else "Equip", "primary" if is_eq else "", true, func():
+	vv.add_child(UI.para("%s Zoom %sx. Scopes are bought once and fit every blaster that takes them." % [sd.blurb, zs], 13.5, 0.9))
+	if not owned:
+		_buy_row(vv, id, func():
 			Loadout.set_gun(id)
 			collection(back_to))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(b)
-		vv.add_child(row)
+	elif Loadout.gun() != id:
+		vv.add_child(UI.btn("Equip", "primary", true, func():
+			Loadout.set_gun(id)
+			collection(back_to)))
 	else:
-		var row := UI.hbox(8)
-		var can: bool = Progress.can_afford(id)
-		var ub := UI.btn("Unlock for ● " + UI.thousands(Progress.price(id)), "primary", true, func():
-			if not Progress.unlock(id):
-				return
-			audio.fanfare(true)
-			collection(back_to))
-		ub.disabled = not can
-		row.add_child(ub)
-		if not can:
-			var need := UI.para("You have %s. Earn %s more by finishing matches." % [UI.thousands(Progress.coins), UI.thousands(Progress.price(id) - Progress.coins)], 13, 0.8)
-			need.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(need)
-		vv.add_child(row)
+		var t := _tag("EQUIPPED", UI.GOOD, UI.INK)
+		t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		vv.add_child(t)
 
 
 ## The melee weapon's page in Loadout: what it does and how to use it.
@@ -1738,6 +1948,12 @@ func _melee_info(vv: VBoxContainer, id: String) -> void:
 		g.add_child(t)
 	vv.add_child(g)
 	vv.add_child(UI.para("Left click swings. Hits everyone in front of you.", 14, 0.9))
+	var k: String = Progress.key_of(id)
+	if not Progress.owns(k):
+		_buy_row(vv, k, func():
+			Loadout.set_gun(id)
+			collection(melee_back))
+		return
 	var is_eq := Loadout.gun() == id
 	var b := UI.btn("Equipped" if is_eq else "Equip (replaces your blaster)", "primary" if is_eq else "", true, func():
 		Loadout.set_gun(id)
@@ -1873,9 +2089,9 @@ func controls(back_to: String) -> void:
 	for a in Binds.ACTIONS:
 		var lbl: String = a.label
 		if a.id == "ability1":
-			lbl = "Ability (%s)" % Cfg.ABILITIES[ab[0]].name
+			lbl = "Ability (%s)" % (Cfg.ABILITIES[ab[0]].name if ab[0] != "" else "none yet")
 		elif a.id == "gadget" or a.id == "gadget2":
-			lbl = "Gadget (%s)" % Cfg.GADGETS[Loadout.gadget("", 1 if a.id == "gadget2" else 0)].name
+			lbl = "Gadget (%s)" % Cfg.GADGETS.get(Loadout.gadget("", 1 if a.id == "gadget2" else 0), {"name": "none yet"}).name
 		var k: Array = Binds.kb[a.id]
 		var cells := [_bind_btn(a.id, "0", Binds.key_label(k[0])), _bind_btn(a.id, "1", Binds.key_label(k[1]))]
 		if a.has("stick"):
@@ -1980,7 +2196,7 @@ func career() -> void:
 	left.add_child(_section("Toy record"))
 	var g := UI.grid(2, 10, 10)
 	for row in [["Matches", st.matches], ["Wins", st.wins], ["Pops", UI.thousands(int(st.kills))], ["Times popped", st.deaths], ["Accuracy", "%d%%" % acc], ["Best streak", st.bestStreak],
-			["Blasters", "%d / %d" % [Progress.owned.size(), Cfg.WEAPON_ORDER.size()]], ["Coins earned", UI.thousands(Progress.earned_total)]]:
+			["Blasters", "%d / %d" % [Progress.blaster_count(), Cfg.WEAPON_ORDER.size()]], ["Coins earned", UI.thousands(Progress.earned_total)]]:
 		var b := UI.panel(UI.sb(Color(UI.INK, 0.78), 6, 0, Color.TRANSPARENT, Vector4(16, 10, 16, 10)))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var bv := UI.vbox(-4)

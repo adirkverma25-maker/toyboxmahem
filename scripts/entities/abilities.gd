@@ -50,7 +50,9 @@ static func try_gadget(a: Actor, now: float, deps: Dictionary) -> bool:
 static func try_burst(a: Actor, now: float, deps: Dictionary, dir: Vector3) -> bool:
 	if not a.alive or not a.has("burst") or now < a.burst_ready_at or a.stunned_until > now or a.glitched_until > now or a.hide_until > now:
 		return false
-	a.burst_ready_at = now + float(Cfg.ABILITIES.burst.cooldown)
+	var slot := 0 if a.burst_readies[0] <= a.burst_readies[1] else 1
+	a.burst_readies[slot] = now + float(Cfg.ABILITIES.burst.cooldown)
+	a.burst_ready_at = minf(a.burst_readies[0], a.burst_readies[1])
 	a.reveal_at = now
 	deps.combat.throw_gadget(a, "bounceBurst", a.eye_pos() + Vector3(0, -0.15, 0), dir.normalized())
 	deps.audio.punch(false, _src(a))

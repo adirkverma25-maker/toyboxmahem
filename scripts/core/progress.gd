@@ -1,5 +1,6 @@
 extends Node
-## Coins and weapon unlocks (port of src/core/Progress.ts). Autoload "Progress".
+## Coins and unlocks (port of src/core/Progress.ts). Autoload "Progress".
+## Only the starter blasters are free: melee weapons, abilities, gadgets and scopes are bought too.
 ## Saved per account; the guest profile uses the plain key.
 
 signal changed
@@ -20,6 +21,12 @@ const WEAPON_PRICES := {
 	"harpoon": 1100,
 	"repeater": 1400,
 }
+## Everything else in the shop, keyed "melee:<id>", "ability:<id>", "gadget:<id>" or "scope:<id>".
+const MELEE_PRICE := 500
+const ABILITY_PRICE := 400
+const GADGET_PRICE := 300
+## a scope is bought once and fits every blaster that takes it; each blaster's first sight is free
+const SCOPE_PRICES := {"iron": 0, "spring": 0, "bare": 0, "dot": 150, "ring": 200, "x2": 250, "x4": 350, "x8": 500, "eagle": 200, "hawk": 300}
 const TIER_COLORS := {"Starter": "#cfd8dc", "Common": "#7dff6b", "Rare": "#5ff4ff", "Epic": "#c77dff", "Legendary": "#ffd23f"}
 
 ## Coin rewards for one finished match.
@@ -79,32 +86,62 @@ func _load() -> void:
 		if s.get("earnedTotal") is float or s.get("earnedTotal") is int:
 			earned_total = int(s.earnedTotal)
 		for id in s.get("owned", []):
-			if Cfg.WEAPONS.has(id):
-				owned[id] = true
+			if _known(str(id)):
+				owned[str(id)] = true
 
 
 func _save() -> void:
 	Store.set_json(_key(), {"coins": coins, "owned": owned.keys(), "earnedTotal": earned_total})
 
 
+## The key a thing is saved under: blasters by their id, melee weapons as "melee:<id>".
+static func key_of(id: String) -> String:
+	return "melee:" + id if Cfg.MELEE.has(id) else id
+
+
+static func price(id: String) -> int:
+	var k := key_of(id)
+	if WEAPON_PRICES.has(k):
+		return WEAPON_PRICES[k]
+	var kind := k.get_slice(":", 0)
+	if kind == "scope":
+		return SCOPE_PRICES.get(k.get_slice(":", 1), 0)
+	return {"melee": MELEE_PRICE, "ability": ABILITY_PRICE, "gadget": GADGET_PRICE}.get(kind, 0)
+
+
+static func _known(k: String) -> bool:
+	var v := k.get_slice(":", 1)
+	match k.get_slice(":", 0):
+		"melee":
+			return Cfg.MELEE.has(v)
+		"ability":
+			return Cfg.ABILITIES.has(v)
+		"gadget":
+			return Cfg.GADGETS.has(v)
+		"scope":
+			return Cfg.SCOPES.has(v)
+	return Cfg.WEAPONS.has(k)
+
+
 func owns(id: String) -> bool:
-	return owned.has(id)
-
-
-func price(id: String) -> int:
-	return WEAPON_PRICES[id]
+	var k := key_of(id)
+	return owned.has(k) or (k.begins_with("scope:") and price(k) == 0)
 
 
 func can_afford(id: String) -> bool:
-	return not owns(id) and coins >= WEAPON_PRICES[id]
+	return not owns(id) and coins >= price(id)
 
 
-## Spend coins on a weapon. Returns false if it's already owned or too expensive.
+func blaster_count() -> int:
+	return Cfg.WEAPON_ORDER.filter(func(id): return owned.has(id)).size()
+
+
+## Spend coins on something. Returns false if it's already owned or too expensive.
 func unlock(id: String) -> bool:
 	if not can_afford(id):
 		return false
-	coins -= WEAPON_PRICES[id]
-	owned[id] = true
+	coins -= price(id)
+	owned[key_of(id)] = true
 	_save()
 	changed.emit()
 	return true
@@ -153,12 +190,26 @@ func redeem(code: String) -> String:
 	var c := code.strip_edges().to_upper()
 	if c == "TOYBOXFREE":
 		var before := owned.size()
-		for id in Cfg.WEAPON_ORDER:
-			owned[id] = true
+		for k in all_items():
+			owned[k] = true
 		_save()
 		changed.emit()
-		return "Every blaster is unlocked!" if owned.size() > before else "You already have every blaster."
+		return "Everything is unlocked!" if owned.size() > before else "You already have everything."
 	return ""
+
+
+static func all_items() -> Array:
+	var out := Cfg.WEAPON_ORDER.duplicate()
+	for k in Cfg.MELEE:
+		out.append("melee:" + k)
+	for k in Cfg.ABILITIES:
+		out.append("ability:" + k)
+	for k in Cfg.GADGETS:
+		out.append("gadget:" + k)
+	for k in SCOPE_PRICES:
+		if SCOPE_PRICES[k] > 0:
+			out.append("scope:" + k)
+	return out
 
 
 func grant(n: int) -> void:

@@ -136,7 +136,7 @@ func progress_of(d: Dictionary) -> Dictionary:
 	if d.id == "coins_10000":
 		return {"have": mini(Progress.earned_total, 10000), "goal": 10000}
 	if d.id == "all_blasters":
-		return {"have": Progress.owned.size(), "goal": Cfg.WEAPON_ORDER.size()}
+		return {"have": Progress.blaster_count(), "goal": Cfg.WEAPON_ORDER.size()}
 	return {}
 
 
@@ -187,7 +187,7 @@ func _check_counts(quiet := false) -> void:
 func _check_progress(quiet := false) -> void:
 	if Progress.earned_total >= 10000:
 		unlock("coins_10000", quiet)
-	if Progress.owned.size() >= Cfg.WEAPON_ORDER.size():
+	if Progress.blaster_count() >= Cfg.WEAPON_ORDER.size():
 		unlock("all_blasters", quiet)
 
 

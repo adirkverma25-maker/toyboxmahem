@@ -596,7 +596,7 @@ const PICKUPS := {
 
 const ABILITIES := {
 	## Medium: throws a springy pulse (GADGETS.bounceBurst) that launches every toy it catches, you included
-	"burst": {"name": "Bounce Burst", "key": "Q", "cooldown": 12.0},
+	"burst": {"name": "Bounce Burst", "key": "Q", "cooldown": 7.0, "charges": 2},
 	## Light: snap back to where you stood `back` seconds ago
 	"rewind": {"name": "Rewind", "key": "Q", "cooldown": 16.0, "back": 3.0},
 	"dash": {"name": "Wind-Up Dash", "key": "Q", "cooldown": 5.0},

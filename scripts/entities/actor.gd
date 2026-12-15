@@ -23,6 +23,8 @@ class Intent:
 		ads = false
 
 static var next_id := 1
+## the Low Gravity event (jump pads keep normal gravity so they still land where they aim)
+static var gravity_scale := 1.0
 
 const AUTOSTEP_HEIGHT := 0.56
 const SNAP := 0.35
@@ -132,6 +134,12 @@ var grapple_ready_at := 0.0
 var cloak_ready_at := 0.0
 var shield_ready_at := 0.0
 var burst_ready_at := 0.0
+## Bounce Burst: when each of its charges is back (burst_ready_at = the first of them)
+var burst_readies := [0.0, 0.0]
+
+
+func burst_charges(now: float) -> int:
+	return burst_readies.filter(func(t): return t <= now).size()
 var rewind_ready_at := 0.0
 ## [time, feet] every quarter second, newest last (Rewind)
 var trail: Array = []
@@ -799,7 +807,7 @@ func move(intent: Intent, dt: float, now: float, ev: Dictionary = {}) -> void:
 		_emit(ev, "on_jump", [self])
 	# --- gravity
 	if not dashing and grapple == null:
-		vel.y -= M.gravity * dt
+		vel.y -= M.gravity * dt * (1.0 if launched else gravity_scale)
 	if vel.y < -40:
 		vel.y = -40
 

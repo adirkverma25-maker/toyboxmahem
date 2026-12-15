@@ -848,6 +848,7 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 			"burst":
 				left = a.burst_ready_at - now
 				total = Cfg.ABILITIES.burst.cooldown
+				(e.col.get_child(1) as Label).text = "Burst x%d" % a.burst_charges(now)
 			"rewind":
 				left = a.rewind_ready_at - now
 				total = Cfg.ABILITIES.rewind.cooldown

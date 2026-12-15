@@ -1,7 +1,7 @@
 # Toybox Mayhem: brief for Codex
 
 You are taking over a working game. Your job is to turn it into a destruction-heavy, team objective game show
-with its own **glass** identity, then add matchmaking and a story mode.
+then add matchmaking and a story mode.
 
 **Originality rule.** Take the genre and the mechanics: classes, heavy destruction, team cash-grab objectives, show
 presentation. Everything a player sees or hears stays ours: names, characters, guns, gadget looks, maps, UI, music,
@@ -47,29 +47,15 @@ sh tools/check.sh                      # compile every script (also grep the out
 Screenshot runs need a window. Open and look at the images. Your first deliverable is one page saying what already
 works, what feels weak, and why, with screenshots.
 
-## 3. The glass twist
+## 3. Look
 
-The world is a glass showpiece: a game show staged inside a giant display case.
-
-- **Destruction is the star.** Panes crack in stages, then burst into shards that catch the light and tinkle. Solid
-  walls show glass-fibre edges where they break.
-- **Look:** blown-glass and candy-acrylic accents, bright rims, clean reflections, coloured light through broken
-  windows. Vaults, pickups and objective stations are glowing glass objects.
-- **UI:** frosted-glass panels with a soft blur and thin bright edges, replacing the current solid slabs.
-- **Readability wins.** Toys and enemy outlines stay opaque and high-contrast. Smoke, glass and glare never hide a
-  player unintentionally.
-- **Performance.** Real transparency and refraction are expensive on the target laptop. Fake it with opaque
-  materials, fresnel rims and reflections; keep true screen-space refraction for a few hero objects. Low and Medium
-  quality must run as fast as they do now. Measure with `--exp=transp`.
-
-Deliver a look test (one building, one toy, one HUD panel, before and after) and get it approved before restyling
-everything.
+Keep the current toy look. (An earlier glass restyle was cancelled.) Matchmaking and story mode are specified in
+`STORY_AND_ONLINE.md`, which replaces phases 5 and 6 below.
 
 ## 4. Phases
 
 Each phase ends playable, tested and on its own branch. Do them in order.
 
-1. **Glass look.** Materials, shatter effects and sounds, frosted UI.
 2. **Cash mode** (working name "Gem Run"). Four teams of three. Open a vault, carry the gem jar to a bank station,
    defend it while it counts down; others can steal it. Carried jars can be thrown and dropped. Add the mode in
    `scripts/match/`, teach bots to play it, show it on the HUD, sync it online.
@@ -79,7 +65,7 @@ Each phase ends playable, tested and on its own branch. Do them in order.
    original announcer and crowd.
 5. **One Play button.** Bots get believable usernames. Single player and online merge into one queue: find
    players, fill the empty seats with bots, start within 30 seconds even when nobody else is on.
-6. **Story mode.** Script and chapter outline first, for approval. Toys are contestants on the glass show and
+6. **Story mode.** Script and chapter outline first, for approval. Toys are contestants on a game show and
    uncover who runs it. Uses all four maps plus new areas and routes linking them, every class, weapon, ability and
    gadget, in-engine cutscenes, and boss fights. Story progress saves per account.
 
@@ -101,7 +87,6 @@ the only way to find a match. Ask the owner before changing this.
 
 ## 6. Ask the owner
 
-1. How far should the glass look go: accents (recommended), or whole buildings and toys made of glass?
-2. Cash mode name, and team count if four teams of three feels crowded on these maps.
-3. Should matchmaking mix protected (anti-cheat) and unprotected players? Today a protected host removes
+1. Cash mode name, and team count if four teams of three feels crowded on these maps.
+2. Should matchmaking mix protected (anti-cheat) and unprotected players? Today a protected host removes
    unprotected guests.

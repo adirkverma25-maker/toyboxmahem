@@ -108,7 +108,7 @@ static func gun(c := "") -> String:
 	if c == "":
 		c = cls()
 	var g := str(_data()[c].get("gun", ""))
-	if (Cfg.CLASSES[c].melees as Array).has(g):
+	if (Cfg.CLASSES[c].melees as Array).has(g) and _prog().owns(g):
 		return g
 	if Cfg.CLASSES[c].guns.has(g) and _prog().owns(g):
 		return g
@@ -117,7 +117,7 @@ static func gun(c := "") -> String:
 
 static func set_gun(id: String) -> void:
 	var c := cls()
-	if not (Cfg.CLASSES[c].melees as Array).has(id) and (not Cfg.CLASSES[c].guns.has(id) or not _prog().owns(id)):
+	if not weapons(c).has(id) or not _prog().owns(id):
 		return
 	var d := _data()
 	d[c].gun = id
@@ -127,7 +127,7 @@ static func set_gun(id: String) -> void:
 static func scope(id: String) -> String:
 	var pick = _scope_map().get(id)
 	var fits: Array = Cfg.WEAPON_SCOPES[id]
-	return pick if pick is String and fits.has(pick) else fits[0]
+	return pick if pick is String and fits.has(pick) and _prog().owns("scope:" + pick) else fits[0]
 
 
 static func set_scope(id: String, s: String) -> void:
@@ -142,15 +142,15 @@ static func abilities(c := "") -> Array:
 	if c == "":
 		c = cls()
 	var allowed: Array = Cfg.CLASSES[c].abilities
-	for x in _data()[c].get("abilities", []):
-		if allowed.has(x):
+	for x in _data()[c].get("abilities", []) + allowed:
+		if allowed.has(x) and _prog().owns("ability:" + x):
 			return [x]
-	return [DEFAULTS[c].abilities[0]]
+	return [""]  # none bought yet
 
 
 static func set_ability(id: String) -> void:
 	var c := cls()
-	if not Cfg.CLASSES[c].abilities.has(id):
+	if not Cfg.CLASSES[c].abilities.has(id) or not _prog().owns("ability:" + id):
 		return
 	var d := _data()
 	d[c].abilities = [id]
@@ -162,17 +162,25 @@ static func gadgets_ready(c: String) -> Array:
 	return (Cfg.CLASSES[c].gadgets as Array).filter(func(g): return Cfg.GADGETS.has(g))
 
 
-## A class's gadget in slot 0 or 1 (default: the current class). The two are never the same.
+static func gadgets_owned(c: String) -> Array:
+	return gadgets_ready(c).filter(func(g): return _prog().owns("gadget:" + g))
+
+
+## A class's gadget in slot 0 or 1 (default: the current class), "" when you haven't bought enough of them.
+## The two are never the same.
 static func gadget(c := "", slot := 0) -> String:
 	if c == "":
 		c = cls()
-	var ready := gadgets_ready(c)
-	var first := str(_data()[c].get("gadget", ""))
-	if not ready.has(first):
-		first = DEFAULTS[c].gadget
+	var ready := gadgets_owned(c)
+	var d: Dictionary = _data()[c]
+	var first := ""
+	for g in [str(d.get("gadget", "")), DEFAULTS[c].gadget] + ready:
+		if ready.has(g):
+			first = g
+			break
 	if slot == 0:
 		return first
-	for g in [str(_data()[c].get("gadget2", "")), DEFAULTS[c].gadget2] + ready:
+	for g in [str(d.get("gadget2", "")), DEFAULTS[c].gadget2] + ready:
 		if ready.has(g) and g != first:
 			return g
 	return ""
@@ -182,10 +190,10 @@ static func gadget_pair(c := "") -> Array:
 	return [gadget(c, 0), gadget(c, 1)]
 
 
-## Put a gadget in a slot; if the other slot had it, the two swap.
+## Put a gadget you own in a slot; if the other slot had it, the two swap.
 static func set_gadget(id: String, slot := 0) -> void:
 	var c := cls()
-	if not gadgets_ready(c).has(id):
+	if not gadgets_owned(c).has(id):
 		return
 	var pair := gadget_pair(c)
 	if pair[1 - slot] == id:
@@ -195,3 +203,42 @@ static func set_gadget(id: String, slot := 0) -> void:
 	d[c].gadget = pair[0]
 	d[c].gadget2 = pair[1]
 	_save(d)
+
+
+## Ready-made loadouts, three per class. Picking one equips whatever you own of it.
+const PLAYSTYLES := {
+	"light": [
+		{"id": "assassin", "name": "Assassin", "blurb": "Get close, hit hard, vanish.", "gun": "sword", "ability": "dash", "gadgets": ["smokeBomb", "flashbang"]},
+		{"id": "scout", "name": "Scout", "blurb": "Hold a high spot and pick them off.", "gun": "thunderspring", "ability": "grapple", "gadgets": ["motionSensor", "smokeBomb"]},
+		{"id": "trickster", "name": "Trickster", "blurb": "Doors, rewinds and glitches.", "gun": "plasti9", "ability": "rewind", "gadgets": ["portal", "glitchJug"]},
+	],
+	"medium": [
+		{"id": "medic", "name": "Medic", "blurb": "Keep the team standing.", "gun": "jackBlaster", "ability": "shield", "gadgets": ["healthInfuser", "foamCanister"]},
+		{"id": "defender", "name": "Defender", "blurb": "Lock down the objective.", "gun": "atm", "ability": "vortex", "gadgets": ["turret", "explosiveMine"]},
+		{"id": "skirmisher", "name": "Skirmisher", "blurb": "Never stop moving.", "gun": "repeater", "ability": "burst", "gadgets": ["airBlaster", "pyroGrenade"]},
+	],
+	"heavy": [
+		{"id": "breacher", "name": "Breacher", "blurb": "Every wall is a door.", "gun": "walloper", "ability": "rush", "gadgets": ["melter", "stickyBomb"]},
+		{"id": "fortress", "name": "Fortress", "blurb": "Stand your ground.", "gun": "foamFury", "ability": "hide", "gadgets": ["barricade", "remoteCharge"]},
+		{"id": "hunter", "name": "Hunter", "blurb": "Drag them in, finish them off.", "gun": "harpoon", "ability": "winch", "gadgets": ["pyroMine", "glitchMine"]},
+	],
+}
+
+
+## The shop keys a playstyle needs that you don't own yet.
+static func missing(style: Dictionary) -> Array:
+	var keys := [_prog().key_of(style.gun), "ability:" + style.ability]
+	for g in style.gadgets:
+		keys.append("gadget:" + g)
+	return keys.filter(func(k): return not _prog().owns(k))
+
+
+static func use_playstyle(style: Dictionary) -> void:
+	set_gun(style.gun)
+	set_ability(style.ability)
+	for i in 2:
+		set_gadget(style.gadgets[i], i)
+
+
+static func is_playstyle(style: Dictionary) -> bool:
+	return gun() == style.gun and abilities()[0] == style.ability and gadget("", 0) == style.gadgets[0] and gadget("", 1) == style.gadgets[1]

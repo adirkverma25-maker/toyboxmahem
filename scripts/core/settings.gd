@@ -32,6 +32,7 @@ const DEFAULTS := {
 	"showFps": false,
 	"fullscreen": false,
 	"map": "bedroom",
+	"weather": "random",
 	"primary": "foamFury",
 	"secondary": "plasti9",
 	"scopes": "{}",

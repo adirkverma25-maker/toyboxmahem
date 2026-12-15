@@ -24,6 +24,11 @@ var collapse: Collapse
 ## the throw preview while you hold the gadget key
 var grenade_arc: GrenadeArc
 var pickups: Pickups
+var weather: Weather
+var arena_events: ArenaEvents
+## online: the weather the host picked for this match
+var weather_pick := ""
+var event_clock := 0.0
 var match_: Match
 var hud: HUD
 var menus: Menus
@@ -137,6 +142,11 @@ func _init_game() -> void:
 	spawn_points = nav.spawn_points(22, func(n): return n.open >= 6 and n.pos.y < hy - 1 and n.get("under", -1) < 0)
 	shelf_spawns = nav.spawn_points(10, func(n): return n.pos.y > hy and n.open >= 3 and n.get("under", -1) < 0)
 	print("[nav] %d nodes in sealed pockets (no spawns there)" % nav.sealed_nodes().size())
+	weather = Weather.new()
+	r.world.add_child(weather)
+	weather.setup(r, phys, arena.bounds, map.sky)
+	arena_events = ArenaEvents.new(self)
+	r.world.add_child(arena_events)
 	await _step("Filling the toy box", 0.65)
 	fx = Effects.new()
 	r.world.add_child(fx)
@@ -314,6 +324,9 @@ func _autotest() -> void:
 	if screen == "achicons":
 		await AchievementIcons.run(self, shots if shots != "" else "build/achievement_icons")
 		get_tree().quit()
+		return
+	if screen == "showtest":
+		await ShowTest.run(self, shots)
 		return
 	if screen == "gadgettest":
 		await GadgetTest.run(self)
@@ -976,12 +989,14 @@ func _drop_hill() -> void:
 func _on_piece_broken(id: int) -> void:
 	nav.open_piece(id)
 	var p: Dictionary = destruction.pieces[id]
+	weather.piece_gone(AABB(p.mn, p.mx - p.mn))
 	combat.piece_gone(AABB(p.mn, p.mx - p.mn).grow(0.6 if not p.floor else 0.25))
 	if host:
 		host.piece_broken(id)
 
 
 func _clear_match() -> void:
+	arena_events.reset()
 	for a in actors:
 		if a.model:
 			(a.model as Node).queue_free()
@@ -1026,6 +1041,9 @@ func _world_dict() -> Dictionary:
 		"objective": func(a: Actor):
 			if match_.phase != "playing":
 				return null
+			var crate = arena_events.supply_at()
+			if crate != null and a.id % 3 == 0:
+				return {"pos": crate, "radius": 1.2, "height": 2.0}
 			if match_.gem:
 				return {"pos": match_.gem.target(a), "radius": 2.2, "height": 2.0}
 			var h = match_.hill
@@ -1043,6 +1061,14 @@ func _world_dict() -> Dictionary:
 	}
 
 
+## The weather asked for on this PC (--weather= wins over the setting).
+func weather_choice() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--weather="):
+			return arg.trim_prefix("--weather=")
+	return str(Settings.get_v("weather"))
+
+
 ## Start a match. Solo: `seats` is left out and the cast is you plus the mode's bots, as always.
 ## Online: `seats` lists every toy in order (same order on every machine) and `local_seat` is yours.
 func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
@@ -1058,6 +1084,9 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 	_clear_match()
 	time = 0
 	match_seconds = 0
+	event_clock = 0.0
+	weather.apply(Weather.resolve(weather_pick if online() and weather_pick != "" else weather_choice()))
+	print("[weather] %s" % weather.kind)
 	var world := _world_dict()
 	var training: bool = def.get("training", false)
 	training_gun = ""
@@ -1585,6 +1614,7 @@ func _back_to_menu() -> void:
 	Engine.time_scale = 1
 	input.exit_lock()
 	_clear_match()
+	weather.clear()
 	hud.show_hud(false)
 	menus.resume_hint(false, Callable())
 	r.set_menu_blur(true)
@@ -1844,6 +1874,9 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 	hill_zone.update(dt, m.hill, Settings.get_v("reducedMotion"))
 	sector_zones.update(dt, m.sectors)
 	_update_revives(dt, now)
+	if m.phase == "playing" and not m.mode.get("training", false):
+		event_clock += dt
+		arena_events.update(dt, event_clock, true)
 	# respawns
 	if m.phase != "ended":
 		for a in actors:
@@ -1915,6 +1948,7 @@ func _guest_tick(dt: float, real_dt: float, blocked: bool) -> void:
 		gem_display.sync(m.gem, player.actor, now)
 	hill_zone.update(dt, m.hill, Settings.get_v("reducedMotion"))
 	sector_zones.update(dt, m.sectors)
+	arena_events.update(dt, 0.0, false)
 	_update_rigs(dt)
 	pl.update_camera(real_dt, now)
 	pl.update_viewmodel(real_dt, now)
@@ -1963,6 +1997,8 @@ func on_match_event(e) -> void:
 			"extra":
 				hud.pickup("Overtime! Last bank decides the score", "#ffd23f")
 				audio.announce()
+	elif e is Dictionary and e.has("show"):
+		arena_events.start(e)
 	elif e is Dictionary:
 		_on_sector_event(e)
 	elif e == "go":

@@ -121,6 +121,7 @@ func _on_host_msg(m: Dictionary, _from: String) -> void:
 			life = 0
 			buffer.clear()
 			_hill_site = -1
+			g.weather_pick = str(info.get("weather", ""))
 			g.start_online_match(str(info.mode), seats, seat)
 			g.combat.local_mover = g.player.actor if g.player else null
 		"snap":

@@ -23,7 +23,8 @@ static func run(g) -> void:
 		if arg.begins_with("--shots="):
 			shots = arg.trim_prefix("--shots=")
 	# hand slots: 2 / F picks the gadget, fire held aims, release throws and goes back to the weapon; 3, 4 and the wheel
-	pa.gadget = "fragGrenade"
+	pa.gadgets = ["fragGrenade", "smokeBomb"]  # both slots filled, whatever this PC's player has bought
+	pa.gadget_slot = 0
 	pa.gadget_ready_at = 0
 	pa.teleport(Vector3(0, 0.3, 14))
 	pa.yaw = 0

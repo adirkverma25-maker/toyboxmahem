@@ -95,7 +95,8 @@ func start() -> void:
 	var seats := Roster.build_seats(lobby.mode, players(), int(lobby.bots))
 	lobby.started = true
 	broadcast_lobby()
-	net.send_game({"g": "start", "info": {"mode": lobby.mode, "map": lobby.map, "seats": seats}})
+	g.weather_pick = Weather.resolve(g.weather_choice())
+	net.send_game({"g": "start", "info": {"mode": lobby.mode, "map": lobby.map, "seats": seats, "weather": g.weather_pick}})
 	g.start_online_match(lobby.mode, seats, 0)
 
 
