@@ -145,6 +145,7 @@ func _init_game() -> void:
 	weather = Weather.new()
 	r.world.add_child(weather)
 	weather.setup(r, phys, arena.bounds, map.sky)
+	weather.clock = _day_seconds
 	arena_events = ArenaEvents.new(self)
 	r.world.add_child(arena_events)
 	await _step("Filling the toy box", 0.65)
@@ -673,6 +674,7 @@ func _autotest() -> void:
 		match screen:
 			"play": menus.play()
 			"loadout": menus.collection("main")
+			"starter": menus.starter()
 			"settings": menus.settings_screen("main")
 			"controls": menus.controls("main")
 			"login": menus.login("register")
@@ -1059,6 +1061,15 @@ func _world_dict() -> Dictionary:
 		"team_mode": Modes.MODES[mode].teams, "mode": mode,
 		"traversal": func(): return traversal,
 	}
+
+
+## How far into the day this match is: from the match clock, which the host shares with everyone.
+func _day_seconds() -> float:
+	if match_ == null:
+		return 0.0
+	if mode == "training":
+		return match_seconds  # no clock to run down
+	return maxf(0.0, float(match_.mode.timeLimit) - match_.time_left)
 
 
 ## The weather asked for on this PC (--weather= wins over the setting).

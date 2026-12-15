@@ -160,7 +160,7 @@ func epic_wait() -> void:
 
 
 func _epic_settled() -> void:
-	if current != "epic" and current != "login" and current != "main":
+	if current != "epic" and current != "login" and current != "main" and current != "starter":
 		return
 	if Epic.signed_in() or not Accounts.needs_choice():
 		main()
@@ -516,7 +516,73 @@ func _player_name() -> String:
 
 
 # ------------------------------------------------------------------ lobby (Play tab)
+## The free starting playstyles, one per class: shown once on the way to the lobby while any is untaken.
+var starter_skipped := false
+var starter_picks := {}  # class -> playstyle
+
+
+func starter() -> void:
+	current = "starter"
+	var v := _screen(1240)
+	v.add_child(UI.title("Choose your starting playstyles", 40))
+	v.add_child(UI.para("One for each class, free. You keep its weapon, ability and two gadgets. Everything else is bought with coins."))
+	var cols := UI.hbox(14)
+	var first: Control = null
+	var waiting := 0
+	for c in Cfg.CLASS_ORDER:
+		var col := UI.vbox(8)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_child(UI.label(str(Cfg.CLASSES[c].name).to_upper(), UI.DISPLAY, 28, U.col(CLASS_COL[c])))
+		var open := Loadout.free_start(c)
+		if open and not starter_picks.has(c):
+			waiting += 1
+		for st in Loadout.PLAYSTYLES[c]:
+			var on: bool = starter_picks.get(c, {}).get("id", "") == st.id if open else Progress.started.get(c, "") == st.id
+			var b := _card(on, U.col(CLASS_COL[c]), 108, func():
+				if Loadout.free_start(c):
+					starter_picks[c] = st
+					starter())
+			b.disabled = not open
+			var h := UI.hbox(8)
+			var t := UI.vbox(0)
+			t.alignment = BoxContainer.ALIGNMENT_CENTER
+			t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			t.add_child(UI.label(str(st.name).to_upper(), UI.DISPLAY, 24, UI.SUN if on else UI.PAPER))
+			t.add_child(UI.label(_wname(st.gun), UI.BOLD, 14, UI.PAPER))
+			for line in [Cfg.ABILITIES[st.ability].name, "%s, %s" % [Cfg.GADGETS[st.gadgets[0]].name, Cfg.GADGETS[st.gadgets[1]].name]]:
+				var l := UI.label(line, UI.BODY, 12, Color(UI.PAPER, 0.65))
+				l.clip_text = true
+				t.add_child(l)
+			h.add_child(t)
+			var pic := _thumb(st.gun, Vector2i(300, 160))
+			pic.custom_minimum_size = Vector2(130, 0)
+			h.add_child(pic)
+			_fill(b, h, Vector4(16, 4, 8, 4))
+			col.add_child(b)
+			if on or first == null:
+				first = b
+		cols.add_child(col)
+	v.add_child(cols)
+	var go := UI.btn("Start playing" if waiting == 0 else "Pick %d more" % waiting, "primary", true, func():
+		for c in starter_picks:
+			Loadout.claim_start(c, starter_picks[c])
+		starter_picks = {}
+		audio.fanfare(true)
+		main())
+	go.disabled = waiting > 0
+	var later := UI.btn("Later", "ghost", true, func():
+		starter_skipped = true
+		starter_picks = {}
+		main())
+	later.set_meta("is_back", true)
+	v.add_child(_actions([go, later]))
+	_focus_later(go if waiting == 0 else first)
+
+
 func main() -> void:
+	if not starter_skipped and not Engine.has_meta("dev_noinput") and Cfg.CLASS_ORDER.any(func(c): return Loadout.free_start(c)):
+		starter()
+		return
 	current = "main"
 	back = "main"
 	if not Modes.MODE_ORDER.has(mode):
@@ -1588,7 +1654,16 @@ func _playstyle_card(st: Dictionary, back_to: String) -> Control:
 		h.add_child(ic)
 	_fill(b, h, Vector4(16, 4, 10, 4))
 	row.add_child(b)
-	if not need.is_empty():
+	if Loadout.free_start(Loadout.cls()) and not need.is_empty():
+		var free := UI.btn("Free", "primary", true, func():
+			Loadout.claim_start(Loadout.cls(), st)
+			selected_weapon = Loadout.gun()
+			audio.fanfare(true)
+			collection(back_to))
+		free.tooltip_text = "Your one free starting playstyle for this class"
+		free.custom_minimum_size.x = 96
+		row.add_child(free)
+	elif not need.is_empty():
 		var buy := UI.btn("● " + UI.thousands(cost), "primary", true, func():
 			if Progress.coins < cost:
 				return

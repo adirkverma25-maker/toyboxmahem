@@ -389,20 +389,12 @@ func _tick_supply(e: Dictionary, t: float, authority: bool) -> void:
 # ------------------------------------------------------------------ power cut
 func _lights(e: Dictionary, off: bool) -> void:
 	var env: Environment = g.r.env.environment
-	var sun: DirectionalLight3D = g.r.sun
+	g.weather.power_cut = off  # sun, sky, ambient and exposure are the weather's to set
+	g.weather.relight()
 	if off:
-		e.was = {"env": env, "ambient": env.ambient_light_energy, "bg": env.background_color, "fog": env.fog_light_color,
-			"sun": sun.light_energy if sun else 0.0, "points": [],
-			"exposure": env.tonemap_exposure, "reflected": env.reflected_light_source, "vm": g.r.vm_env.tonemap_exposure}
-		# the sky keeps lighting and shining off everything however dim the lamps are: close the camera down too
-		env.tonemap_exposure *= 0.2
+		e.was = {"env": env, "reflected": env.reflected_light_source, "points": []}
+		# the sky keeps shining off everything however dim the lamps are
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-		g.r.vm_env.tonemap_exposure *= 0.45
-		env.ambient_light_energy *= 0.14
-		env.background_color = Color("#05060c")
-		env.fog_light_color = Color("#05060c")
-		if sun:
-			sun.light_energy *= 0.08
 		for l in g.r.point_lights:
 			if is_instance_valid(l):
 				e.was.points.append([l, l.light_energy])
@@ -418,14 +410,7 @@ func _lights(e: Dictionary, off: bool) -> void:
 				e.nodes.append(lamp)
 	elif e.has("was"):
 		if env == e.was.env:  # not rebuilt meanwhile (a new match or weather does that)
-			env.ambient_light_energy = e.was.ambient
-			env.background_color = e.was.bg
-			env.fog_light_color = e.was.fog
-			env.tonemap_exposure = e.was.exposure
 			env.reflected_light_source = e.was.reflected
-		g.r.vm_env.tonemap_exposure = e.was.vm
-		if sun:
-			sun.light_energy = e.was.sun
 		for p in e.was.points:
 			if is_instance_valid(p[0]):
 				p[0].light_energy = p[1]

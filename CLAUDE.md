@@ -75,6 +75,10 @@ The host advances `scripts/match/gem_run.gd` in Match.update. Guest snapshots us
 
 Only the starter blasters are free. `Progress.owned` keys: blaster ids, `melee:<id>`, `ability:<id>`, `gadget:<id>`, `scope:<id>` (a scope is bought once; each gun's first sight is free). `Loadout.abilities()` is `[""]` and `gadget()` is `""` until bought, so check before indexing `Cfg.ABILITIES` / `Cfg.GADGETS`. `Loadout.PLAYSTYLES` = three ready-made picks per class. The Loadout screen (`menus.collection`) is item details left, toy centre, slot cards + playstyles right; `loadout_picking` swaps the right column for the item list. Ability / gadget pictograms: `ui/item_icon.gd`. Bots ignore ownership.
 
+**Free starting playstyles** (Beta 13): one per class. `Loadout.free_start(c)` / `claim_start(c, style)` -> `Progress.claim_start` (saved as `started`); `menus.starter()` is shown by `main()` until claimed or "Later" (never in automated runs; `--screen=starter`). The playstyle cards on Loadout show "Free" for an unclaimed class. Map skies that are unlit must go through `Weather.painted_sky()` so night darkens them.
+
 ## Weather and mid-game events
+
+Day and night: a day lasts `Weather.DAY_SECONDS` (6 minutes), matches start at 9:00 and the hour comes from the match clock (so host and guests agree). `Weather.relight()` alone sets sun, ambient, sky / fog colour and exposure each frame (the power cut only sets `weather.power_cut`); never write those elsewhere during a match. `--hour=<0..24>` freezes it for screenshots. Windows renders with Vulkan: on Direct3D 12 the fall weather hung an Intel Arc GPU.
 
 `world/weather.gd` (sunny / stormy / snowy / fall, setting `weather`, `--weather=<id>`): looks and sound only. Snow, puddles and leaves are laid on the highest surface (rays from just under `arena.bounds.end.y`) and redone when pieces break. `match/arena_events.gd` (crane, marbles, lowgrav, blackout, supply; `--events=<id|all>`): the host decides, sends one `{show, x, y, z, yaw, seed}` match event, every game plays it, only the host damages. Low gravity is `Actor.gravity_scale` (not applied to jump-pad flights). Not in the Training Range.
