@@ -1006,6 +1006,17 @@ func gem_chime(cue: String) -> void:
 		return tones, 0.46, null, "UI")
 
 
+## Bolt's call through the cardboard. Two taps, then a long scrape.
+func story_knock() -> void:
+	_play("story:knock", func():
+		var knocks := []
+		for t in [0.0, 0.28, 0.8]:
+			knocks.append(_C(t, 670, 0.85, 0.045))
+			knocks.append(_T("sine", 290, 142, t, 0.62, _E(0.002, 0.13, 0.24)))
+		knocks.append(_N("pink", "bandpass", 720, 0.75, 0.8, _E(0.03, 0.56, 0.4)))
+		return knocks, 0.74, null, "UI")
+
+
 func countdown(final: bool) -> void:
 	_play("count:%s" % final, func():
 		var f := 1320.0 if final else 880.0
