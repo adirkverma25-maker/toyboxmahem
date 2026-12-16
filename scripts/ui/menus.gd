@@ -2528,7 +2528,7 @@ func results(m: Match, actors: Array, me: Actor, reward: Dictionary) -> void:
 	left.custom_minimum_size.x = 470
 	left.add_child(_section("Your match"))
 	var ms := UI.grid(3, 10, 10)
-	for s2 in [[me.kills, "Pops"], [me.deaths, "Times popped"], ["%d%%" % acc, "Accuracy"], [me.headshots, "Headshots"], [me.best_streak, "Best streak"], [UI.thousands(roundi(me.damage_dealt)), "Damage"]]:
+	for s2 in [[me.kills, "Pops"], [me.deaths, "Times popped"], ["%d%%" % acc, "Accuracy"], [me.headshots, "Headshots"], [me.best_streak, "Best streak"], [UI.thousands(roundi(me.damage_dealt)), "Damage"], [me.assists, "Assists"], [UI.thousands(roundi(me.obj_score)), "Objective score"]]:
 		var b := UI.panel(UI.sb(Color(UI.INK, 0.8), 6, 0, Color.TRANSPARENT, Vector4(16, 8, 16, 8)))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var bv := UI.vbox(-4)

@@ -255,6 +255,7 @@ func _ability_deps() -> Dictionary:
 
 
 func on_spawn(now: float) -> void:
+	order = {}
 	role = "holder" if w.mode in ["gemrun", "conquest"] or randf() < 0.75 else "hunter"
 	_sneaking = false
 	_fleeing = false
@@ -270,6 +271,212 @@ func on_spawn(now: float) -> void:
 	_progress_at = now + 1
 	_progress_pos = actor.pos
 	set_model_weapon()
+
+
+# ------------------------------------------------------------------ orders (pings, or the bot's own idea)
+## {} or {kind: go|follow|hold|stall|rush, pos, leader, t, until, spot, spot_at}
+var order := {}
+var _idea_at := 0.0
+
+
+## Do this for a while, whatever we were doing. A new ping replaces the last one; our own ideas never replace anything.
+func give_order(kind: String, pos: Vector3, leader: Actor, now: float, own := false) -> void:
+	if own and not order.is_empty():
+		return
+	var until := INF
+	match kind:
+		"go":
+			until = now + 15.0
+		"follow":
+			until = now + 10.0
+		"hold":
+			until = now + 20.0
+		"rush":
+			if own:
+				until = now + 10.0  # a ping's bum rush lasts until the bot is popped
+	order = {"kind": kind, "pos": pos, "leader": leader, "t": now, "until": until, "spot": null, "spot_at": 0.0, "there": false}
+	_revive_target = null
+	_fleeing = false
+	_cover_until = 0.0
+	state = kind
+	_state_t = now
+	_path = []
+	_has_goal = false
+	if kind == "stall":
+		_escape_tools(_threat(), now)
+
+
+func _threat():
+	if target:
+		return target.pos
+	if actor.last_attacker:
+		return actor.last_attacker.pos
+	return null
+
+
+## Keep an order going. False once it's over (or there is none): the bot thinks for itself again.
+func _order_think(now: float) -> bool:
+	if order.is_empty():
+		return false
+	var a := actor
+	var kind: String = order.kind
+	var done: bool = now > order.until
+	if kind == "follow":
+		var l: Actor = order.leader
+		done = done or l == null or l.disposed or not l.alive
+	elif kind == "stall":
+		done = now - maxf(order.t, a.last_damage_at) > 5.0
+	if done:
+		order = {}
+		_set_state("patrol", now)
+		return false
+	if kind == "rush" and (target == null or not target.alive):
+		# nobody in sight: go and find the closest enemy
+		var best: Actor = null
+		for o in w.actors.call():
+			if o.alive and a.is_enemy(o) and not o.cloaked and (best == null or o.pos.distance_squared_to(a.pos) < best.pos.distance_squared_to(a.pos)):
+				best = o
+		if best:
+			target = best
+			_last_known = best.pos
+			_target_seen_at = now
+	elif kind == "rush":
+		_target_seen_at = now
+		_last_known = target.pos
+	_set_state(kind, now)
+	return true
+
+
+## Without a ping, a bot sometimes decides on the same things by itself.
+func _own_idea(now: float, hp_frac: float) -> void:
+	if now < _idea_at or not order.is_empty() or passive:
+		return
+	_idea_at = now + U.rand(2.0, 3.5)
+	var a := actor
+	var p := personality
+	if hp_frac < 0.25 and now - a.last_damage_at < 2.0 and cls != "heavy" and not a.melee_held:
+		if randf() < 0.2 + p.caution * 0.3:
+			give_order("stall", a.pos, a, now, true)
+		return
+	if target and _target_visible:
+		if hp_frac > 0.65 and target.health + target.shield < target.max_health * 0.35 and randf() < 0.1 + p.aggression * 0.3:
+			give_order("rush", target.pos, a, now, true)
+		return
+	if not w.team_mode or w.objective.call(a) != null or not state in ["patrol", "search"]:
+		return
+	if randf() < 0.18:
+		var mates: Array = w.actors.call().filter(func(o): return o != a and o.alive and o.team == a.team and o.pos.distance_to(a.pos) < 18)
+		if mates.size():
+			give_order("follow", a.pos, U.pick(mates), now, true)
+	elif hp_frac > 0.7 and randf() < 0.07:
+		give_order("hold", a.pos, a, now, true)
+
+
+## Movement for the order states. Returns [moving, direction].
+func _order_move(dt: float, now: float) -> Array:
+	var a := actor
+	var it := intent
+	var kind: String = order.kind
+	var tgt := target
+	var seen := tgt != null and _target_visible
+	var dist := tgt.pos.distance_to(a.pos) if tgt else INF
+	if seen and a.melee_held and kind != "stall" and (kind == "rush" or dist < 7):
+		return _melee_move(now, tgt)
+	match kind:
+		"rush":
+			if seen and dist < 6:
+				_has_goal = false
+				var to_t := Vector3(tgt.pos.x - a.pos.x, 0, tgt.pos.z - a.pos.z).normalized()
+				if now > _strafe_change_at:
+					_strafe_dir = -1.0 if randf() < 0.5 else 1.0
+					_strafe_change_at = now + U.rand(0.4, 1.0)
+				if now > _jump_at:
+					_jump_at = now + U.rand(1.0, 2.5)
+					it.jump = randf() < 0.5
+				return [true, Vector3(-to_t.z, 0, to_t.x) * _strafe_dir + to_t * (0.6 if dist > 3 else -0.2)]
+			var goal: Vector3 = tgt.pos if tgt else _last_known
+			if not _has_goal or _goal.distance_squared_to(goal) > 16:
+				_set_goal(goal)
+			it.sprint = true
+			it.dash = randf() < 0.008
+			return _follow_path()
+		"follow":
+			var l: Actor = order.leader
+			if l == null:
+				return [false, Vector3.ZERO]
+			var d := a.pos.distance_to(l.pos)
+			if d > 4.5:
+				if not _has_goal or _goal.distance_squared_to(l.pos) > 9:
+					_set_goal(l.pos)
+				it.sprint = d > 7
+				it.dash = d > 16 and randf() < 0.01
+				return _follow_path()
+			_has_goal = false
+			if seen:
+				var to_t := Vector3(tgt.pos.x - a.pos.x, 0, tgt.pos.z - a.pos.z).normalized()
+				if now > _strafe_change_at:
+					_strafe_dir = -1.0 if randf() < 0.5 else 1.0
+					_strafe_change_at = now + U.rand(0.6, 1.6)
+				return [true, Vector3(-to_t.z, 0, to_t.x) * _strafe_dir * 0.6]
+			a.yaw += clampf(U.angle_wrap(l.yaw - a.yaw), -dt * 4, dt * 4)
+			return [false, Vector3.ZERO]
+		"hold", "go":
+			var anchor: Vector3 = order.pos
+			var radius := 4.5 if kind == "hold" else 2.5
+			if order.spot == null or now > order.spot_at:
+				var nav: NavGraph = w.nav
+				var ids := nav.near(anchor, radius).filter(func(id): return absf(nav.nodes[id].pos.y - anchor.y) < 2.6)
+				if ids.is_empty():
+					var n: int = nav.nearest(anchor, false, 12)
+					order.spot = nav.nodes[n].pos if n >= 0 else anchor
+				else:
+					order.spot = nav.nodes[U.pick(ids)].pos
+				order.spot_at = now + (U.rand(5, 9) if order.there else 8.0)
+				_has_goal = false
+			var spot: Vector3 = order.spot
+			var flat := Vector2(spot.x - a.pos.x, spot.z - a.pos.z).length()
+			if flat > 1.0 or absf(spot.y - a.pos.y) > 1.6:
+				if not _has_goal:
+					_set_goal(spot)
+				it.sprint = kind == "go" or flat > 6
+				it.crouch = false
+				return _follow_path()
+			if not order.there:
+				order.there = true
+				if kind == "go":
+					order.until = minf(order.until, now + 6.0)
+			_has_goal = false
+			# dug in: low, watching the approaches
+			it.crouch = kind == "hold" and (not seen or sin(now * 1.3 + a.id) > -0.2)
+			if not seen:
+				a.yaw += dt * 0.9 * (1.0 if sin(now * 0.7 + a.id) > 0 else -1.0)
+				a.pitch *= 1 - minf(1, dt * 3)
+			return [false, Vector3.ZERO]
+		"stall":
+			if not _has_goal or now > order.spot_at:
+				order.spot_at = now + 2.5
+				_has_goal = false
+				var from = _threat()
+				var goal = null
+				if a.health < a.max_health * 0.7:
+					var best := 22.0
+					for pk in w.pickups.call():
+						if pk.available and pk.kind == "health" and (pk.pos as Vector3).distance_to(a.pos) < best:
+							best = (pk.pos as Vector3).distance_to(a.pos)
+							goal = pk.pos
+				if goal == null and from != null:
+					goal = _find_cover(from)
+					if goal == null:
+						goal = Vector3(a.pos.x - from.x, 0, a.pos.z - from.z).normalized() * 9 + a.pos
+				if goal != null:
+					_set_goal(goal)
+				if from != null and now - a.last_damage_at < 1.5:
+					_escape_tools(from, now)
+			it.sprint = true
+			it.dash = _want_dash
+			_want_dash = false
+			return _follow_path()
+	return [false, Vector3.ZERO]
 
 
 ## Called by the game when this bot takes damage.
@@ -392,11 +599,11 @@ func _think(now: float) -> void:
 		_reaction_until = maxf(_reaction_until, now + (U.rand(0.7, 1.1) if melee_hit else U.rand(0.25, 0.5)))
 		_shaky_until = now + 1.0
 		_aim_head = false
-		if melee_hit and state != "retreat" and not a.melee_held and randf() < 0.55 + p.caution * 0.35:
+		if melee_hit and order.is_empty() and state != "retreat" and not a.melee_held and randf() < 0.55 + p.caution * 0.35:
 			_start_retreat(now)
 			return
 	# a toy charging in with a sword or spear makes careful toys back off
-	if target and _target_visible and target.melee_held and not a.melee_held and state != "retreat" and target.pos.distance_to(a.pos) < 5.5 and randf() < 0.08 + p.caution * 0.15:
+	if order.is_empty() and target and _target_visible and target.melee_held and not a.melee_held and state != "retreat" and target.pos.distance_to(a.pos) < 5.5 and randf() < 0.08 + p.caution * 0.15:
 		_start_retreat(now)
 		return
 	var ws := a.weapon()
@@ -424,6 +631,9 @@ func _think(now: float) -> void:
 	ws = a.weapon()
 	if ws and not _target_visible and not ws.reloading and not ws.is_energy() and ws.mag < ws.cfg.magSize * 0.4 and ws.reserve > 0:
 		ws.start_reload()
+	_own_idea(now, hp_frac)
+	if _order_think(now):
+		return
 	if scared and (_target_visible or burst > 0) and state != "retreat" and not (state == "seekPickup" and _fleeing) and now - _state_t > 0.8:
 		_start_retreat(now)
 		return
@@ -524,8 +734,13 @@ func _start_retreat(now: float) -> void:
 		_fleeing = true
 	else:
 		_set_state("retreat", now)
+	_escape_tools(from, now)
+
+
+func _escape_tools(from, now: float) -> void:
+	var a := actor
+	var p := personality
 	_want_dash = randf() < p.dashUse + 0.2
-	# escape tools
 	var deps := _ability_deps()
 	if a.has("cloak") and now >= a.cloak_ready_at and not a.cloaked and randf() < 0.45 + p.caution * 0.4:
 		if Abilities.try_cloak(a, now, deps):
@@ -1055,6 +1270,13 @@ func update(dt: float, now: float) -> void:
 			it.sprint = true
 			if not moving:
 				_set_state("patrol", now)
+		"go", "follow", "hold", "stall", "rush":
+			if order.is_empty():
+				_set_state("patrol", now)
+			else:
+				var r := _order_move(dt, now)
+				moving = r[0]
+				dir = r[1]
 		"retreat", "reload":
 			if not _has_goal and tgt:
 				var c = _find_cover(tgt.pos)

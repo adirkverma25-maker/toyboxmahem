@@ -114,13 +114,39 @@ func _snap(site: Dictionary) -> Vector3:
 
 
 ## Called for every elimination. Returns true if it scored.
-func on_kill(killer, victim: Actor) -> bool:
+func on_kill(killer, victim: Actor, assisters: Array = []) -> bool:
 	if phase != "playing":
 		return false
+	# where popping toys is the objective, pops and assists are the objective score
+	if mode.id in ["ffa", "tdm", "duo"]:
+		if killer and killer != victim and (killer.team < 0 or killer.team != victim.team):
+			killer.obj_score += 100
+		for o: Actor in assisters:
+			o.obj_score += 50
 	if (mode.id == "tdm" or mode.id == "duo") and killer and killer != victim and killer.team >= 0 and killer.team != victim.team:
 		team_scores[killer.team] += 1
 		return true
 	return false
+
+
+## Gem Run objective score: cracking the vault, carrying, banking, stealing, guarding, the payout.
+func _score_gem(dt: float, actors: Array, owner_was: int, carried: Actor, paid: int) -> void:
+	if carried:
+		carried.obj_score += 10 * dt
+		if gem.stage == "bank":
+			carried.obj_score += 300
+		return
+	if gem.stage != "vault" and gem.stage != "bank":
+		return
+	for a: Actor in actors:
+		if not a.alive or a.team < 0 or a.pos.distance_to(gem.pos) > GemRun.RADIUS:
+			continue
+		if a.team == gem.challenger:
+			a.obj_score += 15 * dt
+		if gem.stage == "bank" and a.team == gem.owner:
+			if owner_was >= 0 and owner_was != gem.owner:
+				a.obj_score += 250
+			a.obj_score += 200.0 if paid >= 0 else 5 * dt
 
 
 ## Ranked standings of individual toys.
@@ -204,7 +230,9 @@ func _update_sectors(dt: float, actors: Array, now: float, out: Array) -> void:
 		s.contested = present.size() > 1
 		s.active = -1
 		if s.contested:
-			continue  # frozen while two or more teams are inside
+			for a in actors:
+				if a.team >= 0 and _in_cylinder(a, s.pos, s.def.radius, s.def.height):
+					a.obj_score += 4 * dt  # frozen while two or more teams are inside
 		if present.is_empty():
 			# abandoned half-captures drain away
 			if s.owner < 0 and s.progress > 0:
@@ -213,6 +241,10 @@ func _update_sectors(dt: float, actors: Array, now: float, out: Array) -> void:
 					s.progressTeam = -1
 			continue
 		var t: int = present[0]
+		var inside := actors.filter(func(a): return a.team == t and _in_cylinder(a, s.pos, s.def.radius, s.def.height))
+		if s.owner != t:
+			for a in inside:
+				a.obj_score += 10 * dt
 		var speed: float = 1 + mini(2, counts[t] - 1) * C.bonusPerExtraToy
 		if s.owner == t:
 			if s.progress < 1:
@@ -230,6 +262,8 @@ func _update_sectors(dt: float, actors: Array, now: float, out: Array) -> void:
 				s.owner = -1
 				s.progress = 0.0
 				s.progressTeam = -1
+				for a in inside:
+					a.obj_score += 60
 				out.append({"kind": "neutralized", "sector": i, "team": lost})
 		else:
 			# neutral: someone else's half-capture has to be undone first
@@ -245,6 +279,8 @@ func _update_sectors(dt: float, actors: Array, now: float, out: Array) -> void:
 				if s.progress >= 1:
 					s.progress = 1.0
 					s.owner = t
+					for a in inside:
+						a.obj_score += 150
 					out.append({"kind": "captured", "sector": i, "team": t})
 	_refresh_sector_scores()
 
@@ -279,7 +315,9 @@ func update(dt: float, actors: Array, now: float) -> Array:
 		var stage := gem.stage
 		var team := gem.owner
 		var before := ceili(gem.remaining)
+		var carried: Actor = gem.carrier if gem.stage == "carry" else null
 		var paid := gem.tick(dt, actors)
+		_score_gem(dt, actors, team, carried, paid)
 		if stage == "vault" and gem.stage == "loose":
 			out.append(gem.event("open"))
 		if gem.stage == "bank" and paid < 0:
@@ -307,6 +345,9 @@ func update(dt: float, actors: Array, now: float) -> Array:
 		h.counts = counts
 		h.contested = counts[0] > 0 and counts[1] > 0
 		h.owner = -1 if h.contested else (0 if counts[0] > 0 else (1 if counts[1] > 0 else -1))
+		for a in actors:
+			if a.team >= 0 and in_hill(a):
+				a.obj_score += (10 if h.owner == a.team else 5) * dt
 		if h.owner >= 0:
 			var extra := mini(2, counts[h.owner] - 1)
 			team_scores[h.owner] = minf(mode.scoreTarget, team_scores[h.owner] + dt * (Modes.TAKEOVER.pointsPerSecond + extra * Modes.TAKEOVER.bonusPerExtraToy))

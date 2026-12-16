@@ -55,7 +55,10 @@ const BURN := 42
 ## Heavy: Iron Hide left, Winch Claw stun left (2.0, protocol 122)
 const HIDE := 43
 const STUN := 44
-const LENGTH := 45
+## pings update (protocol 138)
+const ASSISTS := 45
+const OBJ := 46
+const LENGTH := 47
 
 ## fields that blend smoothly between snapshots; everything else steps to the newer value
 const LERP := [X, Y, Z, PITCH, CROUCH, ADS, SPEED]
@@ -139,6 +142,8 @@ static func pack_actor(a: Actor, now: float) -> Array:
 	p[BURN] = _left(a.burning_until, now)
 	p[HIDE] = _left(a.hide_until, now)
 	p[STUN] = _left(a.stunned_until, now)
+	p[ASSISTS] = a.assists
+	p[OBJ] = roundi(a.obj_score)
 	p[RESPAWN] = NO_RESPAWN if a.respawn_at < 0 else r2(a.respawn_at - now)
 	p[REVIVE_T] = r2(a.revive_t)
 	p[TURBO] = _left(a.buffs.turbo, now)
@@ -204,6 +209,9 @@ static func unpack_status_into(p: Array, a: Actor, now: float) -> void:
 	a.deaths = int(p[DEATHS])
 	a.headshots = int(p[HEADSHOTS])
 	a.revives = int(p[REVIVES])
+	if p.size() > OBJ:
+		a.assists = int(p[ASSISTS])
+		a.obj_score = float(p[OBJ])
 	a.streak = int(p[STREAK])
 	a.best_streak = int(p[BEST_STREAK])
 	a.respawn_at = -1.0 if p[RESPAWN] == NO_RESPAWN else now + float(p[RESPAWN])

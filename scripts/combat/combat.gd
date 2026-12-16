@@ -1506,6 +1506,8 @@ func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vec
 		target.last_attacker = attacker
 		target.last_attacker_at = now
 		attacker.damage_dealt += shield_dmg + health_dmg
+		var dealt: Array = target.damagers.get(attacker, [0.0, 0.0])
+		target.damagers[attacker] = [dealt[0] + shield_dmg + health_dmg, now]
 	var shield_broke := shield_dmg > 0 and target.shield <= 0
 	fx.hit_spark(point, target.def.colors[0], shield_dmg > 0 and health_dmg <= 0, head)
 	var from_dir: Vector3 = (attacker.eye_pos() - target.eye_pos()).normalized() if attacker else -dir
@@ -1559,10 +1561,20 @@ func _eliminate(victim: Actor, killer, weapon: String, head: bool) -> void:
 		credit.score_at = now
 		if head:
 			credit.headshots += 1
+	# assists: everyone else who took a real bite out of them in the last few seconds
+	var helpers := []
+	if credit:
+		for o: Actor in victim.damagers:
+			var dealt: Array = victim.damagers[o]
+			if o == credit or o == victim or dealt[0] < 20.0 or now - dealt[1] > 8.0 or (o.team >= 0 and o.team == victim.team):
+				continue
+			o.assists += 1
+			helpers.append(o)
+	victim.damagers = {}
 	var pos := victim.pos
 	fx.break_apart(pos, victim.def.colors, reduced_motion)
 	audio.eliminated(pos + Vector3(0, 1, 0))
-	events.emit("kill", {"killer": credit, "victim": victim, "weapon": weapon, "head": head, "time": now})
+	events.emit("kill", {"killer": credit, "victim": victim, "weapon": weapon, "head": head, "time": now, "assists": helpers})
 
 
 func clear() -> void:
