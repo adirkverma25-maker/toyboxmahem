@@ -103,6 +103,9 @@ func _on_host_msg(m: Dictionary, _from: String) -> void:
 				g.load_map_online(str(lobby.map))
 				return
 			g.lobby_changed(lobby)
+		"seat":
+			if started() and int(m.seat) != local_seat:
+				g.replace_seat(int(m.seat), str(m.name), str(m.id), str(m.get("bot", "")))
 		"start":
 			var info: Dictionary = m.info
 			var seats: Array = info.seats
@@ -124,6 +127,20 @@ func _on_host_msg(m: Dictionary, _from: String) -> void:
 			g.weather_pick = str(info.get("weather", ""))
 			g.start_online_match(str(info.mode), seats, seat)
 			g.combat.local_mover = g.player.actor if g.player else null
+			if info.has("state"):
+				g.hud.countdown(null)
+				g.hud.announce_t = 0.0
+				g.hud.announce_box.hide()
+				g.destruction.apply_broken(info.bk)
+				g.destruction.apply_cracked(info.ck)
+				Snapshot.unpack_match_into(info.state, g.match_, g.actors, Modes.HILL_SITES)
+				Snapshot.unpack_status_into(info.score, g.player.actor, g.time)
+				g.place_hill()
+				g.pickups.apply_available(int(info.items))
+				g.combat.restore_deployments(info.gear, g.actors)
+				for show in info.shows:
+					g.arena_events.start(show)
+				print("[queue] joined live seat ", seat, " team=", g.player.actor.team, " kills=", g.player.actor.kills, " weather=", g.weather_pick, " broken=", info.bk.size(), " events=", info.shows.size(), " gadgets=", info.gear.size())
 		"snap":
 			if not started():
 				return

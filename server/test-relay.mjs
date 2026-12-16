@@ -1,7 +1,9 @@
 // Checks a running relay: node test-relay.mjs [ws://127.0.0.1:8787]
 // Host + guests join a room, messages route the right way, errors, kicks and host-leaving work.
+import { Matchmaker } from './worker.js';
+
 const base = (process.argv[2] || 'ws://127.0.0.1:8787').replace(/\/+$/, '');
-const V = 139;
+const V = 140;
 const room = 'T' + Math.random().toString(36).slice(2, 7).toUpperCase();
 
 function client(role, name, code = room) {
@@ -25,7 +27,7 @@ function client(role, name, code = room) {
   };
   const open = new Promise((r, j) => {
     ws.onopen = () => {
-      ws.send(JSON.stringify({ t: 'hello', v: V, name, room: code, role }));
+      ws.send(JSON.stringify({ t: 'hello', v: V, name, room: code, role, pool: false }));
       r();
     };
     ws.onerror = () => j(new Error(`${name}: can't connect to ${base}`));
@@ -40,6 +42,27 @@ const check = (ok, what) => {
 };
 
 try {
+  // Exercise directory time boundaries without keeping a network test asleep for 15 seconds.
+  const directory = new Matchmaker();
+  const query = async data => (await directory.fetch(new Request('https://directory/internal', {
+    method: 'POST', body: JSON.stringify({op: 'find', protected: true, mode: 'ffa', map: 'rome',
+      protocol: V, region: 'EU', ...data})
+  }))).json();
+  const clock = Date.now;
+  let now = clock();
+  try {
+    Date.now = () => now;
+    await query({op: 'list', room: 'NEAR', players: 1, free: 3});
+    await query({op: 'list', room: 'FAR', region: 'AS', players: 6, free: 1});
+    check((await query({})).room === 'NEAR', 'prefer local protected hosts');
+    check((await query({protected: false})).role === 'host', 'open players cannot see protected hosts');
+    now += 14999;
+    check((await query({})).room === 'NEAR', 'still listed before timeout');
+    now += 1;
+    check((await query({})).role === 'host', 'silent rooms expire at 15 seconds');
+  } finally {
+    Date.now = clock;
+  }
   const lonely = client('guest', 'Early');
   await lonely.open;
   const e = await lonely.next((m) => m.t === 'error');
@@ -50,6 +73,28 @@ try {
   const hw = await host.next((m) => m.t === 'welcome');
   check(hw.role === 'host' && hw.room === room, `host gets welcome for room ${room}`);
 
+  const ticket = {mode: 'gemrun', map: 'bedroom', protocol: V, protected: false};
+  const search = (changes = {}) => fetch(base.replace(/^ws/, 'http') + '/match', {
+    method: 'POST', body: JSON.stringify({...ticket, op: 'find', ...changes})
+  });
+  const lookup = async changes => (await search(changes)).json();
+  check((await search({protocol: 0})).status === 409, 'reject old queue protocol');
+  check((await search({op: 'list'})).status === 400, 'no registration outside a live host socket');
+  // Never publish a synthetic room or reserve a player's seat in the live deploy smoke test.
+  if (['localhost', '127.0.0.1', '[::1]'].includes(new URL(base).hostname)) {
+    check((await lookup()).role === 'host', 'empty queue creates a host');
+    host.send({t: 'list', ...ticket, free: 2});
+    await host.next(m => m.t === 'listed');
+    check((await lookup({protected: true})).role === 'host', 'protected pool stays separate');
+    check((await lookup({map: 'valley'})).role === 'host', 'honor selected map');
+    check((await lookup({mode: 'duo'})).role === 'host', 'honor selected mode');
+    check((await lookup({mode: 'quick'})).room === room, 'quick play finds a room');
+    check((await lookup()).room === room, 'mode search finds a room');
+    check((await lookup()).role === 'host', 'reserved seats excluded');
+    host.send({t: 'list', ...ticket, free: 1});
+    await host.next(m => m.t === 'listed');
+    check((await lookup()).room === room, 'heartbeat refreshes seats');
+  }
   const host2 = client('host', 'Other');
   await host2.open;
   check((await host2.next((m) => m.t === 'error')).code === 'hostTaken', 'a second host is refused');
