@@ -13,9 +13,11 @@ const KEY := "toybox-mayhem.achievements.v1"
 
 ## counter achievements: "count" names the counter, "goal" the target. Others are unlocked by name in code.
 const LIST := [
+	{"id":"three_knocks", "name":"Three Knocks", "desc":"Finish the story prologue.", "xp":10},
+	{"id":"cheap_seats", "name":"The Cheap Seats", "desc":"Finish chapter one of Hold for Applause.", "xp":10},
 	{"id": "first_pop", "name": "First Pop", "desc": "Pop your first toy.", "xp": 10, "count": "pops", "goal": 1},
 	{"id": "pops_100", "name": "Toy Breaker", "desc": "Pop 100 toys.", "xp": 30, "count": "pops", "goal": 100},
-	{"id": "pops_1000", "name": "Toybox Terror", "desc": "Pop 1,000 toys.", "xp": 80, "count": "pops", "goal": 1000},
+	{"id": "pops_1000", "name": "Toybox Terror", "desc": "Pop 1,000 toys.", "xp": 60, "count": "pops", "goal": 1000},
 	{"id": "headshots_50", "name": "Button Eyes", "desc": "Pop 50 toys with headshots.", "xp": 40, "count": "headshots", "goal": 50},
 	{"id": "streak_5", "name": "On a Roll", "desc": "Pop 5 toys in a row without being popped.", "xp": 20},
 	{"id": "streak_10", "name": "Unstoppable", "desc": "Pop 10 toys in a row without being popped.", "xp": 50},

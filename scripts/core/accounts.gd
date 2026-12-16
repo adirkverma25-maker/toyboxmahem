@@ -128,6 +128,7 @@ func use_epic(account_id: String, display_name: String) -> void:
 	if carry:
 		Settings.copy_to_profile(id)
 		Progress.copy_to_profile(id)
+		preload("res://scripts/story/save.gd").transfer(id)
 		Achievements.copy_to_profile(id)
 	_apply({"id": id, "name": display_name, "guest": false, "epic": true}, true, fresh and not carry)
 

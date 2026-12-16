@@ -6,6 +6,8 @@ const LoadingScreen := preload("res://scripts/ui/loading.gd")
 
 static var _switch_done := false  # dev test: survives the scene reload
 var state := "menu"
+const Story = preload("res://scripts/story/runner.gd")
+var story: Story
 var training_gun := ""  # Training: blaster picked from the pause menu (this session only; its class comes with it)  # menu | playing | paused | results
 var r := Renderer.new()
 var phys: Phys
@@ -107,6 +109,8 @@ func _init_game() -> void:
 	r.world.add_child(phys)
 	await _step("Loading physics", 0.12)
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--screen=story:"):
+			Settings.data.map = "bedroom"
 		if a.begins_with("--map=") and Net.status == "offline":
 			Settings.data.map = a.trim_prefix("--map=")
 		if a.begins_with("--quality="):
@@ -206,6 +210,11 @@ func _init_game() -> void:
 	matchmaking.game = self
 	add_child(matchmaking)
 	menus = Menus.new({
+		"story": begin_story,
+		"in_story": func(): return story != null,
+		"restart_beat": func():
+			resume()
+			story.restart(),
 		"cancel_search": func():
 			matchmaking.cancel()
 			leave_online()
@@ -260,7 +269,12 @@ func _init_game() -> void:
 	r.set_viewmodel_visible(false)
 	await _step("Ready", 1.0)
 	loading.finish()
-	menus.open_after_load()
+	if Story.pending.size():
+		var request := Story.pending
+		Story.pending = []
+		begin_story(request[0],request[1])
+	else:
+		menus.open_after_load()
 	_resume_online()
 	if audio.music:
 		audio.music.start()
@@ -297,6 +311,9 @@ func _autotest() -> void:
 		if a.begins_with("--online="):
 			_online_test(a.trim_prefix("--online="), m if m != "" else "ffa", secs, shots)
 			return
+	if screen.begins_with("story:"):
+		await preload("res://scripts/story/test_story.gd").new().run(self,screen.get_slice(":",1),shots)
+		return
 	if screen == "finding":
 		menus.finding("quick", 0)
 		for i in 5:
@@ -1133,7 +1150,20 @@ func _world_dict() -> Dictionary:
 
 
 ## How far into the day this match is: from the match clock, which the host shares with everyone.
+func begin_story(index: int, checkpoint: int) -> void:
+	if map.id != "bedroom":
+		Story.pending = [index,checkpoint]
+		Settings.set_v("map","bedroom")
+		menus.loading_map("Bedroom Brawl")
+		_reload_map()
+		return
+	story = Story.new()
+	story.start(self,index,checkpoint,Engine.has_meta("dev_noinput"))
+
+
 func _day_seconds() -> float:
+	if story:
+		return 180.0 + story.episode * 2.0
 	if match_ == null:
 		return 0.0
 	if mode == "training":
@@ -1281,9 +1311,11 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 	audio.start_ambience()
 	ambient.ambience_on = true
 	ambient.start_sounds()
+	hud.set_mode(match_)
+	if story:
+		return
 	hud.countdown(3)
 	audio.countdown(false)
-	hud.set_mode(match_)
 	if team_mode:
 		var my_team := maxi(0, pa.team)
 		var sub: String
@@ -1655,6 +1687,8 @@ func pause() -> void:
 	if state != "playing":
 		return
 	state = "paused"
+	if story:
+		story.overlay.hide()
 	input.exit_lock()
 	menus.pause()
 	r.set_menu_blur(true)
@@ -1669,6 +1703,8 @@ func resume() -> void:
 	if state != "paused":
 		return
 	state = "playing"
+	if story:
+		story.overlay.show()
 	menus.hide_menus()
 	r.set_menu_blur(false)
 	audio.set_paused(false)
@@ -1698,6 +1734,9 @@ func quit_to_menu() -> void:
 
 ## Leave the match screen for the menus (the online connection, if any, stays up).
 func _back_to_menu() -> void:
+	if story:
+		story.close()
+		story = null
 	state = "menu"
 	PhysicsServer3D.set_active(true)
 	Engine.time_scale = 1
@@ -1829,7 +1868,21 @@ func _frame(real_dt: float) -> void:
 	elif state == "playing" or (state == "paused" and online()):
 		# online the match never stops: the pause menu just takes your hands off the controls
 		var blocked := state == "paused"
-		if guest:
+		if story:
+			if story.scene >= 0:
+				if input.pressed("Escape") or input.pad_pressed(GInput.PAD.MENU):
+					pause()
+					return
+				_world_tick(dt,false)
+			else:
+				_game_tick(dt,real_dt,false)
+			if state == "playing":
+				story.tick(dt)
+				if story.ending:
+					var earned := story.award
+					_back_to_menu()
+					menus.story_menu(earned)
+		elif guest:
 			_guest_tick(dt, real_dt, blocked)
 		else:
 			_game_tick(dt, real_dt, blocked)
@@ -1860,7 +1913,7 @@ func _player_input(dt: float, now: float, frozen: bool, blocked := false) -> voi
 		pl.revive_held = false
 		pings.cancel()
 		return
-	hud.set_scoreboard(input.act("scoreboard"))
+	hud.set_scoreboard(not story and input.act("scoreboard"))
 	if input.pressed("Escape") or input.pad_pressed(GInput.PAD.MENU):
 		pause()
 		return
