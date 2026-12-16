@@ -12,7 +12,7 @@
 // Clients connect to /ws?room=<CODE> and then send {t:"hello", v, name, room, role}. The host can send
 // {t:"kick", id} to remove a guest.
 
-const PROTOCOL_VERSION = 139;
+const PROTOCOL_VERSION = 140;
 const MAX_HUMANS = 8;
 const IDLE_KICK_MS = 30_000;
 
@@ -25,6 +25,13 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/' || url.pathname === '/health') {
       return new Response(`Toybox Mayhem relay is running (protocol ${PROTOCOL_VERSION}).\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    }
+    if (url.pathname === '/match') {
+      if (req.method !== 'POST') return new Response('POST required', {status: 405});
+      const m = await req.json().catch(() => null);
+      if (!m || m.op !== 'find') return new Response('invalid request', {status: 400});
+      return directory(env, {op: 'find', protocol: m.protocol, protected: m.protected,
+        mode: m.mode, map: m.map, region: req.cf?.continent || 'local'});
     }
     if (url.pathname !== '/ws') return new Response('not found', { status: 404 });
     if ((req.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('expected a websocket', { status: 426 });
@@ -39,6 +46,8 @@ export default {
 export class Room {
   constructor(state, env) {
     this.state = state;
+    this.env = env;
+    this.public = null;
     this.code = '';
     this.host = null;
     /** id -> {id, name, role, ws, seenAt} */
@@ -53,7 +62,7 @@ export class Room {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     server.accept();
-    this.attach(server);
+    this.attach(server, req.cf?.continent || 'local');
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -61,7 +70,7 @@ export class Room {
     return Date.now() - this.startedAt;
   }
 
-  attach(ws) {
+  attach(ws, region) {
     let me = null;
     const send = (m) => raw(ws, JSON.stringify(m));
     const fail = (code, message) => {
@@ -87,6 +96,9 @@ export class Room {
         if (role === 'host') {
           if (this.host) return fail('hostTaken', `Someone is already hosting room ${code}.`);
         } else {
+          if (this.public && (m.pool !== this.public.protected || this.members.size >= capacities[this.public.mode])) {
+            return fail('pool', 'This queue is unavailable.');
+          }
           if (!this.host) return fail('noHost', `Nobody is hosting room ${code} right now.`);
           if (this.members.size >= MAX_HUMANS) return fail('full', `Room ${code} is full (${MAX_HUMANS} players).`);
         }
@@ -101,6 +113,15 @@ export class Room {
         return;
       }
       me.seenAt = Date.now();
+      if (m.t === 'list' && me === this.host && Object.hasOwn(capacities, m.mode) &&
+          maps.includes(m.map) && typeof m.protected === 'boolean' && Number.isInteger(m.free)) {
+        this.public = {mode: m.mode, protected: m.protected};
+        const players = this.members.size;
+        const free = Math.max(0, Math.min(MAX_HUMANS - players, capacities[m.mode] - players, m.free));
+        this.state.waitUntil(directory(this.env, {op: 'list', room: this.code, region, players, free,
+          ...this.public, protocol: PROTOCOL_VERSION, map: m.map}).then(() => send({t: 'listed'})));
+        return;
+      }
       if (m.t === 'ping') return send({ t: 'pong', at: m.at, server: this.now() });
       if (m.t === 'kick') {
         // the host removes a guest (Easy Anti-Cheat said so, or an unprotected game joined a protected match)
@@ -131,6 +152,8 @@ export class Room {
       if (me === this.host) {
         // the match lives in the host's game: without it the room is over
         this.host = null;
+        if (this.public) this.state.waitUntil(directory(this.env, {op: 'leave', room: this.code}));
+        this.public = null;
         const left = JSON.stringify({ t: 'hostLeft' });
         for (const c of this.members.values()) {
           raw(c.ws, left);
@@ -174,5 +197,50 @@ function raw(ws, s) {
     ws.send(s);
   } catch {
     /* already closed */
+  }
+}
+
+// Only a room's connected host can publish it. No player names or account IDs enter the directory.
+const capacities = { ffa: 15, tdm: 8, gemrun: 12, duo: 10, takeover: 8, conquest: 9 };
+const maps = ['bedroom', 'rome', 'toycity', 'valley'];
+function directory(env, message) {
+  const stub = env.MATCHES.get(env.MATCHES.idFromName('public'));
+  return stub.fetch('https://directory/internal', {method: 'POST', body: JSON.stringify(message)});
+}
+
+export class Matchmaker {
+  constructor() {
+    this.rooms = new Map();
+  }
+
+  async fetch(req) {
+    const m = await req.json();
+    const now = Date.now();
+    for (const [code, r] of this.rooms) {
+      if (now - r.seen >= 15000) this.rooms.delete(code);
+    }
+    if (m.op === 'leave') {
+      this.rooms.delete(m.room);
+      return Response.json({});
+    }
+    if (m.protocol !== PROTOCOL_VERSION) return Response.json({error: 'version'}, {status: 409});
+    if (!maps.includes(m.map) || typeof m.protected !== 'boolean' ||
+        (!Object.hasOwn(capacities, m.mode) && !(m.op === 'find' && m.mode === 'quick'))) {
+      return Response.json({error: 'invalid search'}, {status: 400});
+    }
+    if (m.op === 'list') {
+      this.rooms.set(m.room, {...m, seen: now});
+      return Response.json({});
+    }
+    // Prefer local, well-populated rooms. Stay on the loaded map to avoid a second loading screen.
+    const candidates = [...this.rooms.values()].filter(r => r.free > 0 && r.map === m.map &&
+      (m.mode === 'quick' || m.mode === r.mode) && r.protected === m.protected && r.protocol === m.protocol);
+    const rank = r => (r.region === m.region ? 100 : 0) + r.players;
+    candidates.sort((a,b) => rank(b) - rank(a) || b.seen - a.seen);
+    const best = candidates[0];
+    if (!best) return Response.json({role: 'host', region: m.region});
+    // A short reservation, overwritten by the next host heartbeat.
+    best.free--;
+    return Response.json({role: 'guest', room: best.room, mode: best.mode, region: best.region});
   }
 }

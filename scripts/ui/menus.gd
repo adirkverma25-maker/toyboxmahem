@@ -128,9 +128,11 @@ func hide_menus() -> void:
 func open_after_load() -> void:
 	if resume_mode != "":
 		# "Start match" on another map: the scene was rebuilt for it, so go straight into the match
-		mode = resume_mode
+		var selected := resume_mode
+		if selected != "quick":
+			mode = selected
 		resume_mode = ""
-		cb.start.call(difficulty, mode)
+		cb.start.call(difficulty, selected)
 		return
 	if Epic.busy():
 		# started by the Epic Games Launcher (or a saved Epic sign-in): wait for it before choosing an account
@@ -637,7 +639,7 @@ func main() -> void:
 	var right := UI.vbox(14)
 	right.custom_minimum_size.x = 450
 	right.add_child(_mode_card())
-	var go := UI.btn("Play", "primary", false, _start_match)
+	var go := UI.btn("Play", "primary", false, play)
 	go.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	go.add_theme_font_size_override("font_size", 66)
 	go.custom_minimum_size = Vector2(450, 104)
@@ -659,15 +661,16 @@ func main() -> void:
 
 
 ## Start the chosen game (rebuilding the world first when it's on another map).
-func _start_match() -> void:
+func _start_match(quick := false) -> void:
 	if not Modes.MODE_ORDER.has(mode):
 		mode = "ffa"
+	var selected := "quick" if quick else mode
 	if map_id == Maps.selected().id:
-		cb.start.call(difficulty, mode)
+		cb.start.call(difficulty, selected)
 		return
 	# maps are built when the world loads: save the choice and rebuild, coming straight back into the match
 	Settings.set_v("map", map_id)
-	resume_mode = mode
+	resume_mode = selected
 	var lv := _screen(480)
 	lv.add_child(UI.title("Loading " + Maps.get_map(map_id).name, 40))
 	lv.add_child(UI.para("The match starts as soon as the map is built."))
@@ -967,13 +970,17 @@ func play() -> void:
 			Settings.set_v("difficulty", difficulty)
 			play(), "", 26, 14))
 	v.add_child(seg)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 6
-	v.add_child(gap)
-	var ok := UI.btn("Select", "primary", false, main)
+	var ok := UI.btn("Quick Play", "", false, func(): _start_match(true))
 	ok.custom_minimum_size.x = 260
-	var now := UI.btn("Play now", "", false, _start_match)
-	v.add_child(_actions([ok, now]))
+	var now := UI.btn("Play " + str(Modes.MODES[mode].short), "primary", false, _start_match)
+	var actions := _actions([ok, now])
+	body.offset_bottom = -92
+	root.add_child(actions)
+	_pin(actions, 1.0, 1.0, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
+	actions.offset_left = -36
+	actions.offset_right = -36
+	actions.offset_top = -14
+	actions.offset_bottom = -14
 	_focus_later(first if first else ok)
 
 
@@ -1272,6 +1279,20 @@ func online_screen(msg := "") -> void:
 	back_b.set_meta("is_back", true)
 	v.add_child(_actions([back_b]))
 	_focus_later(host_b)
+
+
+func finding(selection: String, earned: int) -> void:
+	current = "finding"
+	var v := _screen(560)
+	v.add_child(UI.label("QUICK PLAY" if selection == "quick" else Modes.MODES[selection].name.to_upper(), UI.DISPLAY, 22, UI.SUN))
+	v.add_child(UI.title("Finding players", 40))
+	v.add_child(UI.para("Bots will fill open spots. You’ll play even if you’re offline."))
+	if earned > 0:
+		v.add_child(UI.para("Host disconnected. You earned %d coins for time played." % earned))
+	var cancel := UI.btn("Cancel", "ghost", true, func(): cb.cancel_search.call())
+	cancel.set_meta("is_back", true)
+	v.add_child(_actions([cancel]))
+	_focus_later(cancel)
 
 
 func connecting(text: String) -> void:
@@ -2603,7 +2624,7 @@ func results(m: Match, actors: Array, me: Actor, reward: Dictionary) -> void:
 	acts.alignment = BoxContainer.ALIGNMENT_END
 	page.add_child(acts)
 	if cb.online_role.call() != "":
-		var to_lobby := UI.btn("Back to the lobby", "primary", false, func(): cb.back_to_lobby.call())
+		var to_lobby := UI.btn("Find another match" if cb.public_match.call() else "Back to the lobby", "primary", false, func(): cb.back_to_lobby.call())
 		acts.add_child(UI.btn("Leave room", "ghost", false, func(): cb.quit.call()))
 		acts.add_child(to_lobby)
 		_focus_later(to_lobby)

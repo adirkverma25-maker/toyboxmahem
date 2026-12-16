@@ -1877,3 +1877,84 @@ func _update_chains(dt: float) -> void:
 		var mi2: MeshInstance3D = c.node
 		mi2.transform = Transform3D(Traversal._y_to((tip - p0) / len).scaled_local(Vector3(1, len, 1)), (p0 + tip) / 2)
 		(c.claw as MeshInstance3D).transform = Transform3D(Traversal._y_to((tip - p0) / len), tip)
+
+
+## One-time catch-up for late guests. Lifetimes are relative to each peer's own simulation clock.
+func pack_deployments(actors: Array) -> Array:
+	var out := []
+	for d in _deployed:
+		if d.kind != "pexit":
+			out.append([d.kind, actors.find(d.owner), Snapshot.v3(d.pos), d.until - now, d.yaw, Snapshot.v3(d.get("to", d.pos))])
+	for b in barriers.list:
+		if b.dying <= 0:
+			out.append(["wall", actors.find(b.owner), Snapshot.v3(b.center), b.expireAt - now, b.yaw, b.kind, b.color, b.W, b.H, b.hp, b.dome, b.keep])
+	for p in _projectiles:
+		if p.active and p.cfg.get("gadget", false):
+			out.append(["flight", actors.find(p.shooter), Snapshot.v3(p.pos), p.life, p.cfg.id, Snapshot.v3(p.vel), p.stuck, p.get("arm", 0), Snapshot.v3(p.get("normal", Vector3.UP))])
+	for s in _smokes:
+		out.append(["smoke", 0, Snapshot.v3(s.pos), s.until - now, s.r])
+	for fire in _fires:
+		out.append(["fire", actors.find(fire.shooter), Snapshot.v3(fire.pos), fire.until - now, fire.r, fire.wid])
+	for v in _vortices:
+		out.append(["vortex", actors.find(v.owner), Snapshot.v3(v.pos), now - v.born])
+	return out
+
+
+func restore_deployments(rows: Array, actors: Array) -> void:
+	for row in rows:
+		var index := int(row[1])
+		if index < 0 or index >= actors.size():
+			continue
+		var owner: Actor = actors[index]
+		var at := Snapshot.vec(row[2])
+		var left := float(row[3])
+		match row[0]:
+			"wall":
+				if row[10] <= 0:
+					at.y -= float(row[8]) / 2
+				barriers.deploy(owner, at, row[4], row[6], now, {"kind": row[5], "width": row[7], "height": row[8], "hp": row[9], "duration": left, "dome": row[10], "keep": row[11]})
+			"flight":
+				var cfg: Dictionary = Cfg.GADGETS[row[4]]
+				var vel := Snapshot.vec(row[5])
+				_spawn_projectile(owner, cfg, at, vel.normalized(), at, 1, 1, "visual")
+				for p in _projectiles:
+					if p.active and p.shooter == owner and p.pos == at and p.cfg.id == row[4]:
+						p.vel = vel
+						p.life = left
+						p.stuck = row[6]
+						p.arm = row[7]
+						p.normal = Snapshot.vec(row[8])
+						break
+			"smoke":
+				_smokes.append({"pos": at, "r": row[4], "until": now + left})
+			"fire":
+				_fires.append({"pos": at, "r": row[4], "until": now + left, "dps": 0, "shooter": owner, "auth": "visual", "tick": 0.0, "wid": row[5]})
+			"vortex":
+				start_vortex(owner, at, "visual")
+				_vortices.back().born = now - left
+			"foam":
+				var cfg: Dictionary = Cfg.GADGETS.foamCanister
+				_foam(owner, cfg.explosion.foam, at, cfg.colors)
+				_deployed.back().until = now + left
+			"pmark", "portal":
+				var cfg: Dictionary = Cfg.GADGETS.portal
+				var dest := Snapshot.vec(row[5])
+				_deploy_portal(owner, cfg, dest + Vector3.UP, Vector3.DOWN, "visual")
+				var mark: Dictionary = _deployed.back()
+				mark.node.position = dest
+				mark.pos = dest
+				if row[0] == "portal":
+					var dir := U.yaw_fwd(row[4])
+					_deploy_portal(owner, cfg, at - dir * 1.8, dir, "visual")
+					_deployed.back().node.position = at
+					_deployed.back().pos = at
+					_deployed.back().until = now + left
+				mark.until = now + left
+			"pad", "sensor", "turret":
+				var gid: String = {"pad": "launchPad", "sensor": "motionSensor", "turret": "turret"}[row[0]]
+				var dir := U.yaw_fwd(row[4])
+				_deploy(owner, gid, at - dir * 1.6, dir, "visual")
+				var d: Dictionary = _deployed.back()
+				d.pos = at
+				d.node.position = at
+				d.until = now + left

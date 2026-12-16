@@ -85,6 +85,15 @@ func _plan() -> Dictionary:
 
 
 ## Run an event from its message (host: its own; guests: the host's).
+func snapshot() -> Array:
+	var result := []
+	for e in _running:
+		var data: Dictionary = e.source.duplicate()
+		data.elapsed = e.t
+		result.append(data)
+	return result
+
+
 func start(msg: Dictionary) -> void:
 	var id := str(msg.show)
 	if id == "supplytaken":
@@ -97,7 +106,7 @@ func start(msg: Dictionary) -> void:
 	if not INFO.has(id):
 		return
 	var at := Vector3(float(msg.x), float(msg.y), float(msg.z))
-	var e := {"id": id, "t": 0.0, "at": at, "dir": Vector3(sin(float(msg.yaw)), 0, cos(float(msg.yaw))),
+	var e := {"id": id, "source": msg, "t": float(msg.get("elapsed", 0.0)), "at": at, "dir": Vector3(sin(float(msg.yaw)), 0, cos(float(msg.yaw))),
 		"nodes": [], "live": false, "landed": false, "hit": {}}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(msg.seed)
