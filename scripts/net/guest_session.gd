@@ -209,6 +209,9 @@ func _on_event(ev: Dictionary) -> void:
 			if int(ev.seat) == me and Pickups.refill_ammo(a) and not label.contains("ammo"):
 				label += " + ammo"
 			g.events.emit("pickup", {"actor": a, "kind": ev.kind, "label": label})
+		"ping":
+			if int(ev.seat) != me:
+				g.pings.show(_actor(int(ev.seat)), str(ev.kind), Snapshot.vec(ev.p))
 		"pull":
 			var pp: Actor = g.player.actor if g.player else null
 			if pp == null or int(ev.seat) != me:

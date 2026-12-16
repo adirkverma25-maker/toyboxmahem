@@ -24,6 +24,7 @@ const ACTIONS := [
 	{"id": "gadget", "label": "First gadget (toggle)", "kb": ["KeyF", ""], "pad": 4},
 	{"id": "gadget2", "label": "Second gadget (toggle)", "kb": ["KeyG", ""], "pad": -1},
 	{"id": "inspect", "label": "Inspect weapon", "kb": ["KeyT", ""], "pad": 14},
+	{"id": "ping", "label": "Ping (hold: team commands)", "kb": ["Mouse1", ""], "pad": 12},
 	{"id": "scoreboard", "label": "Scoreboard (hold)", "kb": ["Tab", ""], "pad": 8},
 ]
 

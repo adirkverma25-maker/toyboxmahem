@@ -33,6 +33,8 @@ var death_cam_t := 0.0
 var interact_prompt := ""
 var was_alive := true
 var last_mouse := Vector2.ZERO
+## the ping wheel is open: the mouse / right stick choose a command instead of turning
+var look_locked := false
 var was_drawing := false
 var prev_ads := 0.0
 ## teammate being watched while down
@@ -142,7 +144,7 @@ func look(dt: float, assist := true) -> void:
 	var dx := input.mouse_dx
 	var dy := input.mouse_dy * inv
 	last_mouse = Vector2(dx, dy)
-	if not a.alive:
+	if not a.alive or look_locked:
 		return
 	# right stick
 	var curve := func(v: float) -> float: return signf(v) * pow(absf(v), 1.9)

@@ -1,6 +1,6 @@
 class_name Weather
 extends Node3D
-## Sunny, stormy, snowy and fall weather for any map: sky, sun and fog, falling rain / snow / leaves, what
+## Sunny, stormy, snowy and fall weather for any map, with a day that passes every six minutes: sky, sun and fog, falling rain / snow / leaves, what
 ## settles on the ground (snow, puddles, leaf litter) and its sound. Looks and sound only: nothing here changes
 ## movement, aim or damage. Cover is laid on the highest surface under each spot, so rooms stay dry.
 
@@ -10,7 +10,17 @@ const CELL := 0.8
 const TILE := 10  # cells per snow tile side
 const LEAF_COLORS := ["#d9480f", "#e8590c", "#f08c00", "#fab005", "#a0522d", "#c92a2a"]
 
+const DAY_SECONDS := 360.0
+const START_HOUR := 9.0
+
+static var _painted: Array = []  # weakrefs to the maps' painted skies (unlit, so the sun can't darken them)
+
 var kind := ""
+var hour := START_HOUR
+var power_cut := false  # the mid-match event: relight() does the darkening
+var clock := Callable()  # seconds of play, the same on every machine
+var _fixed_hour := -1.0  # dev: --hour=<0..24>
+var _base := {}  # this weather's noon light
 var _r: Renderer
 var _phys: Phys
 var _bounds := AABB()
@@ -32,6 +42,20 @@ var _flash_t := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
+## A map's painted sky, so that it goes dark with the day.
+static func painted_sky(m: StandardMaterial3D) -> StandardMaterial3D:
+	m.set_meta("noon", m.albedo_color)
+	_painted.append(weakref(m))
+	return m
+
+
+static func _tint_skies(tint: Color) -> void:
+	for w in _painted:
+		var m: StandardMaterial3D = w.get_ref()
+		if m:
+			m.albedo_color = (m.get_meta("noon") as Color) * tint
+
+
 static func resolve(choice: String) -> String:
 	return choice if TYPES.has(choice) else U.pick(TYPES)
 
@@ -41,6 +65,9 @@ func setup(renderer: Renderer, phys: Phys, bounds: AABB, map_sky: Dictionary) ->
 	_phys = phys
 	_bounds = bounds
 	_map_sky = map_sky
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hour="):
+			_fixed_hour = float(a.trim_prefix("--hour="))
 	add_child(_cover)
 	_loop = AudioStreamPlayer.new()
 	_loop.bus = "Amb"
@@ -69,7 +96,7 @@ func apply(id: String) -> void:
 	var sky: Dictionary = _map_sky.duplicate(true)
 	var sun := _r.sun
 	if sun and _sun_base.is_empty():
-		_sun_base = {"color": sun.light_color, "energy": sun.light_energy}
+		_sun_base = {"color": sun.light_color, "energy": sun.light_energy, "basis": sun.global_basis}
 	var look: Dictionary = {
 		"sunny": {"bg": "#86bdf0", "fog": ["#d5e9fb", 130.0, 340.0], "hemi": ["#fff6e2", "#8f8260"], "amb": 1.05, "sun": "#fff0cc", "power": 1.25, "exposure": 1.02},
 		"stormy": {"bg": "#3b4453", "fog": ["#465063", 22.0, 135.0], "hemi": ["#98a8c4", "#353a46"], "amb": 0.75, "sun": "#aebfdc", "power": 0.35, "exposure": 0.9},
@@ -84,6 +111,10 @@ func apply(id: String) -> void:
 	if sun:
 		sun.light_color = (_sun_base.color as Color).lerp(U.col(look.sun), 0.8)
 		sun.light_energy = float(_sun_base.energy) * float(look.power)
+	var env := _r.env.environment
+	_base = {"env": env, "ambient": env.ambient_light_energy, "bg": env.background_color, "fog": env.fog_light_color,
+		"exposure": env.tonemap_exposure, "sun": sun.light_energy if sun else 0.0, "color": sun.light_color if sun else Color.WHITE}
+	relight()
 	match id:
 		"stormy":
 			_start_fall(2600 if _r.quality != "low" else 900, 17.0, Vector3(0.02, 0.55, 0.02), Color(0.75, 0.82, 0.95, 0.38), 0.4, BaseMaterial3D.BILLBOARD_FIXED_Y)
@@ -119,15 +150,21 @@ func clear() -> void:
 	_flash.color.a = 0.0
 	_flash_t = 0.0
 	_thunder_in = -1.0
+	power_cut = false
+	_base = {}
+	_r.vm_env.tonemap_exposure = 0.98
+	_tint_skies(Color.WHITE)
 	_r.set_sky(_map_sky)
 	if _r.sun and not _sun_base.is_empty():
 		_r.sun.light_color = _sun_base.color
 		_r.sun.light_energy = _sun_base.energy
+		_r.sun.global_basis = _sun_base.basis
 
 
 func _process(dt: float) -> void:
 	if kind == "":
 		return
+	relight()
 	var cam := _r.camera.global_position
 	if _rain:
 		_rain.global_position = Vector3(cam.x, minf(cam.y + 11.0, _top()), cam.z)
@@ -138,6 +175,51 @@ func _process(dt: float) -> void:
 		_scatter(mini(120, _litter_left))
 	if kind == "stormy":
 		_storm(dt)
+
+
+## The light for this time of day, on top of the weather's own. Night stays bright enough to fight in.
+func relight() -> void:
+	if _base.is_empty():
+		return
+	if _fixed_hour >= 0:
+		hour = _fixed_hour
+	else:
+		var secs: float = clock.call() if clock.is_valid() else 0.0
+		hour = fmod(START_HOUR + secs * 24.0 / DAY_SECONDS, 24.0)
+	var day := smoothstep(5.0, 7.0, hour) * (1.0 - smoothstep(17.5, 20.0, hour))
+	var warm := maxf(0.0, 1.0 - absf(hour - 6.2) / 1.4) + maxf(0.0, 1.0 - absf(hour - 18.6) / 1.6)
+	var tint := func(c: Color) -> Color:
+		return c.lerp(Color("#0d1330"), (1.0 - day) * 0.85).lerp(Color("#e8905a"), warm * 0.45)
+	var ambient: float = _base.ambient * lerpf(0.75, 1.0, day)
+	var exposure: float = _base.exposure * lerpf(0.4, 1.0, day)
+	var energy: float = _base.sun * lerpf(0.2, 1.0, day)
+	var bg: Color = tint.call(_base.bg)
+	var fog: Color = tint.call(_base.fog)
+	var held := 0.98 * lerpf(0.7, 1.0, day)  # the weapon in your hands
+	if power_cut:
+		ambient *= 0.14
+		exposure *= 0.3
+		energy *= 0.08
+		bg = Color("#05060c")
+		fog = bg
+		held *= 0.45
+	var env: Environment = _base.env
+	env.ambient_light_energy = ambient
+	# moonlight: the fill light turns blue as the sky's own share fades
+	env.ambient_light_color = Color("#3f5fd0")
+	env.ambient_light_sky_contribution = lerpf(0.2, 1.0, day)
+	env.tonemap_exposure = exposure
+	env.background_color = bg
+	env.fog_light_color = fog
+	_r.vm_env.tonemap_exposure = held
+	var paint := Color.WHITE.lerp(Color(0.13, 0.18, 0.42), 1.0 - day).lerp(Color(1.0, 0.72, 0.5), warm * 0.5)
+	_tint_skies(paint.darkened(0.75) if power_cut else paint)
+	var sun := _r.sun
+	if sun:
+		sun.light_energy = energy
+		sun.light_color = (_base.color as Color).lerp(Color("#8fa8ff"), 1.0 - day).lerp(Color("#ff9a4a"), warm * 0.7)
+		# the shadows swing round as the day goes by
+		sun.global_basis = Basis(Vector3.UP, sin((hour - 12.0) / 24.0 * TAU) * 0.7) * (_sun_base.basis as Basis)
 
 
 func _storm(dt: float) -> void:

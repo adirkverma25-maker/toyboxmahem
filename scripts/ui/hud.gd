@@ -538,6 +538,11 @@ func countdown(v) -> void:
 	countdown_hide_at = clock + 0.8 if v is String else -1.0
 
 
+## set by the game: markers and the command wheel
+var pings: Pings
+var _assists_seen := 0
+
+
 func set_death(killer: String, weapon: String) -> void:
 	killer_name = killer
 	killer_weapon = weapon
@@ -561,7 +566,7 @@ func set_scoreboard(on: bool) -> void:
 static func build_board(actors: Array, m: Match, me, width := 900.0) -> Control:
 	var v := UI.vbox(4)
 	v.custom_minimum_size.x = width
-	v.add_child(_board_row(["#", "Toy", "Class", "Pops", "Popped", "Best streak", "Damage"], "head", Color.TRANSPARENT))
+	v.add_child(_board_row(["#", "Toy", "Class", "Pops", "Assists", "Popped", "Objective", "Damage"], "head", Color.TRANSPARENT))
 	if m.teams():
 		for t in m.team_order():
 			if t >= m.team_count():
@@ -584,14 +589,14 @@ static func build_board(actors: Array, m: Match, me, width := 900.0) -> Control:
 
 static func _actor_row(i: int, a: Actor, mine: bool, m: Match) -> Control:
 	var cls: String = Cfg.CLASSES[a.cls].name if Cfg.CLASSES.has(a.cls) else ""
-	var row := _board_row([str(i), a.name, cls, str(a.kills), str(a.deaths), str(a.best_streak), str(roundi(a.damage_dealt))],
+	var row := _board_row([str(i), a.name, cls, str(a.kills), str(a.assists), str(a.deaths), str(roundi(a.obj_score)), str(roundi(a.damage_dealt))],
 		"me" if mine else "row", U.col(a.def.accent))
 	if not a.alive and m.phase == "playing":
 		row.modulate.a = 0.55
 	return row
 
 
-const BOARD_COLS := [40, 0, 90, 70, 80, 100, 90]
+const BOARD_COLS := [30, 0, 76, 52, 66, 66, 88, 76]
 const CLASS_COLORS := {"Light": "#4cc9f0", "Medium": "#ffd23f", "Heavy": "#ff7a6b"}
 
 
@@ -711,6 +716,9 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 		fps_frames = 0
 	var ws := a.weapon()
 	var alive := a.alive
+	if a.assists > _assists_seen:
+		pickup("Assist", "#4cc9f0")
+	_assists_seen = a.assists
 	hit_t = maxf(0, hit_t - dt)
 	if countdown_hide_at > 0 and clock >= countdown_hide_at:
 		countdown_label.visible = false
@@ -1541,6 +1549,8 @@ class Overlay extends Control:
 					draw_polyline(dpts + PackedVector2Array([dpts[0]]), Color(1, 1, 1, al), 2 * k, true)
 					if dist < 30:
 						_text(t.name, sp + Vector2(0, -dd * 2 - 4 * k), 13 * k, Color(1, 1, 1, al), true, UI.BOLD)
+		if hud.pings:
+			hud.pings.draw(self, k, cam, a, now)
 		# toy box objective marker, pinned to the screen edge when off-screen
 		var h = m.hill
 		if m.gem and alive:

@@ -633,9 +633,9 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 			B.box([sx * 34 - 2.5, -40, sz * 34 - 2.5], [sx * 34 + 2.5, -2.6, sz * 34 + 2.5], wood, "", {"cast": false})
 	B.box([-160, -41, -160], [160, -40, 160], Real.mat("wood_floor", {"scale": 14.0, "tint": "#b49c86"}), "", {"cast": false})
 	var drop := Geo.cylinder(70, 70, 80, 64, 1, true)
-	var dmi := drop.mesh_instance(Mats.basic("#ffffff", backdrop_texture(), false, true), Vector3(0, 20, 0), Basis(), false)
+	var dmi := drop.mesh_instance(Weather.painted_sky(Mats.basic("#ffffff", backdrop_texture(), false, true)), Vector3(0, 20, 0), Basis(), false)
 	root.add_child(dmi)
-	root.add_child(Geo.circle(70, 64).mesh_instance(Mats.basic("#6fa6d6", null, false, true), Vector3(0, 60, 0), Basis(Vector3.RIGHT, PI / 2), false))
+	root.add_child(Geo.circle(70, 64).mesh_instance(Weather.painted_sky(Mats.basic("#6fa6d6", null, false, true)), Vector3(0, 60, 0), Basis(Vector3.RIGHT, PI / 2), false))
 
 	# ---------------------------------------------------------------- THE BROOK (water strip that follows the bed)
 	var wg := Geo.new()

@@ -96,6 +96,9 @@ func _step(text: String, frac: float) -> void:
 	await get_tree().process_frame
 
 
+var pings: Pings
+
+
 func _init_game() -> void:
 	await _step("Unboxing the renderer", 0.05)
 	phys = Phys.new()
@@ -145,6 +148,7 @@ func _init_game() -> void:
 	weather = Weather.new()
 	r.world.add_child(weather)
 	weather.setup(r, phys, arena.bounds, map.sky)
+	weather.clock = _day_seconds
 	arena_events = ArenaEvents.new(self)
 	r.world.add_child(arena_events)
 	await _step("Filling the toy box", 0.65)
@@ -196,6 +200,8 @@ func _init_game() -> void:
 	hud = HUD.new()
 	hud.show_hud(false)
 	ui_layer.add_child(hud)
+	pings = Pings.new(self)
+	hud.pings = pings
 	menus = Menus.new({
 		"start": func(d: String, m: String): start_match(d, m),
 		"resume": resume,
@@ -337,6 +343,9 @@ func _autotest() -> void:
 		return
 	if screen == "showtest":
 		await ShowTest.run(self, shots)
+		return
+	if screen == "pingtest":
+		await PingTest.run(self, shots)
 		return
 	if screen == "gadgettest":
 		await GadgetTest.run(self)
@@ -683,6 +692,7 @@ func _autotest() -> void:
 		match screen:
 			"play": menus.play()
 			"loadout": menus.collection("main")
+			"starter": menus.starter()
 			"settings": menus.settings_screen("main")
 			"controls": menus.controls("main")
 			"login": menus.login("register")
@@ -919,7 +929,7 @@ func _register_events() -> void:
 		var pl: Actor = player.actor if player else null
 		var victim: Actor = k.victim
 		var killer = k.killer
-		match_.on_kill(killer, victim)
+		match_.on_kill(killer, victim, k.get("assists", []))
 		var wname: String = "COLLAPSE" if k.weapon == "collapse" else "FALLING BLOCK" if k.weapon == "block" else (Cfg.MELEE[k.weapon].name.to_upper() if Cfg.MELEE.has(k.weapon) else Cfg.GADGETS[k.weapon].name.to_upper() if Cfg.GADGETS.has(k.weapon) else Cfg.WEAPONS.get(k.weapon, {}).get("name", ""))
 		hud.kill_feed(killer, victim, wname, k.head, killer == pl or victim == pl)
 		if victim == pl and player:
@@ -1071,6 +1081,15 @@ func _world_dict() -> Dictionary:
 	}
 
 
+## How far into the day this match is: from the match clock, which the host shares with everyone.
+func _day_seconds() -> float:
+	if match_ == null:
+		return 0.0
+	if mode == "training":
+		return match_seconds  # no clock to run down
+	return maxf(0.0, float(match_.mode.timeLimit) - match_.time_left)
+
+
 ## The weather asked for on this PC (--weather= wins over the setting).
 func weather_choice() -> String:
 	for arg in OS.get_cmdline_user_args():
@@ -1168,6 +1187,9 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 		a.streak = 0
 		a.best_streak = 0
 		a.headshots = 0
+		a.assists = 0
+		a.obj_score = 0.0
+		a.damagers = {}
 		a.shots_fired = 0
 		a.shots_hit = 0
 		a.damage_dealt = 0
@@ -1784,12 +1806,14 @@ func _player_input(dt: float, now: float, frozen: bool, blocked := false) -> voi
 	if blocked:
 		pl.intent.clear()
 		pl.revive_held = false
+		pings.cancel()
 		return
 	hud.set_scoreboard(input.act("scoreboard"))
 	if input.pressed("Escape") or input.pad_pressed(GInput.PAD.MENU):
 		pause()
 		return
 	if not frozen:
+		pings.input_tick(dt)
 		var carrying := match_.gem != null and match_.gem.carrier == pl.actor
 		pl.update(dt, now, carrying)
 		if carrying and input.act_pressed("inspect"):

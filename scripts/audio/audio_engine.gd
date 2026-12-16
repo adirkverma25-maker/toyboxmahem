@@ -62,7 +62,6 @@ var hrtf := true
 var ready_ok := false
 var _vol := {"master": 0.8, "music": 0.5, "sfx": 0.9, "amb": 0.6}
 var _paused := false
-var _voices := 0
 var _p2d: Array = []
 var _p3d: Array = []
 var _cache := {}
@@ -234,8 +233,18 @@ func _player(positional: bool) -> Node:
 		p = AudioStreamPlayer.new()
 	add_child(p)
 	pool.append(p)
-	p.finished.connect(func(): _voices = maxi(0, _voices - 1))
 	return p
+
+
+## How many sounds are playing now. Asked of the players themselves: a running count drifts, because a player
+## taken again the moment it stops never reports the old sound finished (that silenced guns mid-match).
+func _busy() -> int:
+	var n := 0
+	for p in _p2d:
+		n += int(p.playing)
+	for p in _p3d:
+		n += int(p.playing)
+	return n
 
 
 ## Play one render of a recipe. pos = null for sounds "in your head".
@@ -243,7 +252,8 @@ func _play(key: String, builder: Callable, gain: float, pos = null, bus := "SFX"
 	if OS.get_thread_caller_id() != _main_thread:
 		_warm(key, builder)  # called by the warm-up thread: render only
 		return null
-	if not ready_ok or _voices >= MAX_VOICES:
+	# when it's crowded, sounds out in the world give way; your own (pos = null: your gun, hits, the UI) never do
+	if not ready_ok or (pos != null and _busy() >= MAX_VOICES):
 		return null
 	if pos != null and (pos as Vector3).distance_to(_listener) > 110:
 		return null
@@ -261,7 +271,6 @@ func _play(key: String, builder: Callable, gain: float, pos = null, bus := "SFX"
 		(p as AudioStreamPlayer3D).unit_size = ref_dist
 		(p as AudioStreamPlayer3D).global_position = pos
 	p.play()
-	_voices += 1
 	return p
 
 
@@ -270,6 +279,8 @@ func _prewarm() -> void:
 	var o := Vector3.ZERO
 	for w in Cfg.WEAPON_ORDER:
 		gunshot(w, o, true)
+		if GUN_SOUNDS.has(w):  # the distant version, or the first far-off shot of a match is silent
+			_warm("gun:" + w + ":far", func(): return _r_gunshot(w, true))
 	for m in ["plastic", "wood", "fabric", "carpet", "metal", "cardboard", "glass"]:
 		impact(m, o)
 		footstep(m, o)
@@ -293,7 +304,7 @@ func _prewarm() -> void:
 	spawn_pop(o)
 	empty()
 	weapon_switch()
-	for p in ["out", "in", "charge", "shell", "spring", "vent", "pump", "open", "close"]:
+	for p in ["out", "drop", "in", "charge", "shell", "spring", "vent", "pump", "open", "close"]:
 		for w in Cfg.WEAPON_ORDER:
 			reload_part(w, p)
 	for c in Chars.CHARACTERS.values():

@@ -110,6 +110,11 @@ var damage_dealt := 0.0
 var shots_fired := 0
 var shots_hit := 0
 var headshots := 0
+var assists := 0
+## how much this toy has done for the mode's objective (Match scores it)
+var obj_score := 0.0
+## who has hurt this toy this life: Actor -> [damage, time of the last hit] (assists)
+var damagers := {}
 ## -1 = no team (free-for-all), 0 = Sunrise, 1 = Moonbeam, 2 = Clover
 var team := -1
 var last_attacker: Actor = null
@@ -500,6 +505,7 @@ func spawn(at: Vector3, y: float, now: float) -> void:
 	flashed_until = 0.0
 	burning_until = 0.0
 	recent_damage = []
+	damagers = {}
 	health = max_health
 	shield = 0
 	buffs = {"turbo": 0.0, "infinite": 0.0, "power": 0.0}

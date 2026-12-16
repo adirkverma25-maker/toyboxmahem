@@ -101,7 +101,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	B.box([wx0, (wy0 + wy1) / 2 - 0.25, Z0 - 0.6], [wx1, (wy0 + wy1) / 2 + 0.25, Z0 - 0.2], M.trim, "wood")
 	B.box([wx0 - 1.2, wy0 - 0.5, Z0 - 0.6], [wx1 + 1.2, wy0, Z0 + 2.4], M.trim, "wood")
 	# sky outside
-	var sky_m := Mats.basic("#ffffff", Tex.sky())
+	var sky_m := Weather.painted_sky(Mats.basic("#ffffff", Tex.sky()))
 	sky_m.disable_fog = true
 	var sky := Geo.plane(90, 45).mesh_instance(sky_m, Vector3(2, 18, Z0 - 14), Basis(), false)
 	root.add_child(sky)

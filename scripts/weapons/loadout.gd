@@ -240,5 +240,21 @@ static func use_playstyle(style: Dictionary) -> void:
 		set_gadget(style.gadgets[i], i)
 
 
+## Has this class still got its free starting playstyle to take?
+static func free_start(c: String) -> bool:
+	return not _prog().started.has(c) and PLAYSTYLES[c].any(func(st): return not missing(st).is_empty())
+
+
+## Take a playstyle as a class's free starting one: unlock all of it and equip it. The class you play stays.
+static func claim_start(c: String, style: Dictionary) -> bool:
+	if not free_start(c) or not _prog().claim_start(c, style.id, missing(style)):
+		return false
+	var was := cls()
+	set_cls(c)
+	use_playstyle(style)
+	set_cls(was)
+	return true
+
+
 static func is_playstyle(style: Dictionary) -> bool:
 	return gun() == style.gun and abilities()[0] == style.ability and gadget("", 0) == style.gadgets[0] and gadget("", 1) == style.gadgets[1]

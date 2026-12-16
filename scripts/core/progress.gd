@@ -40,6 +40,7 @@ const KEY := "toybox-mayhem.progress.v1"
 
 var coins := 0
 var owned := {}
+var started := {}  # class -> the playstyle taken as its free starting one
 var earned_total := 0
 var _ns := ""
 
@@ -70,13 +71,14 @@ func use_profile(ns: String) -> void:
 
 ## Copy the current coins and unlocks to another account (an Epic profile's first sign-in).
 func copy_to_profile(ns: String) -> void:
-	Store.set_json(KEY + ":" + ns, {"coins": coins, "owned": owned.keys(), "earnedTotal": earned_total})
+	Store.set_json(KEY + ":" + ns, {"coins": coins, "owned": owned.keys(), "earnedTotal": earned_total, "started": started})
 
 
 func _load() -> void:
 	coins = 0
 	earned_total = 0
 	owned = {}
+	started = {}
 	for id in starters():
 		owned[id] = true
 	var s = Store.get_json(_key())
@@ -88,10 +90,12 @@ func _load() -> void:
 		for id in s.get("owned", []):
 			if _known(str(id)):
 				owned[str(id)] = true
+		if s.get("started") is Dictionary:
+			started = s.started
 
 
 func _save() -> void:
-	Store.set_json(_key(), {"coins": coins, "owned": owned.keys(), "earnedTotal": earned_total})
+	Store.set_json(_key(), {"coins": coins, "owned": owned.keys(), "earnedTotal": earned_total, "started": started})
 
 
 ## The key a thing is saved under: blasters by their id, melee weapons as "melee:<id>".
@@ -142,6 +146,18 @@ func unlock(id: String) -> bool:
 		return false
 	coins -= price(id)
 	owned[key_of(id)] = true
+	_save()
+	changed.emit()
+	return true
+
+
+## The one free starting playstyle of a class: its shop keys are yours. False if that class already had it.
+func claim_start(c: String, style_id: String, keys: Array) -> bool:
+	if started.has(c):
+		return false
+	for k in keys:
+		owned[str(k)] = true
+	started[c] = style_id
 	_save()
 	changed.emit()
 	return true

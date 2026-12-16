@@ -226,6 +226,10 @@ func _on_guest_msg(m: Dictionary, from: String) -> void:
 		return
 	var r: Dictionary = g.remotes[a]
 	match kind:
+		"gping":
+			var pp = m.get("p")
+			if pp is Array and pp.size() == 3:
+				g.pings.issue(a, str(m.get("kind", "")), Snapshot.vec(pp))
 		"gthrow":
 			if g.match_.gem and g.match_.phase == "playing" and a.alive:
 				g.match_.gem.release(a, bool(m.get("drop", false)))

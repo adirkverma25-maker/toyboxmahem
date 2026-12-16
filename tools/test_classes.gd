@@ -64,6 +64,26 @@ func _run() -> void:
 	Settings.data.loadouts = keep_l
 	Settings.data.class = keep_c
 
+	# the free starting playstyle: once per class, unlocks all of it, equips it, leaves your class alone
+	var keep_owned: Dictionary = Progress.owned.duplicate()
+	var keep_started: Dictionary = Progress.started.duplicate()
+	var keep_scopes := str(Settings.get_v("scopes"))
+	Progress.owned = {}
+	for id in Progress.starters():
+		Progress.owned[id] = true
+	Progress.started = {}
+	Loadout.set_cls("light")
+	var trick: Dictionary = Loadout.PLAYSTYLES.heavy[0]
+	var got := Loadout.claim_start("heavy", trick)
+	check(got and Progress.owns("walloper") and Loadout.missing(trick).is_empty() and Loadout.gun("heavy") == "walloper" and Loadout.abilities("heavy")[0] == "rush" and Loadout.gadget_pair("heavy") == ["melter", "stickyBomb"] and Loadout.cls() == "light", "free_starting_playstyle_unlocks_and_equips")
+	check(not Loadout.claim_start("heavy", Loadout.PLAYSTYLES.heavy[2]) and not Progress.owns("harpoon") and Loadout.free_start("medium"), "one_free_playstyle_per_class")
+	Progress.owned = keep_owned
+	Progress.started = keep_started
+	Progress._save()
+	Settings.set_v("loadouts", keep_l)
+	Settings.set_v("class", keep_c)
+	Settings.set_v("scopes", keep_scopes)
+
 	var a := _actor()
 	a.set_class("medium")
 	check(a.cls == "medium" and a.max_health == 160.0 and a.health == 160.0 and a.class_speed == 0.9, "set_class_sets_health_and_speed")

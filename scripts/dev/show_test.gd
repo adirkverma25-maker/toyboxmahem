@@ -29,6 +29,14 @@ static func run(g: Node, shots: String) -> void:
 		await RenderingServer.frame_post_draw
 		g._shot(shots + "/%s_%s.png" % [g.map.id, kind])
 	g.weather.apply("sunny")
+	if only == "day":  # dawn, noon, dusk and midnight
+		for h in [6.2, 12.0, 18.6, 0.0]:
+			g.weather._fixed_hour = h
+			await _wait(g, 2.0)
+			await RenderingServer.frame_post_draw
+			g._shot(shots + "/%s_hour_%02d.png" % [g.map.id, int(h)])
+		g.get_tree().quit()
+		return
 	for id in (ArenaEvents.IDS if only == "" else [only]):
 		var before: int = g.destruction.pieces.filter(func(p): return p.broken).size()
 		g.arena_events.forced = id

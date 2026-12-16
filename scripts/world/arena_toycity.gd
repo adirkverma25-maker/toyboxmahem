@@ -674,7 +674,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	B.box([-121, -46, -120], [-120, 80, 120], room_wall, "", {"cast": false})
 	B.box([120, -46, -120], [121, 80, 120], room_wall, "", {"cast": false})
 	# a window in the north wall
-	var sky_m := Mats.basic("#ffffff", Tex.sky())
+	var sky_m := Weather.painted_sky(Mats.basic("#ffffff", Tex.sky()))
 	sky_m.disable_fog = true
 	root.add_child(Geo.plane(70, 40).mesh_instance(sky_m, Vector3(-20, 30, -119.4), Basis(), false))
 	B.box([-57, 8, -120], [17, 10, -117], M.trim, "", {"cast": false})
