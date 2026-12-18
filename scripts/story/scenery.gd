@@ -90,3 +90,83 @@ func update(dt: float) -> void:
 		collapse = minf(collapse+dt,1.0)
 		house.rotation.x = PI*0.5*collapse*collapse
 		house.position.y = -1.15*collapse
+
+var performance: Node3D
+var focal: Node3D
+var scene_id := -1
+
+func scene(s, episode: int, id: int) -> void:
+	scene_id = id
+	if performance:
+		performance.queue_free()
+	performance = Node3D.new()
+	s.add_child(performance)
+	focal = Node3D.new()
+	performance.add_child(focal)
+	s.cast.player.rotation.y = 0.45
+	s.cast.princessPanic.rotation.y = -0.42
+	s.cast.boltBuddy.position = Vector3(0,0,-0.6)
+	s.carton.position = Vector3(0,0,-0.8)
+	if episode >= 4:
+		s.carton.position = Vector3(3.6,0,-3)
+	if episode == 2:
+		for j in 12:
+			var angle := TAU*j/12
+			s.block(Vector3(sin(angle),cos(angle),0)*0.8,Vector3(0.48,0.23,0.36),s.gold if j%2 else s.ink,false,focal).rotation.z = -angle
+		focal.position = Vector3(0,1.94,-1)
+		s.sign_at("TAKE 02" if id==0 else "LIVE",Vector3(0,1.95,-0.75),0.005,performance)
+	elif episode == 3:
+		if id == 0:
+			s.block(Vector3(0,2.6,-0.8),Vector3(0.1,4,0.12),"#ff395c",false,focal)
+		else:
+			s.carton.position.z = 0
+			s.parcel_label.text = "103 NAMES"
+	elif episode == 4:
+		reel.position = Vector3(0,1.6,-4.5)
+		s.sign_at("KEEP ONE",Vector3(0,2.8,-4.1),0.006,performance)
+	elif episode == 5:
+		s.block(Vector3(0,2.4,-1),Vector3(3.4,0.7,0.3),s.ink,false,focal)
+		s.sign_at("102 PACKED" if id == 0 else "1 MODEL",Vector3(0,2.4,-0.8),0.007,focal)
+	elif episode == 6:
+		s.cast.boltBuddy.position.x = -0.6
+		bell.position = Vector3(0.48,0.4,0.15)
+		if id == 1:
+			s.sign_at("OPEN STAGE",Vector3(0,2.4,-2),0.009,performance)
+			for j in 32:
+				s.block(Vector3(sin(j*2.1)*3,1.3+cos(j)*1.5,-1.5),Vector3(0.1,0.22,0.04),[s.gold,s.mint,"#ff5995"][j%3],false,focal).rotation.z=j
+		elif id in [2,3]:
+			for z in [0.65,1.24]:
+				s.block(Vector3(0,0.06,z),Vector3(13,0.11,0.12),s.gold,false,performance)
+			for j in 3:
+				var x := (j-1)*1.43
+				s.block(Vector3(x,0.42,0.95),Vector3(1.3,0.6,0.77),["#db3847",s.mint,s.gold][j],false,focal)
+				for dx in [-0.38,0.38]:
+					s.block(Vector3(x+dx,0.19,1.34),Vector3(0.27,0.27,0.1),s.ink,false,focal)
+			s.sign_at("FIRST SERVICE" if id == 2 else "ONE MORE",Vector3(0,2.4,-2),0.008,performance)
+		if id in [1,2]:
+			var duck := Node3D.new()
+			performance.add_child(duck)
+			duck.position = Vector3(0,0.8,1)
+			s.block(Vector3.ZERO,Vector3(0.42,0.4,0.42),s.gold,false,duck)
+			s.block(Vector3(0,0,0.28),Vector3(0.31,0.09,0.17),"#ff7321",false,duck)
+			for x in [-0.09,0.09]:
+				s.block(Vector3(x,0.09,0.21),Vector3(0.045,0.065,0.03),s.ink,false,duck)
+
+func perform(s, episode: int, time: float) -> void:
+	if episode == 2:
+		focal.rotation.z = time*1.5
+	elif episode == 3 and scene_id == 0:
+		focal.position = Vector3(1.1*sin(time),0.95+0.18*sin(time*2),0)
+		s.carton.position = focal.position + Vector3(0,0,-0.8)
+	elif episode == 3:
+		s.cast.boltBuddy.position.y = -0.8+smoothstep(0,2,time)
+	elif episode == 4:
+		reel.rotation.z = time*0.6
+	elif episode == 5:
+		focal.position.y = 0.1*sin(time)
+	elif episode == 6:
+		bell.rotation.z = sin(time*4)*0.15
+		if scene_id == 1:
+			focal.position.y = 1.4-fmod(time*0.8,2.8)
+		elif scene_id in [2,3]:
+			focal.position.x = 2.8*sin(0.4*time)

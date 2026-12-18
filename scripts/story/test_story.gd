@@ -22,7 +22,34 @@ func run(g, name: String, shots: String) -> void:
 	if g.state != "playing" or not story.overlay.visible:
 		g.get_tree().quit(1)
 		return
+	if shots != "" and "--boss-view" in OS.get_cmdline_user_args():
+		story.finish_scene()
+		for j in story.chapter.BEATS.size():
+			if story.chapter.BEATS[j].has("boss"):
+				story.beat = j
+				story.load_beat()
+				for frame in 6:
+					await g.get_tree().process_frame
+				g._shot(shots+"/boss_%d.png" % index)
+				break
+		g.quit_to_menu()
+		g.get_tree().quit()
+		return
+	if shots != "" and "--gallery" in OS.get_cmdline_user_args():
+		for scene in story.chapter.SCENES.size():
+			if scene > 0:
+				story.beat = story.chapter.BEATS.size()-1
+				story.load_beat()
+				story.cut(scene)
+			story.elapsed = 1.65
+			for frame in 4:
+				await g.get_tree().process_frame
+			g._shot(shots+"/scene_%d_%d.png" % [index,scene])
+		g.quit_to_menu()
+		g.get_tree().quit()
+		return
 	var seen := {}
+	var restart_ok := true
 	var owned: Dictionary = Progress.owned.duplicate()
 	var start_kit := Loadout.gun()
 	var coins := Progress.coins
@@ -31,6 +58,9 @@ func run(g, name: String, shots: String) -> void:
 		if not g.story:
 			break
 		if story.scene >= 0:
+			if story.scene == 3:
+				story.restart()
+				restart_ok = story.scene == 3 and story.step == 2
 			var key := "scene_%d_%d" % [index,story.scene]
 			if not seen.has(key):
 				seen[key] = true
@@ -95,6 +125,17 @@ func run(g, name: String, shots: String) -> void:
 					g.player._use_ability(s[0],g.time,g.player.deps)
 				story.tick(0.01)
 			"shot","charge":
+				if story.boss and not story.boss.vulnerable:
+					var before: int = story.hits
+					g.combat.fire(a,a.weapon(),a.eye_pos(),dir,a.eye_pos(),0)
+					if before != story.hits:
+						print("[story] FAIL closed boss")
+						g.get_tree().quit(1)
+						return
+					for t in 20:
+						story.tick(0.2)
+						if story.boss.vulnerable:
+							break
 				if story.hits == 0:
 					g.combat.fire(a,a.weapon(),a.eye_pos(),-dir,a.eye_pos(),0)
 					if story.hits or story.waiting > 0:
@@ -135,7 +176,7 @@ func run(g, name: String, shots: String) -> void:
 	var count := 2 + (1 if index == 6 else 0)
 	for spec in story.chapter.BEATS:
 		count += spec.steps.size()
-	var ok: bool = seen.size() == count and story.ending and not g.story and Loadout.gun()==start_kit and coins==Progress.coins and Progress.owned==owned and story.data.cleared.has(index)
+	var ok: bool = restart_ok and seen.size() == count and story.ending and not g.story and Loadout.gun()==start_kit and coins==Progress.coins and Progress.owned==owned and story.data.cleared.has(index)
 	print("[story] ",name," checks=",seen.size()," failures=",0 if ok else 1)
 	if g.story:
 		g.quit_to_menu()

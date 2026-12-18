@@ -19,12 +19,33 @@ func complete(index: int) -> int:
 	run.overlay.free()
 	return run.award
 
+func check_kits() -> void:
+	var missing := {}
+	for role in Cfg.CLASSES:
+		for group in ["guns", "melees", "abilities", "gadgets"]:
+			for item in Cfg.CLASSES[role][group]:
+				missing[role + "/" + item] = true
+	for chapter in Story.BOOK:
+		for beat in chapter.BEATS:
+			var kit: Array = beat.kit
+			var role: Dictionary = Cfg.CLASSES[kit[0]]
+			var slots := [role.guns + role.melees, role.abilities, role.gadgets, role.gadgets]
+			for i in slots.size():
+				var id: String = kit[i+1]
+				if id == "" and i >= 2:
+					continue
+				if not slots[i].has(id):
+					check(false, "Invalid loan in " + kit[0] + " slot " + str(i) + " / " + id)
+				missing.erase(kit[0] + "/" + id)
+	check(missing.is_empty(), "All class items on loan. Missing " + str(missing.keys()))
+
 func _ready() -> void:
 	var base := OS.get_environment("XDG_DATA_HOME")
 	if not base.ends_with("/story-test") or not OS.get_user_data_dir().begins_with(base+"/") or Store.has(Save.KEY) or DisplayServer.get_name() != "headless":
 		print("Use an empty isolated story-test directory in headless mode.")
 		get_tree().quit(1)
 		return
+	check_kits()
 	var fresh := Save.read()
 	check(fresh.checkpoint == -1, "first play includes intro")
 	var before := Progress.owned.duplicate()

@@ -11,6 +11,7 @@ var foam := Node3D.new()
 var pads := []
 var shoe := Node3D.new()
 var carton := Node3D.new()
+var parcel_label: Label3D
 var fringe := Node3D.new()
 var floor_body := StaticBody3D.new()
 var ink := "#262042"
@@ -53,9 +54,11 @@ func build(episode: int, beat: int, wall: bool) -> void:
 		build_props(episode,beat)
 	var width := 8 if wall else 16
 	var palettes := [["#5a397f","#664798"],["#166e83","#1a8494"],["#bc6941","#de9368"],["#186980","#227d92"],["#734338","#955539"],["#6a4147","#855551"],["#282042","#483777"]]
+	if episode == 1:
+		palettes[1] = [["#166e83","#1a8494"],["#843654","#af465d"],["#a5603c","#c7854b"],["#372655","#543574"]][beat]
 	block(Vector3(0,-0.4,0), Vector3(width,0.8,21), ink, true)
 	for i in 10:
-		block(Vector3(0,-0.035,9-i*2), Vector3(width-0.5,0.1,1.94), palettes[episode][i%2] if episode != 1 else [["#166e83","#1a8494"],["#843654","#af465d"],["#a5603c","#c7854b"],["#372655","#543574"]][beat][i%2])
+		block(Vector3(0,-0.035,9-i*2), Vector3(width-0.5,0.1,1.94), palettes[episode][i%2])
 		for side in [-1,1]:
 			block(Vector3(side*(width/2.0-0.65),0.03,9-i*2), Vector3(0.35,0.06,1.3), gold if i % 2 else mint)
 	for side in [-1,1]:
@@ -87,7 +90,7 @@ func build(episode: int, beat: int, wall: bool) -> void:
 	add_child(carton)
 	block(Vector3(0,0.42,0), Vector3(1.8,0.83,1.42), "#db813f",false,carton)
 	block(Vector3(0,0.45,0.73), Vector3(0.34,0.9,0.06), "#ffe6a2",false,carton)
-	sign_at("THIS SIDE UP",Vector3(0,0.43,0.8),0.003,carton)
+	parcel_label = sign_at("THIS SIDE UP",Vector3(0,0.43,0.8),0.003,carton)
 	carton.position = Vector3(3,0,-6)
 	for id in ["player","boltBuddy","princessPanic"]:
 		var rig := ToyRig.new(Chars.CHARACTERS[id])

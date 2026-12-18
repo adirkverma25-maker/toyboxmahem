@@ -10,6 +10,8 @@ const MAPS := ["bedroom","bedroom","rome","toycity","valley","bedroom","bedroom"
 const HOURS := [21.0,21.2,18.2,0.25,5.7,4.5,6.2]
 const Scenery = preload("res://scripts/story/scenery.gd")
 var scenery: Scenery
+const Showdown = preload("res://scripts/story/showdown.gd")
+var boss: Showdown
 var mission_time := 0.0
 var riding := false
 var escort := 0.0
@@ -116,7 +118,9 @@ func close() -> void:
 func restart() -> void:
 	if scene >= 0:
 		var id := scene
+		var previous_step := step
 		load_beat()
+		step = previous_step
 		cut(id)
 	else:
 		load_beat()
@@ -141,6 +145,7 @@ func load_beat() -> void:
 		scenery = Scenery.new()
 		scenery.build(stage,episode,spec)
 		stage.cast.boltBuddy.visible = episode >= 4
+	boss = Showdown.new(stage,spec.boss) if spec.has("boss") else null
 	stage.scrap.visible = not data.collectibles.has(episode)
 	stage.cast.player.hide()
 	stage.cast.princessPanic.position = Vector3(4,0,0) if not spec.get("wall",false) else Vector3(2.8,0,-7)
@@ -274,6 +279,9 @@ func say(text: String) -> void:
 
 func cut(id: int) -> void:
 	scene = id
+	if boss:
+		boss.body.hide()
+		boss.warning.hide()
 	elapsed = 0
 	line = -1
 	stage.target.hide()
@@ -300,6 +308,8 @@ func cut(id: int) -> void:
 		stage.fringe.hide()
 		stage.block(Vector3(0,0.35,0.8),Vector3(0.36,0.7,0.18),stage.gold).rotation.z = 0.6
 		stage.sign_at("TAKE TWO",Vector3(0,1.25,0),0.005)
+	if scenery:
+		scenery.scene(stage,episode,id)
 	g.hud.show_hud(false)
 	g.r.set_viewmodel_visible(false)
 	heading.text = "HOLD FOR APPLAUSE    /    "+label(episode).to_upper()
@@ -326,6 +336,9 @@ func camera(dt: float) -> void:
 	var cam: Camera3D = g.r.camera
 	var angle := 1.0 if scene == 0 else -1.0
 	cam.global_position = stage.position+Vector3(angle*(1.1-2.2*t),1.7+0.7*t,4.6-0.8*t)
+	if scenery:
+		scenery.perform(stage,episode,t*12)
+		cam.global_position = stage.position+Vector3(angle*sin((t-0.5)*2.4)*1.6,1.55+0.75*t,5.25-t*0.7)
 	cam.look_at(stage.position+Vector3(0,1,0))
 	if episode == 1 and scene == 0:
 		stage.carton.position = Vector3(0,5.0-5.0*smoothstep(0,4,elapsed),-3)
@@ -347,6 +360,8 @@ func camera(dt: float) -> void:
 func finish_scene() -> void:
 	if ending:
 		return
+	if scenery and scenery.performance:
+		scenery.performance.hide()
 	if scene == 3:
 		scene = -1
 		stage.cast.player.hide()
@@ -367,10 +382,12 @@ func finish_scene() -> void:
 			data.chapter = mini(episode+1,BOOK.size()-1)
 			data.checkpoint = -1
 		Save.write(data)
-		if not testing and episode < 2:
-			Achievements.unlock(["three_knocks","cheap_seats"][episode])
+		if not testing:
+			Achievements.unlock(["three_knocks","cheap_seats","take_two","express_service","counterweight","every_single_one","house_lights"][episode])
 		return
 	scene = -1
+	if boss:
+		boss.body.show()
 	stage.cast.player.hide()
 	stage.cast.princessPanic.position = Vector3(4,0,0)
 	stage.cast.boltBuddy.position = Vector3(-4,0,0)
@@ -380,6 +397,7 @@ func finish_scene() -> void:
 	stage.shoe.hide()
 	if scenery:
 		scenery.gate.visible = current()[0] == "cloak"
+		scenery.reel.position = Vector3(-5.55,2,-8)
 		scenery.bell.position = Vector3(0,1,-8)
 	stage.target.show()
 	stage.scrap.visible = not data.collectibles.has(episode)
@@ -390,6 +408,8 @@ func finish_scene() -> void:
 
 func fire(a, ws, origin, dir, _m, _s) -> void:
 	if a != actor or scene >= 0 or waiting > 0 or current()[0] not in ["shot","charge"] or ws.id != chapter.BEATS[beat].kit[1]:
+		return
+	if boss and not boss.vulnerable:
 		return
 	if current()[0] == "charge" and ws.last_charge < 0.9:
 		say("Panic|Let the spring wind all the way.")
@@ -507,6 +527,10 @@ func tick(dt: float) -> void:
 		b.actor.respawn_at = -1
 		if b.actor.alive and b.actor.pos.y < stage.position.y-1:
 			b.actor.teleport(stage.position+Vector3(1,0.3,-7))
+	if boss:
+		boss.tick(dt,g,actor,current()[0])
+		if current()[0] in ["shot","charge"]:
+			hint.text = prompt if boss.vulnerable else "Leave the red lane   /   "+boss.readout.text
 	mission_time += dt
 	match current()[0]:
 		"choice":
