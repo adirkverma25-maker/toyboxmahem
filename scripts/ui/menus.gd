@@ -2442,11 +2442,11 @@ func story_menu(earned := -1) -> void:
 	v.add_child(_section("Chapter select"))
 	for i in book.size():
 		var unlocked: bool = i == 0 or data.cleared.has(i-1)
-		var label := ("Prologue" if i == 0 else "Chapter 1")+"   /   "+str(book[i].TITLE)
+		var label := preload("res://scripts/story/runner.gd").label(i)+"   /   "+str(book[i].TITLE)
 		var b := UI.btn(label+("   •   Cleared" if data.cleared.has(i) else ("   +%d" % book[i].COINS if unlocked else "   •   Locked")),"",false,func(): cb.story.call(i,-1))
 		b.disabled = not unlocked
 		v.add_child(b)
-	v.add_child(_section("Scrapbook   %d / 2" % data.collectibles.size()))
+	v.add_child(_section("Scrapbook   %d / %d" % [data.collectibles.size(),book.size()]))
 	for i in data.collectibles:
 		v.add_child(UI.para(book[int(i)].SCRAP,17))
 	var back_btn := UI.btn("Lobby","ghost",true,main)

@@ -3,7 +3,7 @@ extends RefCounted
 func run(g, name: String, shots: String) -> void:
 	if is_instance_valid(g.loading):
 		g.loading.hide()
-	var index := 0 if name in ["0","prologue"] else 1
+	var index := preload("res://scripts/story/runner.gd").index_of(name)
 	if name in ["menu","lobby"]:
 		if name == "menu":
 			g.menus.story_menu()
@@ -57,7 +57,44 @@ func run(g, name: String, shots: String) -> void:
 				g._shot(shots+"/beat_"+key+".png")
 		var dir := a.eye_pos().direction_to(p)
 		match s[0]:
-			"shot":
+			"cloak":
+				Abilities.try_cloak(a,g.time,g.player.deps)
+				a.teleport(p+Vector3(0,-0.9,0))
+				story.tick(0.01)
+			"choice":
+				var right := "--right" in OS.get_cmdline_user_args()
+				a.teleport(p+Vector3(3 if right else -3,-0.85,0))
+				g.input._pressed[Binds.kb.inspect[0]] = true
+				story.tick(0.01)
+				g.input._pressed.erase(Binds.kb.inspect[0])
+				print("[story] choice ",story.data.choices)
+			"zip":
+				if not a.zip:
+					g.traversal.attach_from(a,story.step-1,a.pos,g.time)
+				for t in 6:
+					if a.zip:
+						a.move(g.player.intent,0.04,g.time,g.move_events)
+						story.tick(0.04)
+			"escort":
+				a.teleport(p-Vector3.UP)
+				story.tick(0.4)
+			"supply":
+				a.teleport(p-Vector3.UP*0.9)
+				story.tick(0.5)
+			"rush","hide","vortex","rewind","grapple","winch","burst":
+				if s[0] in ["rush","burst"]:
+					a.teleport(p-Vector3.UP*0.9)
+				if s[0] == "winch":
+					var enemy: Actor = g.bots[0].actor
+					enemy.spawn_protect_until = 0
+					dir = a.eye_pos().direction_to(enemy.chest_pos())
+					Abilities.try_winch(a,g.time,g.player.deps,dir)
+				elif s[0] == "rewind":
+					Abilities.try_rewind(a,g.time,g.player.deps)
+				else:
+					g.player._use_ability(s[0],g.time,g.player.deps)
+				story.tick(0.01)
+			"shot","charge":
 				if story.hits == 0:
 					g.combat.fire(a,a.weapon(),a.eye_pos(),-dir,a.eye_pos(),0)
 					if story.hits or story.waiting > 0:
@@ -93,8 +130,12 @@ func run(g, name: String, shots: String) -> void:
 			_:
 				a.teleport(p+Vector3(0,0,1))
 				a.gadget_slot = a.gadgets.find(s[0])
+				a.gadget_ready_at = 0
 				Abilities.try_gadget(a,g.time,g.player.deps)
-	var ok: bool = story.ending and not g.story and Loadout.gun()==start_kit and coins==Progress.coins and Progress.owned==owned and story.data.cleared.has(index)
+	var count := 2 + (1 if index == 6 else 0)
+	for spec in story.chapter.BEATS:
+		count += spec.steps.size()
+	var ok: bool = seen.size() == count and story.ending and not g.story and Loadout.gun()==start_kit and coins==Progress.coins and Progress.owned==owned and story.data.cleared.has(index)
 	print("[story] ",name," checks=",seen.size()," failures=",0 if ok else 1)
 	if g.story:
 		g.quit_to_menu()

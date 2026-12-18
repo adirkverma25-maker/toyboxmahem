@@ -110,7 +110,7 @@ func _init_game() -> void:
 	await _step("Loading physics", 0.12)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--screen=story:"):
-			Settings.data.map = "bedroom"
+			Settings.data.map = Story.MAPS[Story.index_of(a.get_slice(":",1))]
 		if a.begins_with("--map=") and Net.status == "offline":
 			Settings.data.map = a.trim_prefix("--map=")
 		if a.begins_with("--quality="):
@@ -1151,10 +1151,11 @@ func _world_dict() -> Dictionary:
 
 ## How far into the day this match is: from the match clock, which the host shares with everyone.
 func begin_story(index: int, checkpoint: int) -> void:
-	if map.id != "bedroom":
+	var destination: String = Story.MAPS[index]
+	if map.id != destination:
 		Story.pending = [index,checkpoint]
-		Settings.set_v("map","bedroom")
-		menus.loading_map("Bedroom Brawl")
+		Settings.set_v("map",destination)
+		menus.loading_map(Maps.get_map(destination).name)
 		_reload_map()
 		return
 	story = Story.new()
@@ -1163,7 +1164,7 @@ func begin_story(index: int, checkpoint: int) -> void:
 
 func _day_seconds() -> float:
 	if story:
-		return 180.0 + story.episode * 2.0
+		return fposmod(Story.HOURS[story.episode]-Weather.START_HOUR,24.0)*Weather.DAY_SECONDS/24.0
 	if match_ == null:
 		return 0.0
 	if mode == "training":

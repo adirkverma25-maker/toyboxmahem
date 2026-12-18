@@ -49,11 +49,13 @@ func build(episode: int, beat: int, wall: bool) -> void:
 	add_child(fringe)
 	add_child(shoe)
 	shoe.hide()
-	build_props(episode,beat)
+	if episode < 2:
+		build_props(episode,beat)
 	var width := 8 if wall else 16
+	var palettes := [["#5a397f","#664798"],["#166e83","#1a8494"],["#bc6941","#de9368"],["#186980","#227d92"],["#734338","#955539"],["#6a4147","#855551"],["#282042","#483777"]]
 	block(Vector3(0,-0.4,0), Vector3(width,0.8,21), ink, true)
 	for i in 10:
-		block(Vector3(0,-0.035,9-i*2), Vector3(width-0.5,0.1,1.94), (["#5a397f","#664798"] if episode == 0 else [["#166e83","#1a8494"],["#843654","#af465d"],["#a5603c","#c7854b"],["#372655","#543574"]][beat])[i%2])
+		block(Vector3(0,-0.035,9-i*2), Vector3(width-0.5,0.1,1.94), palettes[episode][i%2] if episode != 1 else [["#166e83","#1a8494"],["#843654","#af465d"],["#a5603c","#c7854b"],["#372655","#543574"]][beat][i%2])
 		for side in [-1,1]:
 			block(Vector3(side*(width/2.0-0.65),0.03,9-i*2), Vector3(0.35,0.06,1.3), gold if i % 2 else mint)
 	for side in [-1,1]:
@@ -73,7 +75,8 @@ func build(episode: int, beat: int, wall: bool) -> void:
 			block(Vector3(x,0.85,3-j*3), Vector3(2.8,1.7,1), "#e88c48",true,props)
 	block(Vector3(0,2.45,-10), Vector3(width,5,0.45),ink,true)
 	block(Vector3(0,4.82,-9.7), Vector3(width,0.14,0.12),mint)
-	sign_at("ON AIR    /    01" if episode == 0 else ("FILM RETURN" if wall else "THE CHEAP SEATS"),Vector3(0,3.8,-9.68),0.011)
+	if episode < 2:
+		sign_at("ON AIR    /    01" if episode == 0 else ("FILM RETURN" if wall else "THE CHEAP SEATS"),Vector3(0,3.8,-9.68),0.011)
 	for j in 9:
 		block(Vector3(j-4,3,-9.68),Vector3(0.42,0.18,0.14), gold if j%3 else mint)
 	for j in 3:
