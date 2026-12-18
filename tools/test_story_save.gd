@@ -41,6 +41,11 @@ func _ready() -> void:
 	check(Save.read().checkpoint == 2 and Save.read().choices.channel == "open" and Save.read().collectibles.has(1),"first sign-in carries checkpoint, choices and scraps")
 	check(complete(0) == 0 and complete(1) == 75 and complete(1) == 0,"first clear survives disk reload and transfer")
 	check(Progress.coins == coins+100 and Progress.owned == before,"coins only")
+	for i in range(2,7):
+		check(complete(i) == Story.BOOK[i].COINS and complete(i) == 0, "first clear only for episode "+str(i))
+	check(Progress.coins == coins+500 and Progress.owned == before, "campaign total and temporary kits")
+	complete(0)
+	check(Save.read().chapter == 6, "replay preserves campaign position")
 	Accounts.use_epic("test_two","Another")
 	check(Save.read().cleared.is_empty(),"separate Epic profiles")
 	Accounts.play_as_guest()
