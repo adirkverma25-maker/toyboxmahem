@@ -8,6 +8,10 @@ extends Node
 const SIZE := 1024
 ## [big glyph, caption, colour]
 const ART := {
+	"three_knocks": ["III", "KNOCKS", "teal"], "cheap_seats": ["01", "SEATS", "orange"],
+	"take_two": ["02", "TAKES", "pink"], "express_service": ["03", "EXPRESS", "teal"],
+	"counterweight": ["04", "BALANCE", "green"], "every_single_one": ["05", "ROLL CALL", "orange"],
+	"house_lights": ["FIN", "APPLAUSE", "sun"],
 	"first_pop": ["1", "POP", "orange"], "pops_100": ["100", "POPS", "orange"], "pops_1000": ["1K", "POPS", "orange"],
 	"headshots_50": ["50", "HEADSHOTS", "pink"], "streak_5": ["x5", "STREAK", "pink"], "streak_10": ["x10", "STREAK", "pink"],
 	"first_win": ["1st", "WIN", "sun"], "wins_25": ["25", "WINS", "sun"], "hard_win": ["HARD", "WIN", "sun"],
