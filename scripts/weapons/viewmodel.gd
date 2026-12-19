@@ -129,6 +129,40 @@ func _init(toy_color := "#1fb5ad", cuff_color := "#ff8c1a") -> void:
 	cloak_mat.emission_energy_multiplier = 0.25
 
 
+# ------------------------------------------------------------------ the knife (Plant & Defuse)
+var knife: Knife
+
+
+func knife_draw(kind: String) -> void:
+	if knife == null:
+		knife = Knife.new(_make_hand("#1fb5ad", "#ff8c1a", 1))
+		add_child(knife)
+	inspect_t = 0
+	knife.draw_out(kind)
+
+
+func knife_inspect() -> void:
+	if knife:
+		knife.inspect()
+
+
+func knife_attack(heavy: bool) -> void:
+	if knife:
+		knife.attack(heavy)
+
+
+func knife_update(dt: float, on: bool) -> void:
+	if knife == null:
+		return
+	knife.visible = on
+	if not on:
+		return
+	holder.visible = false
+	melee_node.visible = false
+	item_node.visible = false
+	knife.update(dt, Vector2(sway_x, sway_y), -absf(cos(bob_phase)) * 0.012 * bob_amt)
+
+
 ## Melee swing (kind: sword / spear, swing: seconds).
 func melee(kind: String, swing: float) -> void:
 	_ensure_melee(kind)
@@ -498,10 +532,10 @@ func set_item(kind: String, color := "#ffffff") -> void:
 	item_node.visible = kind != ""
 	if kind == "":
 		return
+	var gid := kind.trim_prefix("gadget:")
+	var gc: Dictionary = Cfg.GADGETS[gid].get("colors", {}) if Cfg.GADGETS.has(gid) else {}
+	GadgetModels.build(item_node, gid, str(gc.get("main", color)), str(gc.get("accent", "#ffd23f")))
 	var k := GunKit.new()
-	k.add(item_node, Mats.plastic(color, {"rough": 0.35}), Geo.sphere(0.07, 16, 12))
-	k.add(item_node, GunKit.mat("gunmetal"), GunKit.tube(0.025, 0.04), Vector3(0, 0.075, 0), Vector3(PI / 2, 0, 0))
-	k.add(item_node, Mats.plastic("#ffd23f", {"rough": 0.3}), Geo.torus(0.03, 0.006, 6, 14), Vector3(0.03, 0.1, 0), Vector3(0, PI / 2, 0))
 	var glove := Mats.plastic("#fff4e6", {"rough": 0.45})
 	k.add(item_node, glove, Geo.rounded_box(0.09, 0.1, 0.1, 2, 0.035), Vector3(0.02, -0.07, 0.04))
 	k.bake()

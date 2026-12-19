@@ -32,6 +32,11 @@ const MODES := {
 		"blurb": "Five duos, one room: you and a partner against four other pairs. Every pop scores for your duo and you can put each other back together. First duo to 20 pops wins.",
 		"teams": true, "teamCount": 5, "botCount": 9, "scoreTarget": 20, "timeLimit": 600.0, "scoreLabel": "pops", "unit": "duo",
 	},
+	"plant": {
+		"id": "plant", "name": "Plant & Defuse", "short": "Plant & Defuse",
+		"blurb": "Five against five, one life a round. Attackers plant the Jack on A or B, defenders stop them or defuse it. Abilities on C, Q and E, your ultimate on X, a knife on 2. First to 7 rounds.",
+		"teams": true, "teamCount": 2, "botCount": 9, "scoreTarget": 7, "timeLimit": 100.0, "scoreLabel": "rounds", "solo": true,
+	},
 	"training": {
 		"id": "training", "name": "Training Range", "short": "Training",
 		"blurb": "Practice on the current map. Six toys run around but never shoot back, ammo never runs out, there is no timer, and you can try any blaster from the pause menu. Nothing counts toward your record.",
@@ -39,7 +44,7 @@ const MODES := {
 	},
 }
 ## the Play screen's modes (Training has its own button on the main menu)
-const MODE_ORDER := ["gemrun", "ffa", "tdm", "duo", "takeover", "conquest"]
+const MODE_ORDER := ["plant", "gemrun", "ffa", "tdm", "duo", "takeover", "conquest"]
 
 const TEAMS := [
 	{"name": "Sunrise", "color": "#ff9f1c", "light": "#ffc46b", "dark": "#a85a00"},

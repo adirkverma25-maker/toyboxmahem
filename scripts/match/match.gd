@@ -299,6 +299,14 @@ func update(dt: float, actors: Array, now: float) -> Array:
 		return out
 	if phase != "playing":
 		return out
+	if mode.id == "plant":
+		# PlantRun runs the rounds and the clock; this only ends the match
+		for t in 2:
+			if team_scores[t] >= mode.scoreTarget:
+				_end_team(t, "score", actors, now)
+				out.append("end")
+				break
+		return out
 	if mode.get("training", false):
 		# training never ends: the clock counts the session up instead
 		time_left += dt

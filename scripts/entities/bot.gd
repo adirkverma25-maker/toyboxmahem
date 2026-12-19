@@ -256,7 +256,7 @@ func _ability_deps() -> Dictionary:
 
 func on_spawn(now: float) -> void:
 	order = {}
-	role = "holder" if w.mode in ["gemrun", "conquest"] or randf() < 0.75 else "hunter"
+	role = "holder" if w.mode in ["gemrun", "conquest", "plant"] or randf() < 0.75 else "hunter"
 	_sneaking = false
 	_fleeing = false
 	_revive_target = null
@@ -349,7 +349,7 @@ func _order_think(now: float) -> bool:
 
 ## Without a ping, a bot sometimes decides on the same things by itself.
 func _own_idea(now: float, hp_frac: float) -> void:
-	if now < _idea_at or not order.is_empty() or passive:
+	if now < _idea_at or not order.is_empty() or passive or w.mode == "plant":
 		return
 	_idea_at = now + U.rand(2.0, 3.5)
 	var a := actor
@@ -653,7 +653,7 @@ func _think(now: float) -> void:
 		return
 	var obj = w.objective.call(a)
 	var in_obj: bool = _in_zone(obj) if obj != null else false
-	if obj != null and w.mode == "gemrun" and not in_obj:
+	if obj != null and (w.mode == "gemrun" or obj.get("force", false)) and not in_obj:
 		_set_state("objective", now)
 		return
 	if target and _target_visible:

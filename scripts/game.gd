@@ -97,6 +97,8 @@ func _step(text: String, frac: float) -> void:
 
 
 var pings: Pings
+## the Plant & Defuse match in progress, or null
+var plant: PlantRun
 
 
 func _init_game() -> void:
@@ -333,6 +335,9 @@ func _autotest() -> void:
 		return
 	if screen == "showtest":
 		await ShowTest.run(self, shots)
+		return
+	if screen == "planttest":
+		await PlantTest.run(self, shots)
 		return
 	if screen == "pingtest":
 		await PingTest.run(self, shots)
@@ -920,7 +925,7 @@ func _register_events() -> void:
 		var victim: Actor = k.victim
 		var killer = k.killer
 		match_.on_kill(killer, victim, k.get("assists", []))
-		var wname: String = "COLLAPSE" if k.weapon == "collapse" else "FALLING BLOCK" if k.weapon == "block" else (Cfg.MELEE[k.weapon].name.to_upper() if Cfg.MELEE.has(k.weapon) else Cfg.GADGETS[k.weapon].name.to_upper() if Cfg.GADGETS.has(k.weapon) else Cfg.WEAPONS.get(k.weapon, {}).get("name", ""))
+		var wname: String = "KNIFE" if k.weapon == "knife" else "COLLAPSE" if k.weapon == "collapse" else "FALLING BLOCK" if k.weapon == "block" else (Cfg.MELEE[k.weapon].name.to_upper() if Cfg.MELEE.has(k.weapon) else Cfg.GADGETS[k.weapon].name.to_upper() if Cfg.GADGETS.has(k.weapon) else Cfg.WEAPONS.get(k.weapon, {}).get("name", ""))
 		hud.kill_feed(killer, victim, wname, k.head, killer == pl or victim == pl)
 		if victim == pl and player:
 			player.on_death(killer)
@@ -940,7 +945,7 @@ func _register_events() -> void:
 			victim.pos.y = victim.pos.y + 0.6 - g
 		victim.revive_t = 0
 		victim.reviver = null
-		if match_.teams() and pl and victim.team == pl.team and victim != pl:
+		if match_.teams() and not plant and pl and victim.team == pl.team and victim != pl:
 			hud.pickup("%s is down. Hold %s on them to revive" % [victim.name, GInput.action_name("revive")], Modes.TEAMS[victim.team].light))
 	events.on("shot", func(s: Dictionary) -> void:
 		var loud := 1.4 if s.weapon in ["crayonCannon", "thunderspring", "brickbreaker"] else (0.8 if s.weapon == "starlightZapper" else 1.0)
@@ -1006,6 +1011,9 @@ func _on_piece_broken(id: int) -> void:
 
 
 func _clear_match() -> void:
+	if plant:
+		plant.dispose()
+		plant = null
 	arena_events.reset()
 	for a in actors:
 		if a.model:
@@ -1051,6 +1059,8 @@ func _world_dict() -> Dictionary:
 		"objective": func(a: Actor):
 			if match_.phase != "playing":
 				return null
+			if plant:
+				return plant.objective(a)
 			var crate = arena_events.supply_at()
 			if crate != null and a.id % 3 == 0:
 				return {"pos": crate, "radius": 1.2, "height": 2.0}
@@ -1134,6 +1144,10 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 				bots[i].custom = (mates[i][1] as Dictionary).duplicate()
 			for i in order.size():
 				order[i].actor.team = 1 + i % (n - 1) if mates.size() else (i + 1) % n
+			if m == "plant":
+				# five a side whatever the squad size
+				for i in order.size():
+					order[i].actor.team = 0 if i < 4 - mates.size() else 1
 			for b in bots:
 				b.actor.model.set_team(Modes.TEAMS[b.actor.team].color)
 	else:
@@ -1202,6 +1216,9 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 			elif a.pos.distance_to(r.camera.global_position) < 22:
 				audio.footstep(a.ground_mat, a.pos, 0.8),
 	}
+	if m == "plant":
+		plant = PlantRun.new(self)
+		plant.start()
 	state = "playing"
 	menus.hide_menus()
 	hud.show_hud(true)
@@ -1218,7 +1235,9 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 	hud.countdown(3)
 	audio.countdown(false)
 	hud.set_mode(match_)
-	if team_mode:
+	if m == "plant":
+		pass  # PlantRun announces each round
+	elif team_mode:
 		var my_team := maxi(0, pa.team)
 		var sub: String
 		if m == "gemrun":
@@ -1801,6 +1820,8 @@ func _player_input(dt: float, now: float, frozen: bool, blocked := false) -> voi
 		pings.input_tick(dt)
 		var carrying := match_.gem != null and match_.gem.carrier == pl.actor
 		pl.update(dt, now, carrying)
+		if plant:
+			plant.player_input(now)
 		if carrying and input.act_pressed("inspect"):
 			var drop := input.act("crouch") or pl.actor.crouching
 			if guest:
@@ -1825,7 +1846,7 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 	var m := match_
 	match_seconds += dt
 	combat.now = now
-	var frozen := m.phase == "countdown"
+	var frozen: bool = m.phase == "countdown" or (plant != null and plant.frozen())
 	if m.mode.get("training", false):
 		# training: the reserve never runs out (you still reload)
 		for w in pa.weapons:
@@ -1854,6 +1875,10 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 			a.tick(dt, now)
 			continue
 		var intent: Actor.Intent = pl.intent if a.is_player else bot_by_actor[a].intent
+		if plant and plant.busy(a):
+			intent.wish = Vector3.ZERO
+			intent.jump = false
+			intent.dash = false
 		if frozen:
 			intent.wish = Vector3.ZERO
 			intent.jump = false
@@ -1893,12 +1918,15 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 		if host:
 			host.match_event(e)
 		on_match_event(e)
+	if plant:
+		plant.update(dt, now)
 	if m.gem:
 		gem_display.sync(m.gem, player.actor, now)
 	hill_zone.update(dt, m.hill, Settings.get_v("reducedMotion"))
 	sector_zones.update(dt, m.sectors)
-	_update_revives(dt, now)
-	if m.phase == "playing" and not m.mode.get("training", false):
+	if not plant:
+		_update_revives(dt, now)
+	if m.phase == "playing" and not plant and not m.mode.get("training", false):
 		event_clock += dt
 		arena_events.update(dt, event_clock, true)
 	# respawns
@@ -1943,7 +1971,7 @@ func _guest_tick(dt: float, real_dt: float, blocked: bool) -> void:
 	var m := match_
 	match_seconds += dt
 	combat.now = now
-	var frozen := m.phase == "countdown"
+	var frozen: bool = m.phase == "countdown" or (plant != null and plant.frozen())
 	_player_input(dt, now, frozen, blocked)
 	if state == "menu" or player == null:
 		return

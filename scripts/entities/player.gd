@@ -35,6 +35,9 @@ var was_alive := true
 var last_mouse := Vector2.ZERO
 ## the ping wheel is open: the mouse / right stick choose a command instead of turning
 var look_locked := false
+## Plant & Defuse: PlantRun owns the ability / gadget / slot keys; knife_out = the knife is in hand instead of the gun
+var kit_mode := false
+var knife_out := false
 var was_drawing := false
 var prev_ads := 0.0
 ## teammate being watched while down
@@ -236,11 +239,14 @@ func update(dt: float, now: float, carrying := false) -> void:
 			it.wish = it.wish.normalized()
 	it.crouch_pressed = input.act_pressed("crouch")
 	it.crouch = input.act("crouch")
+	if kit_mode and input.is_down("KeyC"):
+		it.crouch_pressed = false
+		it.crouch = input.is_down("ControlLeft")
 	it.sprint = input.act("sprint") or input.pad_sprint
 	it.jump = input.act_pressed("jump")
 	it.dash = false  # set below if dash is one of your two abilities and you pressed its button
 	# ---------------- slots: 1 / 2, the wheel, F (gadget) or the controller's Y
-	if a.alive:
+	if a.alive and not kit_mode:
 		var want := -1
 		if input.act_pressed("weapon1"):
 			want = 0
@@ -270,7 +276,7 @@ func update(dt: float, now: float, carrying := false) -> void:
 			want = next
 		if want >= 0:
 			set_hand(want, now)
-	var ads_held := input.act("aim") and a.alive and a.hand == 0 and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
+	var ads_held := input.act("aim") and a.alive and not knife_out and a.hand == 0 and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
 	it.ads = ads_held
 	if ws:
 		a.ads = clampf(a.ads + (dt / ws.ads_time() if ads_held else -dt / (ws.ads_time() * 0.8)), 0, 1)
@@ -291,6 +297,8 @@ func update(dt: float, now: float, carrying := false) -> void:
 				gadget_aiming = true
 			else:
 				denied = {"key": a.gadget, "at": now}
+	elif a.alive and knife_out:
+		a.ads = 0
 	elif a.alive and a.melee_held:
 		a.ads = 0
 		if input.act_pressed("fire") and a.stunned_until <= now and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
@@ -353,7 +361,7 @@ func update(dt: float, now: float, carrying := false) -> void:
 			var yr := rate * 0.8
 			recoil_yaw = 0.0 if absf(recoil_yaw) <= yr else recoil_yaw - signf(recoil_yaw) * yr
 	# ---------------- abilities (dash is part of movement)
-	if a.alive:
+	if a.alive and not kit_mode:
 		var adeps := {"combat": combat, "phys": deps.phys, "audio": audio}
 		if input.act_pressed("ability1") and a.abilities.size() and a.abilities[0] != "":
 			_use_ability(a.abilities[0], now, adeps)
@@ -379,7 +387,7 @@ func update(dt: float, now: float, carrying := false) -> void:
 		gadget_aiming = false
 	revive_held = a.alive and input.act("revive")
 	# interact: grab a zipline in reach (reviving a teammate takes priority)
-	if a.alive and a.zip == null and input.act_pressed("revive") and deps.has("try_zip"):
+	if a.alive and not kit_mode and a.zip == null and input.act_pressed("revive") and deps.has("try_zip"):
 		if deps.try_zip.call(a):
 			input.rumble(0.2, 0.1, 80)
 	interact_prompt = deps.nearby_prompt.call(a) if a.alive else ""
@@ -568,3 +576,4 @@ func update_viewmodel(dt: float, now: float) -> void:
 		"mouseDX": last_mouse.x, "mouseDY": last_mouse.y, "now": now, "reducedMotion": Settings.get_v("reducedMotion"),
 		"infinite": a.has_buff("infinite", now), "sliding": a.sliding, "charge": ws.charge_at(now) if ws else 0.0, "cloaked": a.cloaked,
 	})
+	vm.knife_update(dt, knife_out)

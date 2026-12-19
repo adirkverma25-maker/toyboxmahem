@@ -53,9 +53,9 @@ const WEAPONS := {
 	},
 	"zipPop": {
 		"id": "zipPop", "name": "ZIP POP", "category": "Auto toy pistol", "slotHint": 1,
-		"blurb": "A pocket automatic for quick flanks. Tight opening shots and a one-second refill.",
-		"damage": 16, "headMult": 1.5, "pellets": 1, "magSize": 18, "reserve": 126, "rpm": 840, "auto": true,
-		"reloadTime": 1.0, "effectiveRange": 17, "falloffEnd": 42, "minDamageMult": 0.55,
+		"blurb": "A pocket automatic that reaches out: 19 a shot with a long, steady range, a 30-round magazine and a one-second refill.",
+		"damage": 19, "headMult": 1.5, "pellets": 1, "magSize": 30, "reserve": 210, "rpm": 840, "auto": true,
+		"reloadTime": 1.0, "effectiveRange": 32, "falloffEnd": 80, "minDamageMult": 0.7,
 		"adsZoom": 1.2, "adsTime": 0.15, "adsMoveMult": 0.85,
 		"projectile": {"kind": "hitscan", "tracer": "buzz"},
 		"spread": {"hip": 1.0, "ads": 0.4, "move": 0.5, "air": 2, "bloomPerShot": 0.16, "bloomMax": 2.6, "bloomDecay": 4.5},
@@ -63,7 +63,7 @@ const WEAPONS := {
 		"recoveryRate": 9, "recoveryDelay": 0.1, "adsRecoilMult": 0.85,
 		"kick": {"back": 0.025, "up": 0.012, "roll": 0.03, "shake": 0.03},
 		"colors": {"main": "#ad64ff", "accent": "#70ffda", "glow": "#9dffcb", "tracer": "#ff8ae6"},
-		"casing": "pistol", "botRange": [0, 16],
+		"casing": "pistol", "botRange": [0, 28],
 	},
 	"brickbreaker": {
 		"id": "brickbreaker", "name": "BRICKBREAKER", "category": "Heavy toy assault rifle", "slotHint": 1,
@@ -84,17 +84,17 @@ const WEAPONS := {
 	},
 	"bubbleBlaster": {
 		"id": "bubbleBlaster", "name": "BUBBLE BLASTER", "category": "Close-range toy shotgun", "slotHint": 1,
-		"blurb": "Nine bubbles per pump, 22 each (198). Pops a Light or a Medium inside 6 m in one shot. Weak past 18 m.",
-		"damage": 22, "headMult": 1.2, "pellets": 9, "magSize": 6, "reserve": 36, "rpm": 85, "auto": false,
-		"reloadTime": 3.3, "reloadPerShell": 0.55, "effectiveRange": 6, "falloffEnd": 18, "minDamageMult": 0.15,
+		"blurb": "Two huge bubble blasts, nine bubbles each at 28 (252). Pops a Light or a Medium out to 10 m in one shot, and it reloads in a flash. Weak past 30 m.",
+		"damage": 28, "headMult": 1.2, "pellets": 9, "magSize": 2, "reserve": 40, "rpm": 85, "auto": false,
+		"reloadTime": 0.7, "reloadPerShell": 0.25, "shellOpen": 0.1, "shellClose": 0.12, "effectiveRange": 10, "falloffEnd": 30, "minDamageMult": 0.15,
 		"adsZoom": 1.1, "adsTime": 0.18, "adsMoveMult": 0.8,
-		"projectile": {"kind": "projectile", "visual": "bubble", "speed": 62, "gravity": -0.8, "radius": 0.16, "life": 0.55, "drag": 0.6},
+		"projectile": {"kind": "projectile", "visual": "bubble", "speed": 62, "gravity": -0.8, "radius": 0.16, "life": 0.8, "drag": 0.6},
 		"spread": {"hip": 5.2, "ads": 3.8, "move": 0.6, "air": 1.5, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
 		"recoil": {"kind": "random", "pitch": 2.8, "pitchGrowth": 0, "pitchMax": 2.8, "yaw": 0.45, "yawGrowth": 0, "yawBias": 0},
 		"recoveryRate": 9.5, "recoveryDelay": 0.05, "adsRecoilMult": 0.85,
 		"kick": {"back": 0.16, "up": 0.12, "roll": 0.06, "shake": 0.18},
 		"colors": {"main": "#9b5de5", "accent": "#f15bb5", "glow": "#c77dff", "tracer": "#e0aaff"},
-		"casing": "shell", "botRange": [0, 10],
+		"casing": "shell", "botRange": [0, 16],
 	},
 	"thunderspring": {
 		"id": "thunderspring", "name": "THUNDERSPRING", "category": "Quick-scope spring sniper", "slotHint": 1,
@@ -215,10 +215,10 @@ const WEAPONS := {
 	},
 	"tumbleweed": {
 		"id": "tumbleweed", "name": "TUMBLEWEED", "category": "Burst pistol", "slotHint": 1,
-		"blurb": "Three shells, three bullets each. One pull fires a 3-bullet burst for 37 a bullet (111 a burst: one burst pops a Light). You load it by hand a shell (3 bullets) at a time.",
-		"damage": 37, "headMult": 1.5, "pellets": 1, "magSize": 9, "reserve": 27, "rpm": 170, "auto": false,
+		"blurb": "A 27-round burst pistol. One pull fires a 3-bullet burst for 37 a bullet (111 a burst: one burst pops a Light), nine bursts a magazine, with a normal magazine reload.",
+		"damage": 37, "headMult": 1.5, "pellets": 1, "magSize": 27, "reserve": 81, "rpm": 170, "auto": false,
 		"burst": {"count": 3, "gap": 0.05},
-		"reloadTime": 2.0, "reloadPerShell": 0.5, "shellRounds": 3, "effectiveRange": 30, "falloffEnd": 65, "minDamageMult": 0.6,
+		"reloadTime": 2.0, "effectiveRange": 30, "falloffEnd": 65, "minDamageMult": 0.6,
 		"adsZoom": 1.3, "adsTime": 0.14, "adsMoveMult": 0.85,
 		"projectile": {"kind": "hitscan", "tracer": "heavy"},
 		"spread": {"hip": 1.5, "ads": 0.2, "move": 1.0, "air": 2.6, "bloomPerShot": 0.3, "bloomMax": 2.2, "bloomDecay": 5},
@@ -300,8 +300,8 @@ const WEAPONS := {
 	},
 	"sizzler": {
 		"id": "sizzler", "name": "SIZZLER", "category": "Burning semi-auto shotgun", "slotHint": 1,
-		"blurb": "Four hot shells, as fast as you can click. Up close a shot hits for 50 and sets them burning for 3 more every half second, six times (68 in all). Useless past 12 m.",
-		"damage": 5, "headMult": 1.0, "pellets": 10, "magSize": 4, "reserve": 32, "rpm": 150, "auto": false,
+		"blurb": "Four hot shells, as fast as you can click. Up close a shot hits for 70 and sets them burning for 6 more every half second, six times (106 in all). Useless past 12 m.",
+		"damage": 7, "headMult": 1.0, "pellets": 10, "magSize": 4, "reserve": 32, "rpm": 150, "auto": false,
 		"reloadTime": 2.3, "reloadPerShell": 0.42, "effectiveRange": 4, "falloffEnd": 12, "minDamageMult": 0.15,
 		"adsZoom": 1.1, "adsTime": 0.16, "adsMoveMult": 0.85,
 		"projectile": {"kind": "hitscan", "tracer": "ember"},
@@ -313,7 +313,7 @@ const WEAPONS := {
 		"botRange": [0, 9],
 		"casing": "shell",
 		## up close (within range m) a hit sets the target burning: dmg every interval s, ticks times
-		"burn": {"dmg": 3.0, "ticks": 6, "interval": 0.5, "range": 7.0},
+		"burn": {"dmg": 6.0, "ticks": 6, "interval": 0.5, "range": 7.0},
 	},
 }
 

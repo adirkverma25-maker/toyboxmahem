@@ -2,7 +2,7 @@ class_name GunTest
 extends RefCounted
 ## Dev check (--screen=guntest[:<weaponId>] [--shots=dir]): take a blaster in Training, fire a few shots and
 ## reload from empty, saving pictures at each reload stage (casings flying, mag out, fresh mag going in, rack).
-## The Sizzler is also fired at a dummy up close to check the 50 + 6 x 3 burn.
+## The Sizzler is also fired at a dummy up close to check the 70 + 6 x 6 burn.
 
 static func run(g, only := "") -> void:
 	var tree: SceneTree = g.get_tree()
@@ -116,8 +116,8 @@ static func run(g, only := "") -> void:
 		for i in 30:
 			td.teleport(Vector3(0, 0.3, 6))
 			await tree.process_frame
-		print("[gun] tumbleweed burst: mag %d/9, dummy lost %.0f" % [tws.mag, hp1 - td.health])
-		if tws.mag != 6 or hp1 - td.health < 80:
+		print("[gun] tumbleweed burst: mag %d/27, dummy lost %.0f" % [tws.mag, hp1 - td.health])
+		if tws.mag != 24 or hp1 - td.health < 80:
 			bad += 1
 		tws.mag = 0
 		g.input._pressed[Binds.kb["reload"][0]] = true
@@ -129,7 +129,7 @@ static func run(g, only := "") -> void:
 			if seen.is_empty() or seen[seen.size() - 1] != int(tws.mag):
 				seen.append(int(tws.mag))
 		print("[gun] tumbleweed reload counts: %s" % str(seen))
-		if seen != [0, 3, 6, 9]:
+		if seen != [0, 27]:
 			bad += 1
 	# Ranger: 1 head / 2 body on a Light, 2 head / 3 body on a Medium, 2 head / 4 body on a Heavy (12 m away),
 	# and the reload thumbs the rounds in one at a time
@@ -254,7 +254,7 @@ static func run(g, only := "") -> void:
 		print("[gun] harpoon at %.1f m: ends %.1f m away (never pulled inside 2.5 m)" % [c0, c1])
 		if c1 < 2.3:
 			bad += 1
-	# Sizzler: 50 up close, then burns 6 x 3
+	# Sizzler: 70 up close, then burns 6 x 6
 	if only == "" or only == "sizzler":
 		g.start_match("normal", "training")
 		g.training_gun = "sizzler"
@@ -288,7 +288,7 @@ static func run(g, only := "") -> void:
 			await tree.process_frame
 		var total := hp0 - dummy.health
 		print("[gun] sizzler at 1.4 m: shot %.0f, after the burn %.0f (burning flag cleared %s)" % [hit, total, dummy.burning_until <= g.time])
-		if absf(hit - 50) > 0.5 or absf(total - 68) > 0.5:
+		if absf(hit - 70) > 0.5 or absf(total - 106) > 0.5:
 			bad += 1
 		# far away: no burn
 		dummy.health = dummy.max_health

@@ -884,7 +884,7 @@ func _b_sizzler() -> void:
 
 func _b_tumbleweed() -> void:
 	# burst pistol: gunmetal slide with a triple-bore muzzle block, polymer frame, toy-sky-blue panels,
-	# an orange tip and a spring-loaded shell gate under the barrel (loaded by hand, 3 bullets per shell)
+	# an orange tip and a spring-loaded shell gate under the barrel, 27-round stick magazine
 	var k := GunKit.new()
 	var sky := GunKit.accent("#4cc9f0")
 	var orange := GunKit.accent("#ff8c1a")
@@ -899,6 +899,18 @@ func _b_tumbleweed() -> void:
 	k.add(self, poly, GunKit.box(0.062, 0.2, 0.09, 0.02), Vector3(0, -0.11, 0.06), Vector3(-0.28, 0, 0))
 	for s2 in [-1.0, 1.0]:
 		k.add(self, sky, GunKit.box(0.006, 0.12, 0.066, 0.003), Vector3(s2 * 0.032, -0.115, 0.062), Vector3(-0.28, 0, 0))
+	# the 27-round stick magazine: slides out of the grip bottom
+	var mag := Node3D.new()
+	mag.position = Vector3(0, -0.16, 0.074)
+	mag.rotation = Vector3(-0.28, 0, 0)
+	add_child(mag)
+	parts.mag = mag
+	k.add(mag, dark, GunKit.box(0.05, 0.12, 0.074, 0.008), Vector3(0, -0.01, 0))
+	k.add(mag, orange, GunKit.box(0.064, 0.016, 0.094, 0.006), Vector3(0, -0.075, 0.002))
+	rounds = Node3D.new()
+	rounds.name = "rounds"
+	mag.add_child(rounds)
+	k.round_at(rounds, Vector3(0, 0.055, 0.012), 0.0065, 0.032)
 	k.add(self, poly, GunKit.box(0.058, 0.025, 0.05, 0.01), Vector3(0, -0.002, 0.075))
 	# shell gate: a hinged flap under the barrel with a red lip, and the shell tube stub behind it
 	k.add(self, dark, GunKit.box(0.05, 0.03, 0.1, 0.006), Vector3(0, -0.04, -0.12))

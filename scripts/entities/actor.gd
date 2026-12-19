@@ -110,6 +110,8 @@ var damage_dealt := 0.0
 var shots_fired := 0
 var shots_hit := 0
 var headshots := 0
+## extra run speed (the knife in Plant & Defuse)
+var speed_bonus := 1.0
 var assists := 0
 ## how much this toy has done for the mode's objective (Match scores it)
 var obj_score := 0.0
@@ -304,7 +306,7 @@ func has_buff(k: String, now: float) -> bool:
 
 func speed_mult(now: float) -> float:
 	# glitched (Glitch Jug): half speed until it wears off
-	return (Cfg.PICKUPS.turboMult if has_buff("turbo", now) else 1.0) * (0.5 if glitched_until > now else 1.0)
+	return speed_bonus * (Cfg.PICKUPS.turboMult if has_buff("turbo", now) else 1.0) * (0.5 if glitched_until > now else 1.0)
 
 
 ## Popped but still revivable: team modes only, until the respawn timer runs out.
