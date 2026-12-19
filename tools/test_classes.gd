@@ -37,8 +37,8 @@ func _run() -> void:
 	var H: Dictionary = Cfg.CLASSES.heavy
 	check(Cfg.CLASS_ORDER == ["light", "medium", "heavy"]
 		and L.guns == ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives"]
-		and M.guns == ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper"]
-		and H.guns == ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "brickbreaker", "slingshot", "slugger"]
+		and M.guns == ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper", "brickbreaker"]
+		and H.guns == ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger"]
 		and L.abilities == ["dash", "grapple", "rewind"] and M.abilities == ["shield", "cloak", "vortex", "burst"] and H.abilities == ["winch", "hide", "rush"]
 		and L.gadgets == ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"]
 		and M.gadgets == ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"]
@@ -53,7 +53,7 @@ func _run() -> void:
 		if Cfg.GADGETS[g].get("ability", false):
 			continue  # thrown by an ability, not carried
 		one = one and int(L.gadgets.has(g)) + int(M.gadgets.has(g)) + int(H.gadgets.has(g)) == 1
-	check(one and Cfg.class_of_gun("walloper") == "heavy" and Cfg.class_of_gun("foamFury") == "heavy" and Cfg.class_of_gun("starlightZapper") == "medium" and Cfg.class_of_gun("harpoon") == "heavy" and Cfg.class_of_gun("brickbreaker") == "heavy" and Cfg.class_of_gun("plasti9") == "light" and Cfg.class_of_gun("pickaxe") == "heavy", "every_gun_and_gadget_in_exactly_one_class")
+	check(one and Cfg.class_of_gun("walloper") == "heavy" and Cfg.class_of_gun("foamFury") == "heavy" and Cfg.class_of_gun("starlightZapper") == "medium" and Cfg.class_of_gun("harpoon") == "heavy" and Cfg.class_of_gun("brickbreaker") == "medium" and Cfg.class_of_gun("plasti9") == "light" and Cfg.class_of_gun("pickaxe") == "heavy", "every_gun_and_gadget_in_exactly_one_class")
 	# 1.12 save: a Medium with the Walloper and a Pyro Mine, a Light with Foam Fury and a Pyro Grenade
 	var keep_l := str(Settings.get_v("loadouts"))
 	var keep_c := str(Settings.get_v("class"))

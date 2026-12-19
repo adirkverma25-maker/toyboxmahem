@@ -66,8 +66,8 @@ Choose one weapon, one ability and two gadgets in **Loadout**. Switch with **1**
 | Class | HP | Weapons | Abilities |
 |---|---|---|---|
 | Light | 110 | Plasti-9, Slipstream, Throwing Knives, Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Tumbleweed, Toy Sword, Toy Knife | Wind-Up Dash, Spring Hook, Rewind |
-| Medium | 160 | ATM, Pike, Starlight Zapper, Popcorn Popper, Jack-in-the-Blaster, Ranger, Repeater, Toy Spear, Riot Shield | Mesh Shield, Cloak, Gravity Vortex, Bounce Burst |
-| Heavy | 200 | Foam Fury, Slugger, Pebble Pinger, Walloper, Crayon Cannon, Sizzler, Harpooner, Brickbreaker, Toy Pickaxe | Winch Claw, Iron Hide, Wrecking Rush |
+| Medium | 160 | ATM, Pike, Starlight Zapper, Popcorn Popper, Jack-in-the-Blaster, Ranger, Repeater, Brickbreaker, Toy Spear, Riot Shield | Mesh Shield, Cloak, Gravity Vortex, Bounce Burst |
+| Heavy | 200 | Foam Fury, Slugger, Pebble Pinger, Walloper, Crayon Cannon, Sizzler, Harpooner, Toy Pickaxe | Winch Claw, Iron Hide, Wrecking Rush |
 
 Each class starts with one free gun: Plasti-9 (Light), ATM (Medium) and Foam Fury (Heavy). Everything else is bought with coins, and buying a playstyle unlocks its gun, ability and both gadgets. The **Riot Shield** (Medium melee) does 45 a bash. Hold right click to raise it: it blocks shots from the front, bounces half of each blaster hit back at whoever fired it, and you only slow down a little (85% speed).
 

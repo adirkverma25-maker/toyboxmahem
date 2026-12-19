@@ -52,8 +52,8 @@ const WEAPONS := {
 		"casing": "rifle", "botRange": [5, 35],
 	},
 	"brickbreaker": {
-		"id": "brickbreaker", "name": "BRICKBREAKER", "category": "Heavy toy assault rifle", "slotHint": 1,
-		"blurb": "Heavy brick rifle. 28 damage a hit, 18 rounds at 420 RPM.",
+		"id": "brickbreaker", "name": "BRICKBREAKER", "category": "Medium toy assault rifle", "slotHint": 1,
+		"blurb": "Brick rifle. 28 damage a hit, 18 rounds at 420 RPM.",
 		"damage": 28, "headMult": 1.5, "pellets": 1, "magSize": 18, "reserve": 90, "rpm": 420, "auto": true,
 		"reloadTime": 2.4, "effectiveRange": 45, "falloffEnd": 90, "minDamageMult": 0.7,
 		"adsZoom": 1.45, "adsTime": 0.24, "adsMoveMult": 0.65,
@@ -461,14 +461,14 @@ const CLASSES := {
 	},
 	"medium": {
 		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield"],
-		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper"],
+		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper", "brickbreaker"],
 		"abilities": ["shield", "cloak", "vortex", "burst"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"],
 	},
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
-		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "brickbreaker", "slingshot", "slugger"],
+		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger"],
 		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"],
 	},

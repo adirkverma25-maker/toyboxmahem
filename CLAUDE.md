@@ -112,3 +112,5 @@ Toy Knife = `Cfg.MELEE.knife`, a Light melee weapon (`melees` ["sword", "knife"]
 ## Motion Shop (protocol 142)
 
 [Shop guide, screenshots and Blender export steps](docs/motion-shop/README.md). Finishes.LIST maps ranged weapon IDs and alternate Knife.KINDS to prices. Progress stores ownership under skin:<id>. Settings stores finishes and the knife selection per profile. The viewmodel caches original and decorated models separately. Remote blasters use the resting finish through Snapshot.FINISH. The Toy Knife slash now deals 30 with a 200 ms cooldown. Pickaxe hits players for 70.
+
+Beta 16.9: Brickbreaker is a Medium gun again (Heavy list lost it; `class_tables_match_spec` updated).
