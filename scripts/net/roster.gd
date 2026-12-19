@@ -17,7 +17,7 @@ static func max_bots(mode: String, humans: int) -> int:
 
 ## Everyone in the match, in seat order: the host, then the other humans, then bots.
 ## Teams: humans are dealt round the teams starting with Sunrise; each bot then joins the smallest team.
-static func build_seats(mode: String, humans: Array, bots: int) -> Array:
+static func build_seats(mode: String, humans: Array, bots: int, squad: Array = []) -> Array:
 	var def: Dictionary = Modes.MODES[mode]
 	var n := mini(maxi(0, bots), max_bots(mode, humans.size()))
 	var seats := []
@@ -35,14 +35,31 @@ static func build_seats(mode: String, humans: Array, bots: int) -> Array:
 	else:
 		roster = Chars.ALL_BOTS.duplicate()
 		roster.shuffle()
-	for id in roster.slice(0, n):
+	# the host's squad (picked on the Play screen) takes the open seats on the host's team (Sunrise)
+	var mates := []
+	if def.teams and squad.size() and mode != "ffa":
+		var size := int(ceil(float(humans.size() + n) / int(def.teamCount)))
+		var room := mini(mini(Squad.mates_for(mode), n), size - seats.filter(func(s): return s.team == 0).size())
+		var pool: Array = roster.duplicate()
+		for p: Dictionary in squad.slice(0, maxi(room, 0)):
+			pool.erase(p.bot)
+		for p: Dictionary in squad.slice(0, maxi(room, 0)):
+			mates.append([p.bot if p.bot != "" else pool.pop_back(), p])
+		roster = mates.map(func(x): return x[0]) + pool.filter(func(x): return not mates.any(func(m): return m[0] == x))
+	for k in mini(roster.size(), n):
+		var id: String = roster[k]
 		var team := -1
-		if def.teams:
+		if k < mates.size():
+			team = 0
+		elif def.teams:
 			var sizes := []
 			for t in int(def.teamCount):
 				sizes.append(seats.filter(func(s): return s.team == t).size())
 			team = sizes.find(sizes.min())
-		seats.append({"key": "b:" + id, "name": handles.next(), "team": team, "shelf": mode == "ffa" and Chars.SHELF_ROSTER.has(id)})
+		var seat := {"key": "b:" + id, "name": handles.next(), "team": team, "shelf": mode == "ffa" and Chars.SHELF_ROSTER.has(id)}
+		if k < mates.size():
+			seat["pick"] = (mates[k][1] as Dictionary).duplicate()
+		seats.append(seat)
 	return seats
 
 

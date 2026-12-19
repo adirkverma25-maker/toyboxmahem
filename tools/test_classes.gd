@@ -103,6 +103,21 @@ func _run() -> void:
 	b.set_class("light")
 	check(b.revive_health() == 66.0 and a.revive_health() == 96.0, "revive_is_60_percent")
 	# every class stays competitive in a straight duel (tools/balance.gd)
+	# online rooms: the host's squad takes the open seats on the host's team
+	var squad := [Squad.clean({"bot": "gearboxGus", "cls": "heavy"}), Squad.clean({"bot": "brickette"}), Squad.clean({})]
+	for sm in ["tdm", "conquest", "duo"]:
+		var seats: Array = Roster.build_seats(sm, [{"id": "x", "name": "Me"}], int(Modes.MODES[sm].botCount), squad)
+		var mine := seats.filter(func(st): return st.team == 0 and st.has("pick"))
+		var want := mini(Squad.mates_for(sm), 3)
+		var ids := mine.map(func(st): return Roster.seat_bot(st))
+		var ids_ok: bool = (want < 1 or ids.has("gearboxGus")) and (want < 2 or ids.has("brickette"))
+		check(mine.size() == want and ids_ok, "squad_in_online_seats_" + sm)
+		var all_ids := seats.map(func(st): return Roster.seat_bot(st)).filter(func(x): return x != "")
+		var dup := false
+		for x in all_ids:
+			if all_ids.count(x) > 1:
+				dup = true
+		check(not dup, "no_repeated_toys_" + sm)
 	var fails: Array = (load("res://tools/balance.gd") as GDScript).call("duel_failures")
 	for f in fails:
 		print("  ", f)

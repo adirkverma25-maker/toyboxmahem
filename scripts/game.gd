@@ -826,7 +826,7 @@ func _autotest() -> void:
 			if b.actor.team == player.actor.team:
 				var a: Actor = b.actor
 				var held: String = a.melee_id if a.melee_held else (a.weapon().id if a.weapon() else "-")
-				print("[autotest] squad: %s (%s) %s %s %s | picked %s" % [a.name, b.cls, held, str(a.abilities), a.gadget, str(b.custom)])
+				print("[autotest] squad: %s [%s] (%s) %s %s %s | picked %s" % [a.name, a.def.id, b.cls, held, str(a.abilities), a.gadget, str(b.custom)])
 	var t0 := Time.get_ticks_msec()
 	var frames := 0
 	var bot_moved := {}
@@ -1258,6 +1258,8 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 				a.name = str(st.name)
 			elif bot_id != "" and guest == null:
 				a = _make_bot(bot_id, bool(st.shelf), world, false)
+				if st.has("pick"):
+					bots[bots.size() - 1].custom = (st.pick as Dictionary).duplicate()
 			else:
 				var cdef: Dictionary = Chars.CHARACTERS[bot_id] if bot_id != "" else Roster.human_def(str(st.name))
 				a = _make_remote(cdef, str(st.name), i, Roster.seat_human(st), bool(st.shelf) and guest == null)

@@ -93,7 +93,7 @@ func loading_count() -> int:
 
 ## Seat everyone, tell the guests, start the match here.
 func start() -> void:
-	seats = Roster.build_seats(lobby.mode, players(), int(lobby.bots))
+	seats = Roster.build_seats(lobby.mode, players(), int(lobby.bots), Squad.picks())
 	lobby.started = true
 	broadcast_lobby()
 	g.weather_pick = Weather.resolve(g.weather_choice())

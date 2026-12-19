@@ -1,9 +1,8 @@
 class_name PlantHud
 extends Control
-## Plant & Defuse overlay: side + toys left, site markers, the Jack, the plant / defuse bar and the C Q E X kit.
+## Plant & Defuse overlay: side + toys left, site markers, the Jack and the plant / defuse bar.
 
 var run: PlantRun
-const NAMES := {"smokeBomb": "Smoke", "flashbang": "Flash", "dash": "Dash", "glitchJug": "Glitch", "healthInfuser": "Heal", "burst": "Burst", "cloak": "Cloak", "vortex": "Vortex", "barricade": "Wall", "winch": "Claw", "rush": "Rush", "hide": "Iron Hide"}
 
 
 func _ready() -> void:
@@ -64,33 +63,8 @@ func _draw() -> void:
 		_text("You have the Jack", Vector2(cx, size.y - 132 * k), 17 * k, Color("#4cc9f0"), UI.BOLD)
 	if not a.alive:
 		return
-	# the kit
-	var kit: Array = PlantRun.KITS[a.cls]
-	var bw := 104.0 * k
-	var bh := 76.0 * k
-	var gap := 12.0 * k
-	var x := cx - (bw * 4 + gap * 3) / 2
-	for slot: Dictionary in kit:
-		var is_ult: bool = slot.has("ult")
-		var ready: bool = run.ult >= int(slot.ult) if is_ult else int(run.charges.get(slot.key, 0)) > 0
-		var col: Color = (Color("#ff4d8d") if is_ult else UI.SUN) if ready else Color(1, 1, 1, 0.25)
-		var r := Rect2(x, size.y - bh - 24 * k, bw, bh)
-		draw_style_box(UI.slant(Color(UI.INK, 0.82), 0.14, 2, col), r)
-		var mid := r.position.x + bw / 2
-		_text(str(slot.key), Vector2(mid, r.position.y + 34 * k), 30 * k, col)
-		_text(NAMES.get(slot.id, slot.id), Vector2(mid, r.position.y + 53 * k), 13 * k, Color(UI.PAPER, 1.0 if ready else 0.5), UI.BOLD)
-		var n: int = int(slot.ult) if is_ult else int(slot.n)
-		var have: int = mini(run.ult, n) if is_ult else int(run.charges.get(slot.key, 0))
-		var step := 11.0 * k
-		for i in n:
-			var c := Vector2(mid + (i - (n - 1) / 2.0) * step, r.position.y + 65 * k)
-			if i < have:
-				draw_circle(c, 4 * k, col)
-			else:
-				draw_arc(c, 4 * k, 0, TAU, 16, Color(1, 1, 1, 0.35), 1.5 * k, true)
-		x += bw + gap
-	var hint: String = "%s   1 gun  3 next knife  %s inspect" % [Knife.NAMES.get(str(Settings.get_v("knife")), ""), GInput.action_name("inspect")] if run.knife_out else "2 knife"
-	_text(hint, Vector2(cx, size.y - bh - 36 * k), 14 * k, Color(UI.PAPER, 0.75), UI.BOLD)
+	var hint: String = "%s   V gun  B next knife  %s inspect" % [Knife.NAMES.get(str(Settings.get_v("knife")), ""), GInput.action_name("inspect")] if run.knife_out else "V knife"
+	_text(hint, Vector2(cx, size.y - 150 * k), 14 * k, Color(UI.PAPER, 0.75), UI.BOLD)
 
 
 func _mark(cam: Camera3D, a: Actor, wp: Vector3, s: String, col: Color, k: float) -> void:

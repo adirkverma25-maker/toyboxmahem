@@ -2,8 +2,8 @@ class_name PlantRun
 extends RefCounted
 ## Plant & Defuse (original to this port): 5 v 5, round based, solo against bots. Attackers carry the Jack
 ## (a jack-in-the-box bomb) to site A or B and plant it; defenders stop them or defuse it. No respawns inside
-## a round. First to 7 rounds; sides swap after 6. Also owns the mode's controls: the C / Q / E / X kit and
-## the knife on 2. Match.team_scores = rounds won, Match.time_left = the round / fuse clock.
+## a round. First to 7 rounds; sides swap after 6. Everyone plays their own loadout (class, gun, ability, gadgets).
+## Also owns the knife (V) and the plant key. Match.team_scores = rounds won, Match.time_left = the round / fuse clock.
 
 const PREP := 5.0
 const ROUND := 100.0
@@ -13,27 +13,6 @@ const DEFUSE_TIME := 7.0
 const OVER := 5.0
 const SWAP_AFTER := 6
 const USE_KEY := "Digit4"
-## per class: what's on C, Q, E (charges a round) and X (ultimate, costs points). Ids from Cfg.ABILITIES / GADGETS.
-const KITS := {
-	"light": [
-		{"key": "C", "id": "smokeBomb", "gadget": true, "n": 1},
-		{"key": "Q", "id": "flashbang", "gadget": true, "n": 2},
-		{"key": "E", "id": "dash", "gadget": false, "n": 2},
-		{"key": "X", "id": "glitchJug", "gadget": true, "ult": 6},
-	],
-	"medium": [
-		{"key": "C", "id": "healthInfuser", "gadget": true, "n": 1},
-		{"key": "Q", "id": "burst", "gadget": false, "n": 2},
-		{"key": "E", "id": "cloak", "gadget": false, "n": 1},
-		{"key": "X", "id": "vortex", "gadget": false, "ult": 7},
-	],
-	"heavy": [
-		{"key": "C", "id": "barricade", "gadget": true, "n": 1},
-		{"key": "Q", "id": "winch", "gadget": false, "n": 2},
-		{"key": "E", "id": "rush", "gadget": false, "n": 1},
-		{"key": "X", "id": "hide", "gadget": false, "ult": 6},
-	],
-}
 const SLASH := {"id": "knife", "damage": 45.0, "range": 2.2, "arcDeg": 70.0, "knockback": 1.5, "color": "#ffffff", "cooldown": 0.45}
 const STAB := {"id": "knife", "damage": 80.0, "range": 2.3, "arcDeg": 45.0, "knockback": 3.0, "color": "#ffd23f", "cooldown": 1.0}
 
@@ -53,11 +32,8 @@ var bomb_site := -1
 var progress := 0.0
 var worker: Actor = null
 var result := ""
-var ult := 0
-var charges := {}
 var knife_out := false
 var _knife_ready := 0.0
-var _kills_seen := 0
 var _beep := 0.0
 var _defuser: Actor = null
 var box: Node3D
@@ -81,10 +57,8 @@ func dispose() -> void:
 	if is_instance_valid(hud):
 		hud.queue_free()
 	if g.player:
-		g.player.kit_mode = false
 		g.player.knife_out = false
 		g.player.actor.speed_bonus = 1.0
-	g.hud.kit_mode = false
 
 
 func frozen() -> bool:
@@ -167,10 +141,7 @@ func _spots(id: int) -> Array:
 
 
 func start() -> void:
-	g.hud.kit_mode = true
 	round_no = 0
-	ult = 0
-	_kills_seen = 0
 	_new_round()
 
 
@@ -200,27 +171,11 @@ func _new_round() -> void:
 	var me: Actor = g.player.actor
 	if me.team == attackers:
 		carrier = me
-	_equip_kit()
+	_set_knife(false)
+	g.player.equip_current(true)
 	var att := me.team == attackers
 	var sub := "You have the Jack. Get to A or B and hold 4 to plant." if carrier == me else ("Stop them planting. If they do, hold 4 on the Jack to defuse it." if not att else "Plant the Jack on A or B.")
 	g.hud.announce("Round %d: %s" % [round_no, "ATTACK" if att else "DEFEND"], sub, 4.0)
-
-
-func _equip_kit() -> void:
-	var pl: Player = g.player
-	var a := pl.actor
-	pl.kit_mode = true
-	var ids := []
-	charges = {}
-	for slot: Dictionary in KITS[a.cls]:
-		if not slot.gadget:
-			ids.append(slot.id)
-		if slot.has("n"):
-			charges[slot.key] = int(slot.n)
-	a.abilities = ids
-	a.gadgets = ["", ""]
-	a.hand = 0
-	_set_knife(false)
 
 
 func _set_knife(on: bool) -> void:
@@ -233,19 +188,23 @@ func _set_knife(on: bool) -> void:
 		g.audio.weapon_switch()
 
 
-## The player's kit, knife and plant key. Called right after Player.update.
+## The player's knife (V) and plant key. Called right after Player.update.
 func player_input(now: float) -> void:
 	var pl: Player = g.player
 	var a := pl.actor
 	var input: GInput = g.input
 	if not a.alive or stage == "over":
 		return
-	if input.pressed("Digit2") and not knife_out:
-		_set_knife(true)
-	elif input.pressed("Digit1") and knife_out:
+	if input.pressed("KeyV"):
+		if knife_out:
+			_set_knife(false)
+			pl.equip_current(true)
+		else:
+			_set_knife(true)
+	elif knife_out and (input.act_pressed("weapon1") or input.act_pressed("weapon2") or input.act_pressed("weapon3") or input.act_pressed("gadget") or input.act_pressed("gadget2") or input.act_pressed("swap")):
 		_set_knife(false)
 		pl.equip_current(true)
-	if input.pressed("Digit3"):
+	if input.pressed("KeyB") and knife_out:
 		var kinds: Array = Knife.KINDS
 		var next: String = kinds[(kinds.find(str(Settings.get_v("knife"))) + 1) % kinds.size()]
 		Settings.set_v("knife", next)
@@ -261,11 +220,6 @@ func player_input(now: float) -> void:
 			elif input.act("fire"):
 				knife_hit(a, SLASH, now)
 				pl.vm.knife_attack(false)
-	for slot: Dictionary in KITS[a.cls]:
-		if input.pressed("Key" + str(slot.key)):
-			cast(slot, now)
-	if a.vortex_until > now and not input.is_down("KeyX"):
-		Abilities.end_vortex(a, {"combat": g.combat, "phys": g.phys, "audio": g.audio})
 	if busy(a):
 		pl.intent.wish = Vector3.ZERO
 
@@ -281,50 +235,6 @@ func knife_hit(a: Actor, def: Dictionary, now: float) -> Array:
 			break
 	g.audio.punch(false, null)
 	return g.combat.melee(a, d)
-
-
-## Use one slot of the kit. True if it went off.
-func cast(slot: Dictionary, now: float) -> bool:
-	var pl: Player = g.player
-	var a := pl.actor
-	if not a.alive or a.glitched_until > now or a.stunned_until > now or a.hide_until > now or a.vortex_until > now:
-		return false
-	var is_ult: bool = slot.has("ult")
-	if (ult < int(slot.ult)) if is_ult else (int(charges.get(slot.key, 0)) <= 0):
-		g.hud.pickup("Ultimate not ready: %d / %d" % [ult, slot.ult] if is_ult else "No charges left this round", "#ff6b6b")
-		return false
-	var deps := {"combat": g.combat, "phys": g.phys, "audio": g.audio}
-	var ok := true
-	if slot.gadget:
-		a.gadgets = [slot.id, ""]
-		a.gadget_slot = 0
-		a.gadget_readies = [0.0, 0.0]
-		ok = Abilities.try_gadget(a, now, deps)
-		a.gadgets = ["", ""]
-	else:
-		# charges are the limit here, not the usual cooldowns
-		a.dash_ready_at = 0.0
-		a.cloak_ready_at = 0.0
-		a.winch_ready_at = 0.0
-		a.rush_ready_at = 0.0
-		a.hide_ready_at = 0.0
-		a.vortex_ready_at = 0.0
-		a.burst_readies = [0.0, 0.0]
-		a.burst_ready_at = 0.0
-		if slot.id == "dash":
-			ok = not a.dashing
-			pl.intent.dash = ok
-		else:
-			pl.denied = {"key": "", "at": -9.0}
-			pl._use_ability(slot.id, now, deps)
-			ok = pl.denied.at != now
-	if not ok:
-		return false
-	if is_ult:
-		ult = 0
-	else:
-		charges[slot.key] = int(charges[slot.key]) - 1
-	return true
 
 
 ## What a bot should be heading for (the world's `objective` hook).
@@ -383,9 +293,6 @@ func _wants_to_work(a: Actor) -> bool:
 func update(dt: float, now: float) -> void:
 	var m: Match = g.match_
 	var me: Actor = g.player.actor
-	if me.kills > _kills_seen:
-		ult += me.kills - _kills_seen
-	_kills_seen = me.kills
 	if m.phase != "playing":
 		return
 	for a: Actor in g.actors:
@@ -473,15 +380,11 @@ func _work(dt: float, now: float) -> void:
 		stage = "planted"
 		t = FUSE
 		who.obj_score += 300
-		if who.is_player:
-			ult += 1
 		worker = null
 		progress = 0.0
 		g.hud.announce("Jack planted on %s" % sites[bomb_site].letter, "%d seconds" % int(FUSE), 2.6)
 	elif stage == "planted" and progress >= DEFUSE_TIME:
 		who.obj_score += 400
-		if who.is_player:
-			ult += 1
 		_win(defenders(), "%s defused the Jack" % ("You" if who.is_player else who.name))
 
 
@@ -503,7 +406,6 @@ func _win(team: int, why: String) -> void:
 	worker = null
 	progress = 0.0
 	result = why
-	ult += 1
 	m.team_scores[team] += 1
 	var mine: bool = team == g.player.actor.team
 	var tail := ""

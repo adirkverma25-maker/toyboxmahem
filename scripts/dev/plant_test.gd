@@ -1,6 +1,6 @@
 class_name PlantTest
 ## --screen=planttest [--map=<id>] [--shots=<dir>]: plays Plant & Defuse rounds (plant, pop, defuse, side swap,
-## match end), checks the kit and the knife, and photographs the knives. Prints `[plant] N failures`. Saves nothing.
+## match end), checks the knife, and photographs the knives. Prints `[plant] N failures`. Saves nothing.
 
 static var fails := 0
 
@@ -76,50 +76,11 @@ static func run(g: Node, shots: String) -> void:
 	await _go_live(g)
 	ok(P.stage == "live" and P.t > 90, "prep ends into a %d s round" % int(P.t))
 
-	# --- the kit
-	ok(g.player.kit_mode and me.gadgets == ["", ""], "the loadout's gadgets are swapped for the kit")
-	var kit: Array = PlantRun.KITS[me.cls]
-	var q: Dictionary = kit[1]
-	var had: int = P.charges[q.key]
-	me.spawn_protect_until = 0
-	ok(P.cast(q, g.time), "Q (%s) goes off" % q.id)
-	ok(P.charges[q.key] == had - 1, "and uses a charge")
-	P.charges[q.key] = 0
-	ok(not P.cast(q, g.time), "with no charges Q does nothing")
-	P.ult = 0
-	ok(not P.cast(kit[3], g.time), "X needs ultimate points")
-	for cls in PlantRun.KITS:
-		for slot: Dictionary in PlantRun.KITS[cls]:
-			var src: Dictionary = Cfg.GADGETS if slot.gadget else Cfg.ABILITIES
-			ok(src.has(slot.id) or slot.id == "burst", "%s %s is an existing %s" % [cls, slot.key, slot.id])
-
-	# --- every ability of every class really casts
-	for cls in PlantRun.KITS:
-		for slot: Dictionary in PlantRun.KITS[cls]:
-			g.combat.clear()
-			me.set_class(cls)
-			me.health = me.max_health
-			P._equip_kit()
-			me.glitched_until = 0
-			me.stunned_until = 0
-			me.hide_until = 0
-			me.vortex_until = 0
-			me.dashing = false
-			if slot.id == "healthInfuser":
-				me.health = 40
-			P.ult = 99
-			var went: bool = P.cast(slot, g.time)
-			ok(went, "%s %s = %s casts" % [cls, slot.key, slot.id])
-			if slot.has("ult"):
-				ok(P.ult == 0, "  ...and spends the ultimate")
-			if me.vortex_until > g.time:
-				Abilities.end_vortex(me, {"combat": g.combat, "phys": g.phys, "audio": g.audio})
-			await _wait(g, 0.25)
-	g.combat.clear()
-	await _wait(g, 6.0)
+	# --- your own loadout is in play (no special kit)
+	ok(not ("kit_mode" in g.player), "no kit mode: the normal ability / gadget keys work")
+	ok(me.abilities.size() > 0 or Loadout.abilities() == [""], "you keep your loadout's ability slot")
 	g.combat.clear()
 	me.set_class("light")
-	P._equip_kit()
 	me.health = me.max_health
 	me.glitched_until = 0
 	me.stunned_until = 0
@@ -127,9 +88,9 @@ static func run(g: Node, shots: String) -> void:
 	me.flashed_until = 0
 
 	# --- the knife
-	input._pressed["Digit2"] = true
+	input._pressed["KeyV"] = true
 	await _wait(g, 0.3)
-	ok(P.knife_out and g.player.knife_out and g.player.vm.knife.visible, "2 pulls the knife out")
+	ok(P.knife_out and g.player.knife_out and g.player.vm.knife.visible, "V pulls the knife out")
 	ok(not g.player.vm.holder.visible, "and puts the gun away")
 	ok(is_equal_approx(me.speed_bonus, 1.15), "you run faster with it")
 	var foe: Actor = g.actors.filter(func(x): return x.team != me.team)[0]
@@ -181,10 +142,11 @@ static func run(g: Node, shots: String) -> void:
 		await _shot(g, shots, "knife_stab")
 		await _wait(g, 0.8)
 		P._set_knife(false)
-	input._pressed["Digit3"] = true
+	P._set_knife(true)
+	input._pressed["KeyB"] = true
 	var before: String = str(Settings.get_v("knife"))
 	await _wait(g, 0.3)
-	ok(str(Settings.get_v("knife")) != before and P.knife_out, "3 switches to the next knife")
+	ok(str(Settings.get_v("knife")) != before and P.knife_out, "B switches to the next knife")
 	P._set_knife(false)
 
 	# --- round 1: you plant, the Jack pops
@@ -212,11 +174,9 @@ static func run(g: Node, shots: String) -> void:
 		if a != me and a.pos.distance_to(P.bomb_pos) < 14:
 			a.teleport(P.att_spots[0] + Vector3(0, 0.1, 0))
 	var s0: int = g.match_.team_scores[me.team]
-	var u0: int = P.ult
 	P.t = 0.1
 	await _wait(g, 0.6)
 	ok(P.stage == "over" and g.match_.team_scores[me.team] == s0 + 1, "the fuse runs out: attackers take the round")
-	ok(P.ult > u0, "a finished round charges the ultimate")
 
 	# --- round 2: attackers wiped
 	await _go_live(g)
@@ -227,7 +187,6 @@ static func run(g: Node, shots: String) -> void:
 	g.combat.apply_damage(foe2, me, 999.0, false, foe2.chest_pos(), "plasti9", Vector3.FORWARD)
 	await _wait(g, 8.0)
 	ok(not foe2.alive, "a popped toy stays out until the round ends")
-	ok(P.ult > 0, "a pop charges the ultimate")
 	s0 = g.match_.team_scores[1 - me.team]
 	for a: Actor in g.actors:
 		if a.team == P.attackers:

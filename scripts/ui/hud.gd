@@ -541,7 +541,6 @@ func countdown(v) -> void:
 ## set by the game: markers and the command wheel
 var pings: Pings
 ## Plant & Defuse draws its own ability bar
-var kit_mode := false
 var _assists_seen := 0
 
 
@@ -718,7 +717,6 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 		fps_label.text = "%d fps" % roundi(fps_frames / fps_acc)
 		fps_acc = 0
 		fps_frames = 0
-	abil_row.visible = not kit_mode
 	var ws := a.weapon()
 	var alive := a.alive
 	if a.assists > _assists_seen:

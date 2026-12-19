@@ -34,7 +34,7 @@ const MODES := {
 	},
 	"plant": {
 		"id": "plant", "name": "Plant & Defuse", "short": "Plant & Defuse",
-		"blurb": "Five against five, one life a round. Attackers plant the Jack on A or B, defenders stop them or defuse it. Abilities on C, Q and E, your ultimate on X, a knife on 2. First to 7 rounds.",
+		"blurb": "Five against five, one life a round. Attackers plant the Jack on A or B, defenders stop them or defuse it. Your normal loadout, plus a knife on V. First to 7 rounds.",
 		"teams": true, "teamCount": 2, "botCount": 9, "scoreTarget": 7, "timeLimit": 100.0, "scoreLabel": "rounds", "solo": true,
 	},
 	"training": {
