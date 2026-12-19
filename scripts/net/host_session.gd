@@ -15,6 +15,7 @@ var net  # the Net autoload
 var lobby := {}
 ## peer id -> map id that guest has loaded (they send "ready" after every load)
 var ready_maps := {}
+var seats: Array = []
 ## counters (dev test / debugging)
 var stats := {"states": 0, "claims": 0, "shots": 0}
 var _snap_at := 0.0
@@ -92,7 +93,7 @@ func loading_count() -> int:
 
 ## Seat everyone, tell the guests, start the match here.
 func start() -> void:
-	var seats := Roster.build_seats(lobby.mode, players(), int(lobby.bots))
+	seats = Roster.build_seats(lobby.mode, players(), int(lobby.bots))
 	lobby.started = true
 	broadcast_lobby()
 	g.weather_pick = Weather.resolve(g.weather_choice())
@@ -117,7 +118,10 @@ func _peers_changed() -> void:
 	for a in g.remotes.keys():
 		var r: Dictionary = g.remotes[a]
 		if r.net_id != "" and not net.peers.has(r.net_id):
-			g.drop_remote(a)
+			if g.matchmaking.public_match and live() and g.match_.phase != "ended":
+				_refill(int(r.seat))
+			else:
+				g.drop_remote(a)
 	lobby.players = players()
 	g.lobby_changed(lobby)
 
@@ -206,6 +210,47 @@ func _remote_pull(a: Actor, to: Vector3, t: float, sp: float) -> bool:
 	return true
 
 
+func _refill(index: int) -> void:
+	var available := Chars.ALL_BOTS.duplicate()
+	for seat in seats:
+		available.erase(Roster.seat_bot(seat))
+	var id := str(available.pick_random())
+	var nm := Roster.Handles.new(seats).next()
+	var a: Actor = g.actors[index]
+	seats[index] = {"key": "b:" + id, "name": nm, "team": a.team, "shelf": false}
+	g.replace_seat(index, nm, "", id)
+	net.send_game({"g": "seat", "seat": index, "name": nm, "id": "", "bot": id})
+	g._respawn(a)
+	print("[queue] refilled seat ", index, " team=", a.team, " kills=", a.kills)
+
+
+func _join_live(pid: String) -> void:
+	if not net.peers.has(pid):
+		return
+	var index := -1
+	for i in seats.size():
+		if Roster.seat_bot(seats[i]) != "":
+			index = i
+			break
+	if index < 0:
+		net.send_game({"g": "lobby", "info": lobby}, pid)
+		return
+	var nm := str(net.peers[pid])
+	var a: Actor = g.actors[index]
+	seats[index] = {"key": "h:" + pid, "name": nm, "team": a.team, "shelf": false}
+	g.replace_seat(index, nm, pid)
+	net.send_game({"g": "seat", "seat": index, "name": nm, "id": pid})
+	var info := {"mode": lobby.mode, "map": lobby.map, "seats": seats, "weather": g.weather_pick,
+		"score": Snapshot.pack_actor(a, g.time),
+		"state": Snapshot.pack_match(g.match_, g.actors, Modes.HILL_SITES), "items": Snapshot.pack_pickups(g.pickups.list()),
+		"bk": Array(g.destruction.broken_ids()), "ck": Array(g.destruction.cracked_ids()),
+		"shows": g.arena_events.snapshot(), "gear": g.combat.pack_deployments(g.actors)}
+	net.send_game({"g": "start", "info": info}, pid)
+	g._respawn(a)
+	_snap_at = 0
+	print("[queue] replaced seat ", index, " with ", nm, " team=", a.team, " kills=", a.kills, " broken=", info.bk.size(), " events=", info.shows.size(), " gadgets=", info.gear.size())
+
+
 func _on_guest_msg(m: Dictionary, from: String) -> void:
 	if _disposed:
 		return
@@ -215,7 +260,9 @@ func _on_guest_msg(m: Dictionary, from: String) -> void:
 		if not lobby.started:
 			broadcast_lobby()
 		else:
-			# joined (or reloaded) during a match: they wait in the lobby for the next one
+			if live() and g.match_.phase != "ended" and ready_maps[from] == lobby.map and _actor_of(from) == null:
+				_join_live(from)
+				return
 			net.send_game({"g": "lobby", "info": lobby}, from)
 		return
 	var a = _actor_of(from)

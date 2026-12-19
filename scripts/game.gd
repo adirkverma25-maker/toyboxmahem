@@ -6,6 +6,8 @@ const LoadingScreen := preload("res://scripts/ui/loading.gd")
 
 static var _switch_done := false  # dev test: survives the scene reload
 var state := "menu"
+const Story = preload("res://scripts/story/runner.gd")
+var story: Story
 var training_gun := ""  # Training: blaster picked from the pause menu (this session only; its class comes with it)  # menu | playing | paused | results
 var r := Renderer.new()
 var phys: Phys
@@ -67,6 +69,7 @@ var ready_ok := false
 var results_at := -1.0
 ## online: the connection (the Net autoload, outside the scene so it survives map reloads)
 var net = Net
+var matchmaking := preload("res://scripts/net/public_queue.gd").new()
 ## online: set while hosting (this game runs the match for everyone)
 var host: HostSession = null
 ## online: set while playing in someone else's match
@@ -108,6 +111,8 @@ func _init_game() -> void:
 	r.world.add_child(phys)
 	await _step("Loading physics", 0.12)
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--screen=story:"):
+			Settings.data.map = Story.MAPS[Story.index_of(a.get_slice(":",1))]
 		if a.begins_with("--map=") and Net.status == "offline":
 			Settings.data.map = a.trim_prefix("--map=")
 		if a.begins_with("--quality="):
@@ -204,11 +209,27 @@ func _init_game() -> void:
 	ui_layer.add_child(hud)
 	pings = Pings.new(self)
 	hud.pings = pings
+	matchmaking.game = self
+	add_child(matchmaking)
 	menus = Menus.new({
-		"start": func(d: String, m: String): start_match(d, m),
+		"story": begin_story,
+		"in_story": func(): return story != null,
+		"restart_beat": func():
+			resume()
+			story.restart(),
+		"cancel_search": func():
+			matchmaking.cancel()
+			leave_online()
+			menus.play(),
+		"public_match": func(): return matchmaking.public_match,
+		"start": func(d: String, m: String):
+			if m == "training":
+				start_match(d, m)
+			else:
+				matchmaking.find(d, m),
 		"resume": resume,
 		"quit": quit_to_menu,
-		"play_again": func(): start_match(difficulty, mode),
+		"play_again": func(): matchmaking.find(difficulty, mode),
 		"settings_changed": func(k: String): apply_settings(k),
 		"load_map": func(_id: String, _m: String): _reload_map(),
 		"training_try": func(wid: String): training_try(wid),
@@ -250,7 +271,12 @@ func _init_game() -> void:
 	r.set_viewmodel_visible(false)
 	await _step("Ready", 1.0)
 	loading.finish()
-	menus.open_after_load()
+	if Story.pending.size():
+		var request := Story.pending
+		Story.pending = []
+		begin_story(request[0],request[1])
+	else:
+		menus.open_after_load()
 	_resume_online()
 	if audio.music:
 		audio.music.start()
@@ -287,6 +313,58 @@ func _autotest() -> void:
 		if a.begins_with("--online="):
 			_online_test(a.trim_prefix("--online="), m if m != "" else "ffa", secs, shots)
 			return
+	if screen.begins_with("story:"):
+		await preload("res://scripts/story/test_story.gd").new().run(self,screen.get_slice(":",1),shots)
+		return
+	if screen == "finding":
+		menus.finding("quick", 0)
+		for i in 5:
+			await get_tree().process_frame
+		if shots != "":
+			_shot(shots + "/finding.png")
+		get_tree().quit()
+		return
+	if screen.begins_with("queue:"):
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--delay="):
+				await get_tree().create_timer(float(arg.trim_prefix("--delay="))).timeout
+		var started := Time.get_ticks_msec()
+		matchmaking.find("normal", screen.get_slice(":", 1))
+		while state == "menu" and Time.get_ticks_msec() - started < 30000:
+			await get_tree().process_frame
+		if state != "playing":
+			print("[queue] FAIL deadline")
+			get_tree().quit(1)
+			return
+		print("[queue] role=", online_role(), " seats=", actors.size(), " mode=", mode, " wait=", Time.get_ticks_msec() - started)
+		if host and "--queue-fixture" in OS.get_cmdline_user_args() and Net.default_server().begins_with("ws://127.0.0.1:"):
+			_test_blow_wall(player.actor, "host")
+			for bot in bots:
+				bot.actor.kills = 7
+			var show := {"show": "lowgrav", "x": 0, "y": 0, "z": 0, "yaw": 0, "seed": 1}
+			arena_events.start(show)
+			host.match_event(show)
+			for id in ["motionSensor", "launchPad", "barricade", "turret", "portal", "explosiveMine"]:
+				combat.throw_gadget(player.actor, id, player.actor.eye_pos(), Vector3.FORWARD)
+			print("[queue] fixture ready")
+		var end := Time.get_ticks_msec() + int(secs * 1000)
+		while Time.get_ticks_msec() < end:
+			await get_tree().process_frame
+		if state == "playing":
+			print("[queue] final ", online_role(), " roster ", actors.map(func(x): return x.name), " team=", player.actor.team, " kills=", player.actor.kills)
+		quit_to_menu()
+		get_tree().quit()
+		return
+	if screen == "handles":
+		start_match("normal", "tdm")
+		hud.set_scoreboard(true)
+		input._down[Binds.kb["scoreboard"][0]] = true
+		for i in 8:
+			await get_tree().process_frame
+		if shots != "":
+			_shot(shots + "/handles.png")
+		get_tree().quit()
+		return
 	if screen == "gemdemo":
 		# Staged HUD review on Bedroom. Use the current loadout and leave the profile untouched.
 		start_match("normal", "gemrun")
@@ -1082,7 +1160,21 @@ func _world_dict() -> Dictionary:
 
 
 ## How far into the day this match is: from the match clock, which the host shares with everyone.
+func begin_story(index: int, checkpoint: int) -> void:
+	var destination: String = Story.MAPS[index]
+	if map.id != destination:
+		Story.pending = [index,checkpoint]
+		Settings.set_v("map",destination)
+		menus.loading_map(Maps.get_map(destination).name)
+		_reload_map()
+		return
+	story = Story.new()
+	story.start(self,index,checkpoint,Engine.has_meta("dev_noinput"))
+
+
 func _day_seconds() -> float:
+	if story:
+		return fposmod(Story.HOURS[story.episode]-Weather.START_HOUR,24.0)*Weather.DAY_SECONDS/24.0
 	if match_ == null:
 		return 0.0
 	if mode == "training":
@@ -1131,8 +1223,11 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 			var cast := Squad.cast(m, def.botCount)
 			mates = cast.mates
 			roster = mates.map(func(x): return x[0]) + cast.others
+		var handles := Roster.Handles.new([me])
 		for id in roster:
-			_make_bot(id, m == "ffa" and Chars.SHELF_ROSTER.has(id), world, training)
+			var toy := _make_bot(id, m == "ffa" and Chars.SHELF_ROSTER.has(id), world, training)
+			if not training and not Settings.get_v("classicBotNames"):
+				toy.name = handles.next()
 		# teams: you and your squad are always Sunrise; everyone else is dealt round the other teams so sizes match
 		if team_mode:
 			me.team = 0
@@ -1163,6 +1258,8 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 			else:
 				var cdef: Dictionary = Chars.CHARACTERS[bot_id] if bot_id != "" else Roster.human_def(str(st.name))
 				a = _make_remote(cdef, str(st.name), i, Roster.seat_human(st), bool(st.shelf) and guest == null)
+			if bot_id != "":
+				a.name = str(a.def.name if Settings.get_v("classicBotNames") else st.name)
 			a.team = int(st.team) if team_mode else -1
 			if team_mode and a.model:
 				a.model.set_team(Modes.TEAMS[a.team].color)
@@ -1232,9 +1329,11 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 	audio.start_ambience()
 	ambient.ambience_on = true
 	ambient.start_sounds()
+	hud.set_mode(match_)
+	if story:
+		return
 	hud.countdown(3)
 	audio.countdown(false)
-	hud.set_mode(match_)
 	if m == "plant":
 		pass  # PlantRun announces each round
 	elif team_mode:
@@ -1608,6 +1707,8 @@ func pause() -> void:
 	if state != "playing":
 		return
 	state = "paused"
+	if story:
+		story.overlay.hide()
 	input.exit_lock()
 	menus.pause()
 	r.set_menu_blur(true)
@@ -1622,6 +1723,8 @@ func resume() -> void:
 	if state != "paused":
 		return
 	state = "playing"
+	if story:
+		story.overlay.show()
 	menus.hide_menus()
 	r.set_menu_blur(false)
 	audio.set_paused(false)
@@ -1643,6 +1746,7 @@ func training_try(wid: String) -> void:
 
 
 func quit_to_menu() -> void:
+	matchmaking.cancel()
 	leave_online()
 	_back_to_menu()
 	menus.main()
@@ -1650,6 +1754,9 @@ func quit_to_menu() -> void:
 
 ## Leave the match screen for the menus (the online connection, if any, stays up).
 func _back_to_menu() -> void:
+	if story:
+		story.close()
+		story = null
 	state = "menu"
 	PhysicsServer3D.set_active(true)
 	Engine.time_scale = 1
@@ -1781,7 +1888,21 @@ func _frame(real_dt: float) -> void:
 	elif state == "playing" or (state == "paused" and online()):
 		# online the match never stops: the pause menu just takes your hands off the controls
 		var blocked := state == "paused"
-		if guest:
+		if story:
+			if story.scene >= 0:
+				if input.pressed("Escape") or input.pad_pressed(GInput.PAD.MENU):
+					pause()
+					return
+				_world_tick(dt,false)
+			else:
+				_game_tick(dt,real_dt,false)
+			if state == "playing":
+				story.tick(dt)
+				if story.ending:
+					var earned := story.award
+					_back_to_menu()
+					menus.story_menu(earned)
+		elif guest:
 			_guest_tick(dt, real_dt, blocked)
 		else:
 			_game_tick(dt, real_dt, blocked)
@@ -1812,7 +1933,7 @@ func _player_input(dt: float, now: float, frozen: bool, blocked := false) -> voi
 		pl.revive_held = false
 		pings.cancel()
 		return
-	hud.set_scoreboard(input.act("scoreboard"))
+	hud.set_scoreboard(not story and input.act("scoreboard"))
 	if input.pressed("Escape") or input.pad_pressed(GInput.PAD.MENU):
 		pause()
 		return
@@ -2307,6 +2428,9 @@ func leave_online() -> void:
 
 func _net_ended(why: String) -> void:
 	print("[online] ended: ", why)
+	if matchmaking.public_match:
+		matchmaking.lost()
+		return
 	var in_match := state != "menu"
 	leave_online()
 	if in_match:
@@ -2339,6 +2463,7 @@ func lobby_changed(info: Dictionary) -> void:
 
 ## Start an online match (host: after seating everyone; guest: when the host says so).
 func start_online_match(m: String, seats: Array, local_seat: int) -> void:
+	matchmaking.entered()
 	start_match(difficulty, m, seats, local_seat)
 
 
@@ -2355,10 +2480,47 @@ func load_map_online(id: String) -> void:
 
 ## Results screen -> lobby (online).
 func back_to_lobby() -> void:
+	if matchmaking.public_match:
+		_back_to_menu()
+		matchmaking.find(difficulty, matchmaking.requested)
+		return
 	_back_to_menu()
 	if host:
 		host.back_to_lobby()
 	menus.lobby(host.lobby if host else (guest.lobby if guest else {}))
+
+
+## Keep the seat's actor identity so score, objective possession and gadget owners survive.
+func replace_seat(index: int, nm: String, net_id: String, bot_id := "") -> void:
+	if index < 0 or index >= actors.size() or (bot_id != "" and not Chars.ALL_BOTS.has(bot_id)):
+		return
+	var a: Actor = actors[index]
+	if bot_by_actor.has(a):
+		var bot: Bot = bot_by_actor[a]
+		bot.dispose()
+		bots.erase(bot)
+		bot_by_actor.erase(a)
+		assignment.erase(a)
+		shelf_starters.erase(a)
+	gear.forget(a)
+	a.model.queue_free()
+	a.def = Roster.human_def(nm) if bot_id == "" else Chars.CHARACTERS[bot_id]
+	a.name = str(a.def.name) if bot_id != "" and Settings.get_v("classicBotNames") else nm
+	a.model = ToyRig.new(a.def)
+	r.world.add_child(a.model)
+	if a.team >= 0:
+		a.model.set_team(Modes.TEAMS[a.team].color)
+	if host and bot_id != "":
+		remotes.erase(a)
+		var replacement := Bot.new(a, Bot.PERSONALITIES[bot_id], _world_dict())
+		replacement.set_class(a.cls)
+		bots.append(replacement)
+		bot_by_actor[a] = replacement
+	else:
+		remotes[a] = Roster.new_remote(index, net_id)
+	_refresh_outlines()
+	hud.last_mini = ""
+	hud.pickup(a.name + " joined", "#7dffce")
 
 
 ## Host: a guest left mid-match. Their toy stays in its seat (seats are fixed) but is gone for good.

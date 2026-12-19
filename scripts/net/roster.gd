@@ -23,6 +23,7 @@ static func build_seats(mode: String, humans: Array, bots: int) -> Array:
 	var seats := []
 	for i in humans.size():
 		seats.append({"key": "h:" + str(humans[i].id), "name": str(humans[i].name), "team": i % int(def.teamCount) if def.teams else -1, "shelf": false})
+	var handles := Handles.new(humans)
 	var roster := []
 	if mode == "ffa":
 		# alternate floor and shelf toys so a short list still has newcomers up high
@@ -41,7 +42,7 @@ static func build_seats(mode: String, humans: Array, bots: int) -> Array:
 			for t in int(def.teamCount):
 				sizes.append(seats.filter(func(s): return s.team == t).size())
 			team = sizes.find(sizes.min())
-		seats.append({"key": "b:" + id, "name": Chars.CHARACTERS[id].name, "team": team, "shelf": mode == "ffa" and Chars.SHELF_ROSTER.has(id)})
+		seats.append({"key": "b:" + id, "name": handles.next(), "team": team, "shelf": mode == "ffa" and Chars.SHELF_ROSTER.has(id)})
 	return seats
 
 
@@ -128,3 +129,23 @@ class Gear:
 	func clear() -> void:
 		for a in models.keys():
 			forget(a)
+
+## A fresh pool per match. Reserve human names before assigning handles.
+class Handles:
+	const FIRST := ["Sleepy", "Copper", "Tiny", "Dusty", "Lucky", "Quiet", "Mint", "Cozy", "Turbo", "Frost", "Neon", "Pocket", "Pixel", "Nifty", "Wobbly", "Mellow", "Rapid", "Fuzzy", "Loopy", "Sunny", "Velvet", "Salty"]
+	const LAST := ["Otter", "Goblin", "Puddle", "Badger", "Comet", "Crumb", "Kite", "Moth", "Sprout", "Waffle", "Skipper", "Pepper", "Finch", "Biscuit", "Socks", "Pinecone", "Rook", "Squid", "Pebble", "Bean", "Newt"]
+	var taken := {}
+
+	func _init(humans: Array) -> void:
+		for person in humans:
+			taken[str(person.name).strip_edges().to_lower()] = true
+
+	func next() -> String:
+		var start := randi_range(0, FIRST.size() - 1)
+		var suffix := str(randi_range(10, 999)) if randf() < 0.35 else str(LAST.pick_random())
+		for i in FIRST.size():
+			var handle: String = FIRST[(start + i) % FIRST.size()] + suffix
+			if not taken.has(handle.to_lower()):
+				taken[handle.to_lower()] = true
+				return handle
+		return next()

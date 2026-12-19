@@ -128,9 +128,11 @@ func hide_menus() -> void:
 func open_after_load() -> void:
 	if resume_mode != "":
 		# "Start match" on another map: the scene was rebuilt for it, so go straight into the match
-		mode = resume_mode
+		var selected := resume_mode
+		if selected != "quick":
+			mode = selected
 		resume_mode = ""
-		cb.start.call(difficulty, mode)
+		cb.start.call(difficulty, selected)
 		return
 	if Epic.busy():
 		# started by the Epic Games Launcher (or a saved Epic sign-in): wait for it before choosing an account
@@ -624,6 +626,7 @@ func main() -> void:
 	# left: other ways to play + the achievements you're closest to
 	var left := UI.vbox(12)
 	left.custom_minimum_size.x = 400
+	left.add_child(_feature("Story", "Hold for Applause  /  Follow the knocks behind the scoreboard.", UI.SUN, story_menu))
 	left.add_child(_feature("Training Range", "Endless ammo, dummies that never shoot back, and any blaster to try.", UI.TEAL, func(): cb.start.call(difficulty, "training")))
 	left.add_child(_feature("Play with friends", "Host a room or join one with a code.", UI.PINK, func(): online_screen()))
 	left.add_child(_next_achievements())
@@ -637,7 +640,7 @@ func main() -> void:
 	var right := UI.vbox(14)
 	right.custom_minimum_size.x = 450
 	right.add_child(_mode_card())
-	var go := UI.btn("Play", "primary", false, _start_match)
+	var go := UI.btn("Play", "primary", false, play)
 	go.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	go.add_theme_font_size_override("font_size", 66)
 	go.custom_minimum_size = Vector2(450, 104)
@@ -659,15 +662,16 @@ func main() -> void:
 
 
 ## Start the chosen game (rebuilding the world first when it's on another map).
-func _start_match() -> void:
+func _start_match(quick := false) -> void:
 	if not Modes.MODE_ORDER.has(mode):
 		mode = "ffa"
+	var selected := "quick" if quick else mode
 	if map_id == Maps.selected().id:
-		cb.start.call(difficulty, mode)
+		cb.start.call(difficulty, selected)
 		return
 	# maps are built when the world loads: save the choice and rebuild, coming straight back into the match
 	Settings.set_v("map", map_id)
-	resume_mode = mode
+	resume_mode = selected
 	var lv := _screen(480)
 	lv.add_child(UI.title("Loading " + Maps.get_map(map_id).name, 40))
 	lv.add_child(UI.para("The match starts as soon as the map is built."))
@@ -970,13 +974,17 @@ func play() -> void:
 			Settings.set_v("difficulty", difficulty)
 			play(), "", 26, 14))
 	v.add_child(seg)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 6
-	v.add_child(gap)
-	var ok := UI.btn("Select", "primary", false, main)
+	var ok := UI.btn("Quick Play", "", false, func(): _start_match(true))
 	ok.custom_minimum_size.x = 260
-	var now := UI.btn("Play now", "", false, _start_match)
-	v.add_child(_actions([ok, now]))
+	var now := UI.btn("Play " + str(Modes.MODES[mode].short), "primary", false, _start_match)
+	var actions := _actions([ok, now])
+	body.offset_bottom = -92
+	root.add_child(actions)
+	_pin(actions, 1.0, 1.0, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
+	actions.offset_left = -36
+	actions.offset_right = -36
+	actions.offset_top = -14
+	actions.offset_bottom = -14
 	_focus_later(first if first else ok)
 
 
@@ -1275,6 +1283,20 @@ func online_screen(msg := "") -> void:
 	back_b.set_meta("is_back", true)
 	v.add_child(_actions([back_b]))
 	_focus_later(host_b)
+
+
+func finding(selection: String, earned: int) -> void:
+	current = "finding"
+	var v := _screen(560)
+	v.add_child(UI.label("QUICK PLAY" if selection == "quick" else Modes.MODES[selection].name.to_upper(), UI.DISPLAY, 22, UI.SUN))
+	v.add_child(UI.title("Finding players", 40))
+	v.add_child(UI.para("Bots will fill open spots. You’ll play even if you’re offline."))
+	if earned > 0:
+		v.add_child(UI.para("Host disconnected. You earned %d coins for time played." % earned))
+	var cancel := UI.btn("Cancel", "ghost", true, func(): cb.cancel_search.call())
+	cancel.set_meta("is_back", true)
+	v.add_child(_actions([cancel]))
+	_focus_later(cancel)
 
 
 func connecting(text: String) -> void:
@@ -2108,6 +2130,7 @@ func settings_screen(back_to: String) -> void:
 	check_row.call(g, "showFps", "Show frame rate")
 	g = group.call("Comfort")
 	check_row.call(g, "reducedMotion", "Reduced motion")
+	check_row.call(g, "classicBotNames", "Original toy names for bots (next match)")
 	check_row.call(g, "cameraShake", "Camera shake")
 	check_row.call(g, "enemyOutlines", "Outline enemy toys")
 	check_row.call(g, "damageNumbers", "Floating damage numbers")
@@ -2404,6 +2427,37 @@ func _go_back() -> void:
 
 
 # ------------------------------------------------------------------ in-game
+func story_menu(earned := -1) -> void:
+	current = "story"
+	var v := _screen(840)
+	var data := preload("res://scripts/story/save.gd").read()
+	var book := preload("res://scripts/story/runner.gd").BOOK
+	v.add_child(UI.label("STORY    /    SINGLE PLAYER",UI.BOLD,18,UI.TEAL))
+	v.add_child(UI.title("Hold for Applause",48))
+	if earned >= 0:
+		v.add_child(UI.label("FIRST CLEAR    +%d COINS" % earned if earned else "REPLAY COMPLETE",UI.DISPLAY,24,UI.SUN))
+	v.add_child(UI.para("The speakers went silent. Someone is still clapping."))
+	v.add_child(UI.para("All story gear is on loan. Your shop and loadout stay yours.",17,0.8))
+	var index := clampi(int(data.chapter),0,book.size()-1)
+	var action := "Continue" if data.checkpoint >= 0 else ("Replay" if data.cleared.has(index) else "Begin")
+	var go := UI.btn(action+"   /   "+book[index].TITLE,"primary",false,func(): cb.story.call(index,int(data.checkpoint)))
+	v.add_child(go)
+	v.add_child(_section("Chapter select"))
+	for i in book.size():
+		var unlocked: bool = i == 0 or data.cleared.has(i-1)
+		var label := preload("res://scripts/story/runner.gd").label(i)+"   /   "+str(book[i].TITLE)
+		var b := UI.btn(label+("   •   Cleared" if data.cleared.has(i) else ("   +%d" % book[i].COINS if unlocked else "   •   Locked")),"",false,func(): cb.story.call(i,-1))
+		b.disabled = not unlocked
+		v.add_child(b)
+	v.add_child(_section("Scrapbook   %d / %d" % [data.collectibles.size(),book.size()]))
+	for i in data.collectibles:
+		v.add_child(UI.para(book[int(i)].SCRAP,17))
+	var back_btn := UI.btn("Lobby","ghost",true,main)
+	back_btn.set_meta("is_back",true)
+	v.add_child(back_btn)
+	_focus_later(go)
+
+
 func pause() -> void:
 	current = "pause"
 	_clear()
@@ -2412,7 +2466,7 @@ func pause() -> void:
 	col.custom_minimum_size.x = 480
 	col.add_child(UI.title("Paused", 78))
 	var role: String = cb.online_role.call()
-	col.add_child(UI.label(("Training Range" if training_mode else "On " + Maps.selected().name).to_upper(), UI.BOLD, 16, Color(UI.PAPER, 0.75)))
+	col.add_child(UI.label(("Hold for Applause" if cb.in_story.call() else ("Training Range" if training_mode else "On " + Maps.selected().name)).to_upper(), UI.BOLD, 16, Color(UI.PAPER, 0.75)))
 	if role != "":
 		col.add_child(UI.para("Online: the match keeps going while this menu is open.", 15, 0.8))
 	var gap := Control.new()
@@ -2420,6 +2474,8 @@ func pause() -> void:
 	col.add_child(gap)
 	var resume := UI.btn("Resume", "primary", false, func(): cb.resume.call())
 	var extra := [UI.btn("Try a blaster", "", false, try_blaster)] if training_mode and role == "" else []
+	if cb.in_story.call():
+		extra = [UI.btn("Restart checkpoint", "", false, cb.restart_beat)]
 	var quit_text := "Quit to lobby" if role == "" else ("End match, close room" if role == "host" else "Leave online match")
 	for b in [resume] + extra + [UI.btn("Loadout", "", false, func(): collection("pause")), UI.btn("Settings", "", false, func(): settings_screen("pause")),
 			UI.btn("Controls", "", false, func(): controls("pause")), UI.btn(quit_text, "ghost", false, func(): cb.quit.call())]:
@@ -2605,7 +2661,7 @@ func results(m: Match, actors: Array, me: Actor, reward: Dictionary) -> void:
 	acts.alignment = BoxContainer.ALIGNMENT_END
 	page.add_child(acts)
 	if cb.online_role.call() != "":
-		var to_lobby := UI.btn("Back to the lobby", "primary", false, func(): cb.back_to_lobby.call())
+		var to_lobby := UI.btn("Find another match" if cb.public_match.call() else "Back to the lobby", "primary", false, func(): cb.back_to_lobby.call())
 		acts.add_child(UI.btn("Leave room", "ghost", false, func(): cb.quit.call()))
 		acts.add_child(to_lobby)
 		_focus_later(to_lobby)

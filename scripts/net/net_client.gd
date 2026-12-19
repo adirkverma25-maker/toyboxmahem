@@ -7,7 +7,7 @@ extends Node
 ## Roles: one HOST per room runs the real match (bots, damage, scores, mode rules); GUESTS move their own
 ## toy, check their own shots and tell the host. The relay only routes: guest -> host, host -> one or all.
 
-const PROTOCOL_VERSION := 138
+const PROTOCOL_VERSION := 140
 ## host snapshots per second
 const TICK_RATE := 20
 ## guest state messages per second
@@ -125,7 +125,11 @@ func server_now() -> float:
 	return now_ms() + clock_offset
 
 
-func connect_room(base: String, nm: String, code: String, as_role: String) -> void:
+func publish_room(mode: String, map_id: String, free: int) -> void:
+	_send({"t": "list", "mode": mode, "map": map_id, "free": free, "protected": ac_on})
+
+
+func connect_room(base: String, nm: String, code: String, as_role: String, pool = null) -> void:
 	disconnect_room()
 	if base.strip_edges() == "":
 		_fail("Online play isn't set up yet: there's no game server. Put the relay online (server/README.md) or type a server address below.")
@@ -140,6 +144,8 @@ func connect_room(base: String, nm: String, code: String, as_role: String) -> vo
 	clock_offset = 0
 	url = socket_url(base, room)
 	_hello = {"t": "hello", "v": PROTOCOL_VERSION, "name": nm, "room": room, "role": as_role}
+	if pool != null:
+		_hello.pool = pool
 	_ws = WebSocketPeer.new()
 	_ws.inbound_buffer_size = 1 << 21
 	_ws.outbound_buffer_size = 1 << 21
