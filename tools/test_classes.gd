@@ -37,7 +37,7 @@ func _run() -> void:
 	var H: Dictionary = Cfg.CLASSES.heavy
 	check(Cfg.CLASS_ORDER == ["light", "medium", "heavy"]
 		and L.guns == ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives"]
-		and M.guns == ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper"]
+		and M.guns == ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "starlightZapper"]
 		and H.guns == ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "brickbreaker", "slingshot", "slugger"]
 		and L.abilities == ["dash", "grapple", "rewind"] and M.abilities == ["shield", "cloak", "vortex", "burst"] and H.abilities == ["winch", "hide", "rush"]
 		and L.gadgets == ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"]

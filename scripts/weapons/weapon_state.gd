@@ -17,7 +17,6 @@ const RELOAD_BEATS := {
 	"popcornPopper": [[0.12, "out"], [0.3, "drop"], [0.52, "in"], [0.8, "charge"]],
 	"walloper": [[0.12, "out"], [0.3, "drop"], [0.5, "in"], [0.82, "charge"]],
 	"tumbleweed": [[0.13, "out"], [0.31, "drop"], [0.53, "in"], [0.8, "charge"]],
-	"pike": [[0.14, "out"], [0.32, "drop"], [0.54, "in"], [0.82, "charge"]],
 	"slipstream": [[0.12, "out"], [0.3, "drop"], [0.52, "in"], [0.8, "charge"]],
 	"throwingKnives": [[0.2, "out"], [0.6, "in"], [0.9, "charge"]],
 }

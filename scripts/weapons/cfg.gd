@@ -301,22 +301,6 @@ const WEAPONS := {
 		## up close (within range m) a hit sets the target burning: dmg every interval s, ticks times
 		"burn": {"dmg": 6.0, "ticks": 6, "interval": 0.5, "range": 7.0},
 	},
-	## 2.0 Beta 16 (Medium): a plain marksman rifle. 12 rounds; hold the trigger and it fires at a steady 90 RPM
-	## (three shots every two seconds). 50 a hit, 80 to the head.
-	"pike": {
-		"id": "pike", "name": "PIKE", "category": "Marksman rifle", "slotHint": 1,
-		"blurb": "Simple and steady. Hold the trigger for a stable 90 RPM: three shots every two seconds, 50 a hit and 80 to the head. Twelve rounds, and it holds its damage a long way out.",
-		"damage": 50, "headMult": 1.6, "pellets": 1, "magSize": 12, "reserve": 60, "rpm": 90, "auto": true,
-		"reloadTime": 2.2, "effectiveRange": 45, "falloffEnd": 90, "minDamageMult": 0.75,
-		"adsZoom": 1.5, "adsTime": 0.2, "adsMoveMult": 0.7,
-		"projectile": {"kind": "hitscan", "tracer": "heavy"},
-		"spread": {"hip": 1.6, "ads": 0.05, "move": 1.2, "air": 3.0, "bloomPerShot": 0.4, "bloomMax": 1.2, "bloomDecay": 5},
-		"recoil": {"kind": "random", "pitch": 1.8, "pitchGrowth": 0, "pitchMax": 1.8, "yaw": 0.35, "yawGrowth": 0, "yawBias": 0.05},
-		"recoveryRate": 8, "recoveryDelay": 0.1, "adsRecoilMult": 0.75,
-		"kick": {"back": 0.09, "up": 0.07, "roll": 0.02, "shake": 0.1},
-		"colors": {"main": "#2a9d8f", "accent": "#e9c46a", "glow": "#f4e3a1", "tracer": "#ffe9a8"},
-		"casing": "rifle", "botRange": [8, 45],
-	},
 	## 2.0 Beta 16 (Heavy): one big slug a shot. It drops, it's fat (easy to land up close), and like a shotgun it
 	## hits hardest close in: 120 inside 8 m, falling to 36 by 35 m. Shells go in one at a time.
 	"slugger": {
@@ -405,7 +389,6 @@ const WEAPON_SCOPES := {
 	"ranger": ["iron", "dot", "ring"],
 	"repeater": ["iron", "dot", "ring", "x2", "x4"],
 	"harpoon": ["iron", "dot", "ring"],
-	"pike": ["iron", "dot", "ring", "x2", "x4"],
 	"slugger": ["iron", "dot"],
 	"slipstream": ["iron", "dot", "ring"],
 	"throwingKnives": ["iron", "dot"],
@@ -416,13 +399,13 @@ const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
 	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
-	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot",
+	"slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
 	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm",
-	"pike", "slugger", "slipstream", "throwingKnives",
+	"slugger", "slipstream", "throwingKnives",
 ]
 
 const MOVE := {
@@ -461,7 +444,7 @@ const CLASSES := {
 	},
 	"medium": {
 		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield"],
-		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper"],
+		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "starlightZapper"],
 		"abilities": ["shield", "cloak", "vortex", "burst"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"],
 	},
