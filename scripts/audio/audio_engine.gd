@@ -33,28 +33,32 @@ const GUN_KINDS := {
 		"mech": 0.3, "mech_t": 0.03, "mech_f": 2200.0, "tail": 1.0, "tail_gain": 0.5, "tail_tau": 0.32, "tail_lp": 1500.0, "echoes": [[0.08, 0.35], [0.18, 0.22], [0.3, 0.12]], "drive": 2.8},
 	"launcher": {"gain": 0.8, "crack": 0.0, "body": 0.6, "body_tau": 0.04, "body_f0": 2500.0, "body_f1": 300.0, "thump": 1.0, "thump_f": 70.0, "thump_tau": 0.09,
 		"mech": 0.4, "mech_t": 0.02, "mech_f": 1500.0, "tail": 0.5, "tail_gain": 0.3, "tail_tau": 0.15, "tail_lp": 1200.0, "echoes": [[0.06, 0.25]], "drive": 1.6},
+	"slug": {"gain": 1.0, "pitch": 0.66, "crack": 0.08, "hiss_tau": 0.004, "body": 1.0, "body_tau": 0.12, "body_f0": 3200.0, "body_f1": 300.0, "thump": 1.7, "thump_f": 38.0, "thump_tau": 0.3,
+		"mech": 0.75, "mech_t": 0.06, "mech_f": 760.0, "tail": 1.35, "tail_gain": 0.55, "tail_tau": 0.42, "tail_lp": 1000.0, "echoes": [[0.1, 0.42], [0.24, 0.3], [0.42, 0.18]], "drive": 3.4},
 }
 ## blaster -> [kind, tweaks]
 const GUN_SOUNDS := {
-	"plasti9": ["pistol", {}],
-	"tumbleweed": ["pistol", {"thump": 0.85, "thump_f": 85.0, "body_tau": 0.035, "tail": 0.55}],
-	"rapidRascal": ["smg", {}],
-	"atm": ["rifle", {"thump_f": 84.0, "body_tau": 0.035}],
-	"foamFury": ["rifle", {"thump": 0.75, "thump_f": 85.0, "tail": 0.6}],
-	"brickbreaker": ["rifle", {"thump_f": 68.0, "body_tau": 0.05}],
-	"popcornPopper": ["rifle", {"thump": 0.7, "body_tau": 0.035, "tail": 0.55, "mech_f": 2800.0}],
+	# Lights: bright and snappy. Mediums: mid, a clean crack. Heavies: low, boomy, long.
+	"plasti9": ["pistol", {"pitch": 1.15, "thump": 0.5, "tail": 0.35}],
+	"tumbleweed": ["pistol", {"pitch": 1.05, "thump": 0.8, "thump_f": 90.0, "body_tau": 0.035, "tail": 0.5}],
+	"rapidRascal": ["smg", {"pitch": 1.3, "thump": 0.3, "tail": 0.22, "gain": 0.65}],
+	"slipstream": ["smg", {"pitch": 1.45, "thump": 0.25, "body_tau": 0.016, "mech_f": 3600.0, "tail": 0.2, "gain": 0.65}],
+	"bubbleBlaster": ["shotgun", {"pitch": 1.35, "thump": 0.55, "body_tau": 0.04, "tail": 0.45, "tail_tau": 0.14, "gain": 0.85}],
 	"thunderspring": ["sniper", {}],
-	"bubbleBlaster": ["shotgun", {}],
+	"atm": ["rifle", {"pitch": 1.3, "crack": 1.0, "thump": 0.3, "thump_f": 140.0, "thump_tau": 0.035, "body_tau": 0.02, "tail": 0.32, "tail_gain": 0.28, "tail_tau": 0.1, "echoes": [[0.045, 0.22]], "gain": 0.78}],
+	"popcornPopper": ["rifle", {"pitch": 1.12, "thump": 0.45, "thump_f": 105.0, "body_tau": 0.028, "tail": 0.42, "mech_f": 3000.0, "gain": 0.82}],
 	"jackBlaster": ["shotgun", {"body_tau": 0.055, "thump_f": 70.0, "tail": 0.75}],
-	"sizzler": ["shotgun", {"thump_f": 58.0}],
-	"walloper": ["cannon", {}],
+	"pike": ["rifle", {"pitch": 0.98, "crack": 0.85, "thump": 0.9, "thump_f": 74.0, "body_tau": 0.045, "tail": 0.8}],
 	"ranger": ["pistol", {"crack": 0.55, "body_tau": 0.04, "thump": 0.95, "thump_f": 78.0, "thump_tau": 0.065, "mech": 0.12, "tail": 0.7, "tail_tau": 0.18}],
-	"crayonCannon": ["launcher", {}],
 	"repeater": ["rifle", {"crack": 0.9, "thump": 1.0, "thump_f": 66.0, "body_tau": 0.055, "mech": 0.1, "tail": 0.9, "tail_tau": 0.22}],
-	"pike": ["rifle", {"crack": 0.85, "thump": 0.95, "thump_f": 72.0, "body_tau": 0.045, "tail": 0.8}],
-	"slugger": ["shotgun", {"thump": 1.15, "thump_f": 52.0, "thump_tau": 0.15, "body_tau": 0.08, "tail": 1.0, "crack": 0.25}],
-	"slipstream": ["smg", {"thump_f": 110.0, "body_tau": 0.024, "mech_f": 3000.0}],
+	"foamFury": ["rifle", {"pitch": 0.82, "thump": 1.0, "thump_f": 62.0, "body_tau": 0.05, "tail": 0.75, "tail_gain": 0.45}],
+	"brickbreaker": ["rifle", {"pitch": 0.72, "thump": 1.15, "thump_f": 54.0, "thump_tau": 0.1, "body_tau": 0.06, "tail": 0.9, "tail_tau": 0.26, "drive": 2.9}],
+	"walloper": ["cannon", {}],
+	"crayonCannon": ["launcher", {}],
+	"sizzler": ["shotgun", {"pitch": 0.9, "thump_f": 56.0, "body_f0": 6500.0, "tail": 1.0}],
 	"harpoon": ["launcher", {"gain": 0.75, "body": 0.45, "body_f0": 1800.0, "thump_f": 95.0, "thump_tau": 0.07, "mech": 0.5, "mech_f": 2600.0, "tail": 0.35}],
+	# a baseball-sized slug: huge, slow thump, almost no crack, a heavy clunk of the action and a long room tail
+	"slugger": ["slug", {}],
 }
 const PICKUP_NOTES := {"health": [523, 659, 784], "shield": [392, 587, 784, 1175], "turbo": [440, 554, 659, 880], "infinite": [659, 523, 659, 880], "power": [523, 784, 1047, 1568], "weapon": [330, 494], "ammo": [660, 880]}
 

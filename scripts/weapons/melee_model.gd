@@ -13,6 +13,13 @@ const VIEW_KEYS := {
 		[0.66, Vector3(-0.7, -1.45, 0.9), Vector3(-0.3, -0.36, -0.44)],  # follow-through
 		[1.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)],
 	],
+	"knife": [
+		[0.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)],
+		[0.3, Vector3(0.3, 0.3, -0.5), Vector3(0.3, -0.2, -0.3)],
+		[0.55, Vector3(0.0, -0.2, -0.1), Vector3(0.06, -0.22, -0.8)],  # a short thrust
+		[0.7, Vector3(0.0, -0.2, -0.1), Vector3(0.06, -0.22, -0.76)],
+		[1.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)],
+	],
 	"pickaxe": [
 		[0.0, Vector3(0.3, -0.3, -0.4), Vector3(0.24, -0.24, -0.42)],
 		[0.3, Vector3(1.2, 0.2, -0.3), Vector3(0.28, 0.02, -0.32)],  # raised up over the shoulder
@@ -42,6 +49,7 @@ const BLOCK_ARM := [Vector3(-0.25, 0.15, 1), -1.2]
 ## third-person keyframes: [time, arm direction in torso space (+Z forward), forearm bend]
 const ARM_KEYS := {
 	"sword": [[0.0, Vector3(-0.1, -0.2, 1), -0.2], [0.22, Vector3(0.6, 0.9, -0.1), -1.2], [0.5, Vector3(-0.8, -0.3, 0.9), -0.1], [0.66, Vector3(-0.9, -0.5, 0.6), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.2]],
+	"knife": [[0.0, Vector3(-0.1, -0.2, 1), -0.5], [0.3, Vector3(0.2, 0.3, 0.7), -1.2], [0.55, Vector3(-0.05, -0.1, 1), -0.1], [0.7, Vector3(-0.05, -0.1, 1), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.5]],
 	"pickaxe": [[0.0, Vector3(-0.1, -0.2, 1), -0.3], [0.3, Vector3(0.1, 1.0, 0.2), -1.2], [0.55, Vector3(-0.1, -0.6, 0.8), -0.1], [0.7, Vector3(-0.1, -0.6, 0.8), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.3]],
 	"riotShield": [[0.0, Vector3(-0.15, -0.45, 1), -0.6], [0.25, Vector3(0.1, -0.2, 0.4), -1.3], [0.45, Vector3(-0.1, 0.0, 1), -0.2], [0.6, Vector3(-0.1, 0.0, 1), -0.2], [1.0, Vector3(-0.15, -0.45, 1), -0.6]],
 	"spear": [[0.0, Vector3(-0.1, -0.1, 1), -0.4], [0.3, Vector3(0.1, 0.1, 0.4), -1.3], [0.48, Vector3(-0.05, 0.05, 1), 0.0], [0.62, Vector3(-0.05, 0.05, 1), 0.0], [1.0, Vector3(-0.1, -0.1, 1), -0.4]],
@@ -84,6 +92,15 @@ static func build(kind: String, with_hand := false) -> Node3D:
 			root.add_child(Geo.rounded_box(0.06, 0.05, 0.034, 2, 0.008).mesh_instance(rim, Vector3(-0.15 + i * 0.1, -0.1, -0.064), Basis(), false))
 		root.add_child(Geo.rounded_box(0.05, 0.16, 0.05, 2, 0.015).mesh_instance(dark, Vector3(0, 0.0, -0.02), Basis(), false))
 		root.add_child(Geo.rounded_box(0.3, 0.05, 0.03, 2, 0.01).mesh_instance(dark, Vector3(0, 0.15, -0.03), Basis(), false))
+	elif kind == "knife":
+		# a small toy dagger: the third-person toys hold this; the first-person one is Knife (the skin you picked)
+		var blade := Mats.plastic("#dfe7ef", {"rough": 0.2, "clearcoat": 0.8})
+		var guard := Mats.plastic("#ffd23f", {"rough": 0.3})
+		var grip := Mats.plastic("#ff6b9d", {"rough": 0.5})
+		root.add_child(Geo.cylinder(0.022, 0.026, 0.13, 10).mesh_instance(grip, Vector3(0, 0, 0.05), down, false))
+		root.add_child(Geo.rounded_box(0.12, 0.03, 0.035, 2, 0.01).mesh_instance(guard, Vector3(0, 0, -0.03), Basis(), false))
+		root.add_child(Geo.rounded_box(0.045, 0.014, 0.3, 2, 0.006).mesh_instance(blade, Vector3(0, 0, -0.19), Basis(), false))
+		root.add_child(Geo.cone(0.0225, 0.08, 4).mesh_instance(blade, Vector3(0, 0, -0.38), Basis(Vector3.RIGHT, -PI / 2), false))
 	elif kind == "spear":
 		var shaft := Mats.plastic("#b5793c", {"rough": 0.55})
 		var tip := Mats.plastic("#dfe7ef", {"rough": 0.25, "clearcoat": 0.6})

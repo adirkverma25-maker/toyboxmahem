@@ -1599,7 +1599,7 @@ func _respawn(a: Actor, initial := false, at = null) -> void:
 		if bot.melee_pref and not bot.passive:
 			a.weapons[0] = null
 			a.melee_held = true
-			a.melee_id = gun if Cfg.MELEE.has(gun) else U.pick(Cfg.CLASSES[bot.cls].melees)
+			a.melee_id = gun if Cfg.MELEE.has(gun) else U.pick((Cfg.CLASSES[bot.cls].melees as Array).filter(func(m): return m != "knife"))
 		else:
 			a.give_weapon(gun if gun != "" else Bot.pick_bot_loadout(bot.personality, bot.cls), 0)
 			a.melee_held = false

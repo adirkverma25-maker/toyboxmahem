@@ -63,8 +63,6 @@ func _draw() -> void:
 		_text("You have the Jack", Vector2(cx, size.y - 132 * k), 17 * k, Color("#4cc9f0"), UI.BOLD)
 	if not a.alive:
 		return
-	var hint: String = "%s   V gun  B next knife  %s inspect" % [Knife.NAMES.get(str(Settings.get_v("knife")), ""), GInput.action_name("inspect")] if run.knife_out else "V knife"
-	_text(hint, Vector2(cx, size.y - 150 * k), 14 * k, Color(UI.PAPER, 0.75), UI.BOLD)
 
 
 func _mark(cam: Camera3D, a: Actor, wp: Vector3, s: String, col: Color, k: float) -> void:

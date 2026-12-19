@@ -1449,7 +1449,11 @@ func melee(attacker: Actor, def := {}) -> Array:
 			_hit_barrier(wall.b, hit_at, md.damage)
 			continue
 		var push := Vector3(a.pos.x - attacker.pos.x, 0, a.pos.z - attacker.pos.z).normalized()
-		apply_damage(a, attacker, md.damage * power, false, hit_at, md.id, push)
+		# a stab from behind (they face the way you do) does its back damage
+		var dmg: float = md.damage
+		if md.has("backDamage") and U.yaw_fwd(a.yaw).dot(flat_f) > 0.55:
+			dmg = md.backDamage
+		apply_damage(a, attacker, dmg * power, false, hit_at, md.id, push)
 		_kick(a, push.x * md.knockback, 0, push.z * md.knockback, 3.0)
 		fx.hit_spark(hit_at, md.color, false, true)
 		hits.append(a)

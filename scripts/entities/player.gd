@@ -35,8 +35,9 @@ var was_alive := true
 var last_mouse := Vector2.ZERO
 ## the ping wheel is open: the mouse / right stick choose a command instead of turning
 var look_locked := false
-## Plant & Defuse: knife_out = the knife is in hand instead of the gun
+## the Toy Knife is in hand (its own first-person model, Knife)
 var knife_out := false
+var _knife_was := false
 var was_drawing := false
 var prev_ads := 0.0
 ## teammate being watched while down
@@ -272,6 +273,10 @@ func update(dt: float, now: float, carrying := false) -> void:
 			want = next
 		if want >= 0:
 			set_hand(want, now)
+	knife_out = a.alive and a.melee_held and a.hand == 0 and a.melee_def().id == "knife"
+	if knife_out and not _knife_was:
+		vm.knife_draw(str(Settings.get_v("knife")))
+	_knife_was = knife_out
 	var ads_held := input.act("aim") and a.alive and not knife_out and a.hand == 0 and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
 	it.ads = ads_held
 	if ws:
@@ -287,6 +292,7 @@ func update(dt: float, now: float, carrying := false) -> void:
 	# your one weapon: a blaster, or (if you picked it) your class's melee weapon: fire swings it
 	if not a.alive or not a.melee_held or a.hand != 0:
 		a.blocking = false
+		a.stab_start = -1.0
 	if a.alive and a.hand == 1:
 		# gadget in hand: aimed while fire is held, thrown / placed on release
 		a.ads = 0
@@ -298,6 +304,23 @@ func update(dt: float, now: float, carrying := false) -> void:
 	elif a.alive and knife_out:
 		a.ads = 0
 		a.blocking = false
+		var kd := a.melee_def()
+		var kdeps := {"combat": combat, "phys": deps.phys, "audio": audio}
+		if input.act("aim") and a.stunned_until <= now and now >= a.melee_ready_at:
+			# hold aim: charge the stab
+			if a.stab_start < 0:
+				a.stab_start = now
+		elif a.stab_start >= 0:
+			var frac := (now - a.stab_start) / float(kd.stab.charge)
+			a.stab_start = -1.0
+			if Abilities.try_stab(a, now, frac, kdeps):
+				vm.knife_attack(true)
+				add_trauma(0.12)
+		elif input.act_pressed("inspect"):
+			vm.knife_inspect()
+		elif input.act_pressed("fire") and Abilities.try_melee(a, now, kdeps):
+			vm.knife_attack(false)
+			add_trauma(0.05)
 	elif a.alive and a.melee_held:
 		a.ads = 0
 		# Riot Shield: hold aim to raise it (no swinging while it's up)

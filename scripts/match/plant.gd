@@ -3,7 +3,7 @@ extends RefCounted
 ## Plant & Defuse (original to this port): 5 v 5, round based, solo against bots. Attackers carry the Jack
 ## (a jack-in-the-box bomb) to site A or B and plant it; defenders stop them or defuse it. No respawns inside
 ## a round. First to 7 rounds; sides swap after 6. Everyone plays their own loadout (class, gun, ability, gadgets).
-## Also owns the knife (V) and the plant key. Match.team_scores = rounds won, Match.time_left = the round / fuse clock.
+## Also owns the plant key. Match.team_scores = rounds won, Match.time_left = the round / fuse clock.
 
 const PREP := 5.0
 const ROUND := 100.0
@@ -13,8 +13,6 @@ const DEFUSE_TIME := 7.0
 const OVER := 5.0
 const SWAP_AFTER := 6
 const USE_KEY := "Digit4"
-const SLASH := {"id": "knife", "damage": 45.0, "range": 2.2, "arcDeg": 70.0, "knockback": 1.5, "color": "#ffffff", "cooldown": 0.45}
-const STAB := {"id": "knife", "damage": 80.0, "range": 2.3, "arcDeg": 45.0, "knockback": 3.0, "color": "#ffd23f", "cooldown": 1.0}
 
 var g  # Game
 var stage := "prep"
@@ -32,8 +30,6 @@ var bomb_site := -1
 var progress := 0.0
 var worker: Actor = null
 var result := ""
-var knife_out := false
-var _knife_ready := 0.0
 var _beep := 0.0
 var _defuser: Actor = null
 var box: Node3D
@@ -57,7 +53,6 @@ func dispose() -> void:
 	if is_instance_valid(hud):
 		hud.queue_free()
 	if g.player:
-		g.player.knife_out = false
 		g.player.actor.speed_bonus = 1.0
 
 
@@ -167,74 +162,23 @@ func _new_round() -> void:
 		g._respawn(a, true, {"pos": p + Vector3(0, 0.05, 0), "yaw": atan2(p.x - look.x, p.z - look.z)})
 		a.spawn_protect_until = 0.0
 	var side: Array = g.actors.filter(func(x): return x.team == attackers)
-	carrier = U.pick(side)
+	# a bot carries the Jack and plants it by itself; you only get it by picking it up when it's dropped
 	var me: Actor = g.player.actor
-	if me.team == attackers:
-		carrier = me
-	_set_knife(false)
+	var bots_side: Array = side.filter(func(x): return not x.is_player)
+	carrier = U.pick(bots_side if bots_side.size() else side)
 	g.player.equip_current(true)
 	var att := me.team == attackers
 	var sub := "You have the Jack. Get to A or B and hold 4 to plant." if carrier == me else ("Stop them planting. If they do, hold 4 on the Jack to defuse it." if not att else "Plant the Jack on A or B.")
 	g.hud.announce("Round %d: %s" % [round_no, "ATTACK" if att else "DEFEND"], sub, 4.0)
 
 
-func _set_knife(on: bool) -> void:
-	var pl: Player = g.player
-	knife_out = on
-	pl.knife_out = on
-	pl.actor.speed_bonus = 1.15 if on else 1.0
-	if on:
-		pl.vm.knife_draw(str(Settings.get_v("knife")))
-		g.audio.weapon_switch()
-
-
-## The player's knife (V) and plant key. Called right after Player.update.
+## The plant key (the busy check roots you while you plant / defuse). Called right after Player.update.
 func player_input(now: float) -> void:
-	var pl: Player = g.player
-	var a := pl.actor
-	var input: GInput = g.input
+	var a: Actor = g.player.actor
 	if not a.alive or stage == "over":
 		return
-	if input.pressed("KeyV"):
-		if knife_out:
-			_set_knife(false)
-			pl.equip_current(true)
-		else:
-			_set_knife(true)
-	elif knife_out and (input.act_pressed("weapon1") or input.act_pressed("weapon2") or input.act_pressed("weapon3") or input.act_pressed("gadget") or input.act_pressed("gadget2") or input.act_pressed("swap")):
-		_set_knife(false)
-		pl.equip_current(true)
-	if input.pressed("KeyB") and knife_out:
-		var kinds: Array = Knife.KINDS
-		var next: String = kinds[(kinds.find(str(Settings.get_v("knife"))) + 1) % kinds.size()]
-		Settings.set_v("knife", next)
-		g.hud.pickup("Knife: " + Knife.NAMES[next], "#ffd23f")
-		_set_knife(true)
-	if knife_out:
-		if input.act_pressed("inspect"):
-			pl.vm.knife_inspect()
-		if now >= _knife_ready and a.stunned_until <= now and a.hide_until <= now:
-			if input.act_pressed("aim"):
-				knife_hit(a, STAB, now)
-				pl.vm.knife_attack(true)
-			elif input.act("fire"):
-				knife_hit(a, SLASH, now)
-				pl.vm.knife_attack(false)
 	if busy(a):
-		pl.intent.wish = Vector3.ZERO
-
-
-func knife_hit(a: Actor, def: Dictionary, now: float) -> Array:
-	_knife_ready = now + float(def.cooldown)
-	var d := def.duplicate()
-	var fwd := a.forward()
-	for o: Actor in g.actors:
-		# in the back counts double
-		if o.alive and a.is_enemy(o) and o.pos.distance_to(a.pos) < float(d.range) + 0.6 and U.yaw_fwd(o.yaw).dot(Vector3(fwd.x, 0, fwd.z).normalized()) > 0.55:
-			d.damage = float(d.damage) * 2
-			break
-	g.audio.punch(false, null)
-	return g.combat.melee(a, d)
+		g.player.intent.wish = Vector3.ZERO
 
 
 ## What a bot should be heading for (the world's `objective` hook).
@@ -243,18 +187,20 @@ func objective(a: Actor):
 		return null
 	if a.team == attackers:
 		if stage == "planted":
-			return {"pos": bomb_pos, "radius": 7.0, "height": 4.0}
+			return {"pos": bomb_pos, "radius": 7.0, "height": 4.0, "force": true}
 		if carrier == null:
 			if _nearest_to(attackers, bomb_pos) == a:
 				return {"pos": bomb_pos, "radius": 1.3, "height": 3.0, "force": true}
+		# everyone commits to the site (not only the carrier), so the team arrives together
 		var s: Dictionary = sites[target_site]
-		return {"pos": s.pos, "radius": s.radius, "height": 4.0, "force": a == carrier}
+		return {"pos": s.pos, "radius": s.radius, "height": 4.0, "force": true}
 	if stage == "planted":
+		# the Jack is down: every defender heads for the one that was planted, whichever site they were holding
 		if a == _defuser:
 			return {"pos": bomb_pos, "radius": 1.6, "height": 3.0, "force": true}
-		return {"pos": bomb_pos, "radius": 6.0, "height": 4.0}
+		return {"pos": bomb_pos, "radius": 6.0, "height": 4.0, "force": true}
 	var mine: Dictionary = sites[a.id % 2]
-	return {"pos": mine.pos, "radius": mine.radius, "height": 4.0}
+	return {"pos": mine.pos, "radius": mine.radius, "height": 4.0, "force": true}
 
 
 func _nearest_to(team: int, p: Vector3) -> Actor:
@@ -383,8 +329,10 @@ func _work(dt: float, now: float) -> void:
 		worker = null
 		progress = 0.0
 		g.hud.announce("Jack planted on %s" % sites[bomb_site].letter, "%d seconds" % int(FUSE), 2.6)
+		print("[plant] round %d: %s planted on %s (target was %s), %.0f s into the round" % [round_no, who.name, sites[bomb_site].letter, sites[target_site].letter, ROUND - float(g.match_.time_left)])
 	elif stage == "planted" and progress >= DEFUSE_TIME:
 		who.obj_score += 400
+		print("[plant] round %d: %s defused it" % [round_no, who.name])
 		_win(defenders(), "%s defused the Jack" % ("You" if who.is_player else who.name))
 
 

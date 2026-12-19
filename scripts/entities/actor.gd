@@ -117,6 +117,8 @@ var blocking := false
 var block_hp := 500.0
 var block_at := -99.0
 var block_broken_until := 0.0
+## Toy Knife: when the stab charge began (-1 = not charging)
+var stab_start := -1.0
 var assists := 0
 ## how much this toy has done for the mode's objective (Match scores it)
 var obj_score := 0.0

@@ -1,6 +1,6 @@
 class_name ShieldTest
 ## --screen=shieldtest [--shots=<dir>]: the Riot Shield (blocks from the front only, wears down, breaks, refills,
-## blasts get round it), the Slipstream's moving bonus, throwing knives and the Slugger's slug in flight.
+## blasts get round it), the Slipstream's moving bonus, the Toy Knife, throwing knives and the Slugger's slug in flight.
 ## Prints `[shield] N failures`. Saves nothing.
 
 static var fails := 0
@@ -140,6 +140,40 @@ static func run(g: Node, shots: String) -> void:
 		var lost := dummy.max_health - dummy.health
 		var want: float = float(Cfg.WEAPONS[id].damage)
 		ok(lost >= want * 0.99 and lost <= want * Cfg.WEAPONS[id].headMult + 1, "%s hits for %.0f at %.0f m" % [id, lost, me.pos.distance_to(dummy.pos)])
+	# --- the Toy Knife (Light melee): spam slashes, charge a stab (front 80, back 150 at full charge)
+	me.set_class("light")
+	me.melee_held = true
+	me.melee_id = "knife"
+	me.hand = 0
+	ok(me.melee_def().id == "knife", "a Light can hold the Toy Knife")
+	var kdeps := {"combat": g.combat, "phys": g.phys, "audio": g.audio}
+	var put := func(face_away: bool):
+		_fresh(dummy)
+		me.melee_ready_at = 0.0
+		me.teleport(Vector3(0, 0.3, 10))
+		me.yaw = 0
+		me.pitch = 0
+		dummy.teleport(me.pos + me.forward() * Vector3(1, 0, 1) * 1.4)
+		dummy.yaw = me.yaw if face_away else me.yaw + PI
+		dummy.spawn_protect_until = 0
+		await g.get_tree().process_frame
+	await put.call(false)
+	h0 = dummy.health
+	ok(Abilities.try_melee(me, g.time, kdeps) and is_equal_approx(h0 - dummy.health, 35.0), "a knife slash does 35 (%.0f)" % (h0 - dummy.health))
+	h0 = dummy.health
+	ok(Abilities.try_melee(me, g.time, kdeps) and is_equal_approx(h0 - dummy.health, 35.0), "and again the very next frame: no cap on clicking")
+	await put.call(false)
+	h0 = dummy.health
+	Abilities.try_stab(me, g.time, 1.0, kdeps)
+	ok(is_equal_approx(h0 - dummy.health, 80.0), "a full stab to the front does 80 (%.0f)" % (h0 - dummy.health))
+	await put.call(true)
+	h0 = dummy.health
+	Abilities.try_stab(me, g.time, 1.0, kdeps)
+	ok(is_equal_approx(h0 - dummy.health, 150.0), "a full stab in the back does 150 (%.0f)" % (h0 - dummy.health))
+	await put.call(false)
+	h0 = dummy.health
+	Abilities.try_stab(me, g.time, 0.0, kdeps)
+	ok(h0 - dummy.health > 30.0 and h0 - dummy.health < 40.0, "an uncharged stab is about a slash (%.0f)" % (h0 - dummy.health))
 	var far: float = g.combat._falloff(Cfg.WEAPONS.slugger, 40.0)
 	ok(is_equal_approx(far, 0.3), "the slug only does 30%% past 35 m")
 	print("[shield] %d failures" % fails)

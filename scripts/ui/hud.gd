@@ -786,7 +786,7 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 			_fill_slots(a, gleft)
 	elif ws:
 		var other = a.weapons[1 if a.slot == 0 else 0]
-		var inf := a.has_buff("infinite", now)
+		var inf := a.has_buff("infinite", now) or ws.endless()
 		var key := "%s|%d|%d|%d|%s|%s|%s|%s|%s%s%s" % [ws.id, ceili(ws.mag), ws.reserve, a.slot, other.id if other else "", inf, ws.lockout, GInput.using_pad, GInput.action_name("swap"), GInput.action_name("weapon1"), GInput.action_name("weapon2")] + "|%s|%s|%s" % [a.melee_held, a.cls, hkey]
 		if key != last_weapon_key:
 			last_weapon_key = key
@@ -795,9 +795,9 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 			var cc: String = ws.cfg.colors.accent if ws.cfg.colors.main in ["#1d1d1f", "#f2f7ff"] else ws.cfg.colors.main
 			w_name.text = a.melee_def().name.to_upper() if a.melee_held else ws.cfg.name
 			w_name.add_theme_color_override("font_color", U.col(cc))
-			w_mag.text = "" if a.melee_held else str(ceili(ws.mag))
+			w_mag.text = "" if a.melee_held else ("∞" if ws.endless() else str(ceili(ws.mag)))
 			w_mag.add_theme_color_override("font_color", UI.PINK if lowm else UI.PAPER)
-			w_res.text = "" if a.melee_held else "/ " + res
+			w_res.text = "" if a.melee_held or ws.endless() else "/ " + res
 			w_energy.visible = ws.is_energy()
 			_fill_slots(a, gleft)
 		if ws.is_energy():
@@ -1468,6 +1468,14 @@ class Overlay extends Control:
 				draw_arc(c, 30 * k, PI * 0.75 - PI * 0.5 * left, PI * 0.75, 32, Color(sc, 1.0 if a.blocking else 0.6), 5 * k, true)
 			if now < a.block_broken_until:
 				_text("SHIELD BROKEN", c + Vector2(0, 62 * k), 16 * k, Color("#ff6b6b"), true)
+		# Toy Knife stab charge: a ring that fills over `charge` s, with the damage it would do
+		if alive and a.melee_held and a.hand == 0 and a.stab_start >= 0 and a.melee_def().has("stab"):
+			var st: Dictionary = a.melee_def().stab
+			var fr := clampf((now - a.stab_start) / float(st.charge), 0, 1)
+			draw_arc(c, 34 * k, 0, TAU, 48, Color(0, 0, 0, 0.3), 4 * k, true)
+			draw_arc(c, 34 * k, -PI / 2, -PI / 2 + TAU * fr, 48, UI.SUN if fr >= 0.999 else Color("#ff8fab"), 4 * k, true)
+			var kk := lerpf(float(st.min), 1.0, fr)
+			_text("%d / %d" % [roundi(float(st.front) * kk), roundi(float(st.back) * kk)], c + Vector2(0, 40 * k + 16 * k), 12 * k, UI.PAPER, false, UI.BOLD)
 		# bow draw ring
 		if alive and ws and ws.drawing():
 			var ch := ws.charge_at(now)

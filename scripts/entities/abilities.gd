@@ -77,9 +77,27 @@ static func try_melee(a: Actor, now: float, deps: Dictionary) -> bool:
 	if not a.alive or now < a.melee_ready_at or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:
 		return false
 	var md := a.melee_def()
-	a.melee_ready_at = now + md.swing
+	a.melee_ready_at = now + float(md.get("cooldown", md.swing))
 	a.melee_t = md.swing
 	var hits: Array = deps.combat.melee(a)
+	deps.audio.punch(hits.size() > 0, _src(a))
+	return true
+
+
+## Toy Knife stab: `frac` (0..1) = how long aim was held out of `stab.charge`. Back hits do `stab.back`, front `stab.front`.
+static func try_stab(a: Actor, now: float, frac: float, deps: Dictionary) -> bool:
+	if not a.alive or now < a.melee_ready_at or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:
+		return false
+	var md := a.melee_def()
+	if not md.has("stab"):
+		return false
+	var st: Dictionary = md.stab
+	var k := lerpf(float(st.min), 1.0, clampf(frac, 0, 1))
+	var d := {"id": md.id, "damage": float(st.front) * k, "backDamage": float(st.back) * k, "range": st.range, "arcDeg": st.arcDeg,
+		"knockback": st.knockback, "color": "#ffd23f"}
+	a.melee_ready_at = now + float(st.cooldown)
+	a.melee_t = md.swing
+	var hits: Array = deps.combat.melee(a, d)
 	deps.audio.punch(hits.size() > 0, _src(a))
 	return true
 

@@ -134,8 +134,13 @@ func equip(now: float, time := 0.32) -> void:
 	next_fire = maxf(next_fire, now + time * 0.8)
 
 
+## Never runs dry (Throwing Knives): no ammo use, no reloads.
+func endless() -> bool:
+	return bool(cfg.get("infiniteAmmo", false))
+
+
 func can_start_reload() -> bool:
-	if is_energy() or reloading:
+	if is_energy() or reloading or endless():
 		return false
 	return mag < cfg.magSize and reserve > 0
 
@@ -178,6 +183,7 @@ func vent(now: float) -> bool:
 
 ## How many shots should be fired this frame (0..2) given trigger state. Consumes ammo. -1 = dry fire.
 func pull_trigger(now: float, pressed: bool, held: bool, infinite: bool) -> int:
+	infinite = infinite or endless()
 	if equip_t > 0:
 		return 0
 	if cfg.has("charge"):

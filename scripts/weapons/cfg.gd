@@ -355,11 +355,11 @@ const WEAPONS := {
 	## (a headshot pops a Light).
 	"throwingKnives": {
 		"id": "throwingKnives", "name": "THROWING KNIVES", "category": "Thrown blades", "slotHint": 1,
-		"blurb": "Five knives on the belt, thrown as fast as you can click. 55 a hit, 110 to the head. They fly true but drop a little at range.",
-		"damage": 55, "headMult": 2.0, "pellets": 1, "magSize": 5, "reserve": 30, "rpm": 150, "auto": false,
+		"blurb": "A belt that never runs out: throw as fast as you can click. 75 a hit, 150 to the head. The knives fly fast and true.",
+		"damage": 75, "headMult": 2.0, "pellets": 1, "magSize": 5, "reserve": 30, "rpm": 240, "auto": false, "infiniteAmmo": true,
 		"reloadTime": 1.3, "effectiveRange": 25, "falloffEnd": 50, "minDamageMult": 0.8,
 		"adsZoom": 1.25, "adsTime": 0.12, "adsMoveMult": 0.9,
-		"projectile": {"kind": "projectile", "visual": "tknife", "speed": 58, "gravity": 7, "radius": 0.07, "life": 1.6},
+		"projectile": {"kind": "projectile", "visual": "tknife", "speed": 95, "gravity": 3.5, "radius": 0.07, "life": 1.2},
 		"spread": {"hip": 0.5, "ads": 0.0, "move": 0.3, "air": 0.6, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
 		"recoil": {"kind": "random", "pitch": 0.6, "pitchGrowth": 0, "pitchMax": 0.6, "yaw": 0.2, "yawGrowth": 0, "yawBias": 0},
 		"recoveryRate": 10, "recoveryDelay": 0.05, "adsRecoilMult": 0.8,
@@ -454,7 +454,7 @@ const MOVE := {
 ## Light: quick and fragile, movement tricks. Medium: tougher and slower, no Dash or Spring Hook, no grenades.
 const CLASSES := {
 	"light": {
-		"name": "Light", "health": 110.0, "speed": 1.1, "melee": "sword", "melees": ["sword"],
+		"name": "Light", "health": 110.0, "speed": 1.1, "melee": "sword", "melees": ["sword", "knife"],
 		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives"],
 		"abilities": ["dash", "grapple", "rewind"],
 		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"],
@@ -611,6 +611,11 @@ const GADGETS := {
 const MELEE := {
 	"sword": {"id": "sword", "name": "Toy Sword", "damage": 60.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.35, "knockback": 5.0, "color": "#c9d6e3"},
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
+	## Lights: click as fast as you like (no cooldown, 35 a slash). Hold aim to charge up to `charge` s, release for a
+	## quick stab: `front` / `back` damage at full charge (a short charge does `min` of it), the back counts when you
+	## are behind the target. The look is `Settings.knife` (Knife.KINDS: Flutterby is the default, the rest wait for skins).
+	"knife": {"id": "knife", "name": "Toy Knife", "damage": 35.0, "range": 2.3, "arcDeg": 70.0, "swing": 0.16, "cooldown": 0.0, "knockback": 1.5, "color": "#ffffff",
+		"stab": {"front": 80.0, "back": 150.0, "charge": 3.0, "min": 0.45, "range": 2.6, "arcDeg": 50.0, "cooldown": 0.5, "knockback": 3.0}},
 	## Heavies only: 60 a hit, 0.6 s swing, two hits break a wall
 	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 63.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
 	## 2.0 Beta 16, Mediums: the weakest hit (45) but hold aim to raise it and stop everything coming at your front.
