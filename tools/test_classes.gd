@@ -36,14 +36,14 @@ func _run() -> void:
 	var M: Dictionary = Cfg.CLASSES.medium
 	var H: Dictionary = Cfg.CLASSES.heavy
 	check(Cfg.CLASS_ORDER == ["light", "medium", "heavy"]
-		and L.guns == ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "starlightZapper", "zipPop"]
-		and M.guns == ["brickbreaker", "popcornPopper", "jackBlaster", "atm", "ranger", "repeater"]
-		and H.guns == ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot"]
+		and L.guns == ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "starlightZapper", "zipPop", "slipstream", "throwingKnives"]
+		and M.guns == ["brickbreaker", "popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike"]
+		and H.guns == ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger"]
 		and L.abilities == ["dash", "grapple", "rewind"] and M.abilities == ["shield", "cloak", "vortex", "burst"] and H.abilities == ["winch", "hide", "rush"]
 		and L.gadgets == ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"]
 		and M.gadgets == ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"]
 		and H.gadgets == ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"]
-		and L.melees == ["sword"] and M.melees == ["spear"] and H.melees == ["pickaxe"]
+		and L.melees == ["sword"] and M.melees == ["spear", "riotShield"] and H.melees == ["pickaxe"]
 		and L.health == 110.0 and M.health == 160.0 and H.health == 200.0 and L.speed == 1.1 and M.speed == 0.9 and H.speed == 0.8, "class_tables_match_spec")
 	check(not L.abilities.has("cloak") and not M.abilities.has("dash") and not M.abilities.has("grapple") and not M.gadgets.has("fragGrenade") and not L.gadgets.has("pyroGrenade") and not H.abilities.has("dash"), "classes_keep_their_own_tools")
 	var one := true

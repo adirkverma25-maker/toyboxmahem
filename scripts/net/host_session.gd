@@ -372,6 +372,8 @@ func drive(a: Actor, r: Dictionary) -> void:
 	a.melee_t = s.meleeT
 	a.melee_held = bool(s.get("mh", false))
 	a.melee_id = str(s.get("mk", ""))
+	# the host keeps the shield's own count: a broken shield stays down whatever the guest says
+	a.blocking = bool(s.get("blk", false)) and a.can_block(g.time)
 	if s.grapple != null:
 		var anchor := Snapshot.vec(s.grapple)
 		if a.grapple != null:

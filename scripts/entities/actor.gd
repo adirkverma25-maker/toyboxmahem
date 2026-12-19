@@ -112,6 +112,11 @@ var shots_hit := 0
 var headshots := 0
 ## extra run speed (the knife in Plant & Defuse)
 var speed_bonus := 1.0
+## Riot Shield (2.0 Beta 16): raised with aim; block_hp is what it had at block_at (it refills after a pause)
+var blocking := false
+var block_hp := 500.0
+var block_at := -99.0
+var block_broken_until := 0.0
 var assists := 0
 ## how much this toy has done for the mode's objective (Match scores it)
 var obj_score := 0.0
@@ -306,7 +311,7 @@ func has_buff(k: String, now: float) -> bool:
 
 func speed_mult(now: float) -> float:
 	# glitched (Glitch Jug): half speed until it wears off
-	return speed_bonus * (Cfg.PICKUPS.turboMult if has_buff("turbo", now) else 1.0) * (0.5 if glitched_until > now else 1.0)
+	return speed_bonus * (float(Cfg.MELEE.riotShield.block.move) if blocking else 1.0) * (Cfg.PICKUPS.turboMult if has_buff("turbo", now) else 1.0) * (0.5 if glitched_until > now else 1.0)
 
 
 ## Popped but still revivable: team modes only, until the respawn timer runs out.
@@ -491,6 +496,10 @@ func damage_in_last(seconds: float, now: float) -> float:
 
 func spawn(at: Vector3, y: float, now: float) -> void:
 	alive = true
+	blocking = false
+	block_hp = float(Cfg.MELEE.riotShield.block.hp)
+	block_at = -99.0
+	block_broken_until = 0.0
 	hand = 0
 	revive_t = 0
 	reviver = null
@@ -895,3 +904,26 @@ func dispose() -> void:
 		return
 	disposed = true
 	body.queue_free()
+
+
+## Riot Shield: what the shield can still soak at `now`.
+func block_left(now: float) -> float:
+	var b: Dictionary = Cfg.MELEE.riotShield.block
+	if now < block_broken_until:
+		return 0.0
+	var since := now - block_at - float(b.delay)
+	return clampf(block_hp + maxf(0.0, since) * float(b.regen), 0.0, float(b.hp))
+
+
+func block_hit(amount: float, now: float) -> void:
+	block_hp = block_left(now) - amount
+	block_at = now
+	if block_hp <= 0:
+		block_hp = 0.0
+		blocking = false
+		block_broken_until = now + float(Cfg.MELEE.riotShield.block.broken)
+
+
+## Can this toy put its Riot Shield up right now?
+func can_block(now: float) -> bool:
+	return alive and melee_held and hand == 0 and melee_def().id == "riotShield" and now >= block_broken_until and stunned_until <= now and hide_until <= now

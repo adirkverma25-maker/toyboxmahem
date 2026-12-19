@@ -58,7 +58,9 @@ const STUN := 44
 ## pings update (protocol 138)
 const ASSISTS := 45
 const OBJ := 46
-const LENGTH := 47
+## Riot Shield up (protocol 141)
+const BLOCK := 47
+const LENGTH := 48
 
 ## fields that blend smoothly between snapshots; everything else steps to the newer value
 const LERP := [X, Y, Z, PITCH, CROUCH, ADS, SPEED]
@@ -144,6 +146,7 @@ static func pack_actor(a: Actor, now: float) -> Array:
 	p[STUN] = _left(a.stunned_until, now)
 	p[ASSISTS] = a.assists
 	p[OBJ] = roundi(a.obj_score)
+	p[BLOCK] = _b(a.blocking)
 	p[RESPAWN] = NO_RESPAWN if a.respawn_at < 0 else r2(a.respawn_at - now)
 	p[REVIVE_T] = r2(a.revive_t)
 	p[TURBO] = _left(a.buffs.turbo, now)
@@ -233,6 +236,8 @@ static func unpack_status_into(p: Array, a: Actor, now: float) -> void:
 			a.stun_start = now
 		a.stunned_until = now + float(p[STUN]) if p[STUN] > 0 else 0.0
 	a.buffs.power = now + float(p[POWER]) if p[POWER] > 0 else 0.0
+	if p.size() > BLOCK:
+		a.blocking = bool(p[BLOCK])
 
 
 static func pack_match(m: Match, actors: Array, sites: Array) -> Dictionary:

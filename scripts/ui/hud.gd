@@ -1461,6 +1461,15 @@ class Overlay extends Control:
 			draw_arc(c, 22 * k, 0, TAU, 48, Color(0, 0, 0, 0.35), 4 * k, true)
 			draw_arc(c, 22 * k, -PI / 2, -PI / 2 + TAU * ws.reload_progress(), 48, UI.SUN, 4 * k, true)
 			_text("Reloading", c + Vector2(0, 46 * k + 18 * k), 18 * k, UI.SUN, true)
+		# Riot Shield: how much it can still soak (a ring under the crosshair), BROKEN while it's down
+		if alive and a.melee_held and a.hand == 0 and a.melee_def().id == "riotShield":
+			var left := a.block_left(now) / float(Cfg.MELEE.riotShield.block.hp)
+			var sc := Color("#9ecbff") if left > 0.3 else Color("#ff6b6b")
+			draw_arc(c, 30 * k, PI * 0.25, PI * 0.75, 32, Color(0, 0, 0, 0.35), 5 * k, true)
+			if left > 0:
+				draw_arc(c, 30 * k, PI * 0.75 - PI * 0.5 * left, PI * 0.75, 32, Color(sc, 1.0 if a.blocking else 0.6), 5 * k, true)
+			if now < a.block_broken_until:
+				_text("SHIELD BROKEN", c + Vector2(0, 62 * k), 16 * k, Color("#ff6b6b"), true)
 		# bow draw ring
 		if alive and ws and ws.drawing():
 			var ch := ws.charge_at(now)

@@ -1,0 +1,143 @@
+class_name ShieldTest
+## --screen=shieldtest [--shots=<dir>]: the Riot Shield (blocks from the front only, wears down, breaks, refills,
+## blasts get round it), the Slipstream's moving bonus, throwing knives and the Slugger's slug in flight.
+## Prints `[shield] N failures`. Saves nothing.
+
+static var fails := 0
+
+
+static func ok(cond: bool, what: String) -> void:
+	if not cond:
+		fails += 1
+	print("[shield] %s %s" % ["ok  " if cond else "FAIL", what])
+
+
+static func _wait(g: Node, secs: float) -> void:
+	var t0: float = g.time
+	while g.time - t0 < secs:
+		await g.get_tree().process_frame
+
+
+static func _fresh(a: Actor) -> void:
+	a.health = a.max_health
+	a.shield = 0
+	a.spawn_protect_until = 0
+
+
+static func run(g: Node, shots: String) -> void:
+	fails = 0
+	await g.get_tree().create_timer(1.0).timeout
+	g.start_match("normal", "training")
+	while g.match_.phase != "playing":
+		await g.get_tree().process_frame
+	var me: Actor = g.player.actor
+	var dummy: Actor = null
+	for o: Actor in g.actors:
+		if o != me:
+			dummy = o
+	for b: Bot in g.bots:
+		b.hold_still = true
+	g._respawn(me)
+	me.set_class("medium")
+	me.teleport(Vector3(0, 0.3, 10))
+	me.yaw = 0
+	me.pitch = 0
+	for i in 80:
+		dummy.teleport(Vector3(0, 0.3, 6))
+		dummy.spawn_protect_until = 0
+		await g.get_tree().process_frame
+	# --- the Riot Shield
+	me.melee_held = true
+	me.melee_id = "riotShield"
+	me.hand = 0
+	g.player._apply_hand()
+	ok(me.melee_def().id == "riotShield", "a Medium can hold the Riot Shield")
+	var aim: String = Binds.kb["aim"][0]
+	g.input._down[aim] = true
+	await _wait(g, 0.4)
+	ok(me.blocking, "holding aim raises it")
+	ok(me.speed_mult(g.time) < 0.75, "you move slower with it up")
+	_fresh(me)
+	var to_me := (me.pos - dummy.pos).normalized()
+	var front: Vector3 = me.pos + me.forward() * 0.4
+	g.combat.apply_damage(me, dummy, 40.0, false, front, "atm", to_me)
+	ok(is_equal_approx(me.health, me.max_health), "a shot from the front is blocked")
+	ok(me.block_left(g.time) < 470, "and wears the shield down (%.0f left)" % me.block_left(g.time))
+	g.combat.apply_damage(me, dummy, 40.0, false, me.chest_pos(), "atm", -to_me)
+	ok(me.health < me.max_health, "a shot in the back still hurts")
+	_fresh(me)
+	g.combat.apply_damage(me, dummy, 40.0, false, front, "fragGrenade", to_me)
+	ok(me.health < me.max_health, "a grenade blast gets round it")
+	_fresh(me)
+	for i in 12:
+		g.combat.apply_damage(me, dummy, 45.0, false, front, "atm", to_me)
+	ok(not me.blocking and g.time < me.block_broken_until, "500 damage breaks it")
+	await _wait(g, 0.3)
+	ok(not me.blocking, "it stays down while broken, even holding aim")
+	if shots != "":
+		await RenderingServer.frame_post_draw
+		g._shot(shots + "/shield_broken.png")
+	await _wait(g, float(Cfg.MELEE.riotShield.block.broken) + 0.3)
+	ok(me.blocking, "it comes back up after %.0f s" % float(Cfg.MELEE.riotShield.block.broken))
+	await _wait(g, 3.5)
+	ok(me.block_left(g.time) > 450, "and refills (%.0f)" % me.block_left(g.time))
+	if shots != "":
+		await RenderingServer.frame_post_draw
+		g._shot(shots + "/shield_up.png")
+	g.input._down.erase(aim)
+	await _wait(g, 0.3)
+	ok(not me.blocking, "letting go lowers it")
+	if shots != "":
+		await RenderingServer.frame_post_draw
+		g._shot(shots + "/shield_down.png")
+	var ready := me.melee_ready_at
+	g.input._pressed[Binds.kb["fire"][0]] = true
+	await _wait(g, 0.1)
+	ok(me.melee_ready_at > ready, "fire bashes with it")
+	_fresh(dummy)
+	for i in 40:
+		dummy.teleport(me.pos + Vector3(me.forward().x, 0, me.forward().z).normalized() * 1.6)
+		await g.get_tree().process_frame
+	var h0 := dummy.health
+	g.combat.melee(me)
+	ok(is_equal_approx(h0 - dummy.health, 45.0), "a bash does 45 (%.0f)" % (h0 - dummy.health))
+	me.melee_held = false
+	g.player._apply_hand()
+	me.blocking = false
+	# --- Slipstream: 40% more while airborne
+	for i in 40:
+		dummy.teleport(Vector3(0, 0.3, 6))
+		await g.get_tree().process_frame
+	me.pitch = 0
+	var ws := WeaponState.new("slipstream")
+	var dmg_at := func(grounded: bool) -> float:
+		_fresh(dummy)
+		me.grounded = grounded
+		var eye := me.eye_pos()
+		var d := (dummy.chest_pos() - eye).normalized()
+		var before := dummy.health
+		g.combat.fire(me, ws, eye, d, eye, 0.0, "full")
+		me.grounded = true
+		return before - dummy.health
+	var flat: float = dmg_at.call(true)
+	var air: float = dmg_at.call(false)
+	ok(flat > 0 and is_equal_approx(air, flat * 1.4), "Slipstream: %.0f on the ground, %.1f in the air" % [flat, air])
+	# --- throwing knives and the slug: real projectiles that land
+	for id in ["throwingKnives", "slugger"]:
+		_fresh(dummy)
+		var ks := WeaponState.new(id)
+		var eye := me.eye_pos()
+		var d := (dummy.chest_pos() + Vector3(0, 0.15, 0) - eye).normalized()
+		g.combat.fire(me, ks, eye, d, eye, 0.0, "full")
+		if shots != "":
+			await _wait(g, 0.03)
+			await RenderingServer.frame_post_draw
+			g._shot(shots + "/flight_%s.png" % id)
+		await _wait(g, 0.6)
+		var lost := dummy.max_health - dummy.health
+		var want: float = float(Cfg.WEAPONS[id].damage)
+		ok(lost >= want * 0.99 and lost <= want * Cfg.WEAPONS[id].headMult + 1, "%s hits for %.0f at %.0f m" % [id, lost, me.pos.distance_to(dummy.pos)])
+	var far: float = g.combat._falloff(Cfg.WEAPONS.slugger, 40.0)
+	ok(is_equal_approx(far, 0.3), "the slug only does 30%% past 35 m")
+	print("[shield] %d failures" % fails)
+	g.get_tree().quit()

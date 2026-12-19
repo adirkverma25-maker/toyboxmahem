@@ -414,6 +414,9 @@ func _autotest() -> void:
 	if screen == "showtest":
 		await ShowTest.run(self, shots)
 		return
+	if screen == "shieldtest":
+		await ShieldTest.run(self, shots)
+		return
 	if screen == "planttest":
 		await PlantTest.run(self, shots)
 		return
@@ -2289,7 +2292,7 @@ func _update_rigs(dt: float) -> void:
 		rig.rotation = Vector3(0, a.yaw + PI, 0)
 		rig.update(dt, b.anim_state(time) if b else Roster.actor_anim(a, time, remotes[a].reload if remotes.has(a) else 0.0), time)
 		rig.set_shimmer(a.is_protected(time) or a.hide_until > time, time)
-		rig.set_melee(a.melee_t, a.melee_def().id, a.melee_def().swing, a.melee_held)
+		rig.set_melee(a.melee_t, a.melee_def().id, a.melee_def().swing, a.melee_held, a.blocking)
 		# cloaked toys: teammates see a ghost, enemies barely a shimmer (a bit more up close)
 		var me: Actor = player.actor if player else null
 		var op := 0.0

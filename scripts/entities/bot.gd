@@ -1480,6 +1480,12 @@ func _aim(dt: float, now: float, moving: bool) -> void:
 func fire(now: float) -> int:
 	var a := actor
 	if a.melee_held and a.alive and not passive:
+		# Riot Shield: up while closing in on someone who can see us (or right after a hit), down to bash
+		var reach := float(a.melee_def().range) + 0.8
+		var close := target != null and target.pos.distance_to(a.pos) <= reach
+		a.blocking = a.can_block(now) and now >= a.melee_ready_at and not close and ((target != null and _target_visible) or now - a.last_damage_at < 0.8)
+		if a.blocking:
+			return 0
 		if _trigger_held and now >= _next_swing_at and now >= a.melee_ready_at:
 			# toys aren't perfect duellists: a pause between swings, and some swings go wide
 			var d := diff()

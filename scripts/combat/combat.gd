@@ -4,7 +4,7 @@ extends Node3D
 ## (port of src/combat/Combat.ts, solo/host path).
 ## Events: damage, kill, shot, explosion, hit (see Game for the payload keys).
 
-const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8, "harpoon": 24}
+const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8, "harpoon": 24, "bigslug": 24, "tknife": 40}
 const STUCK := 40
 const PAINT := ["#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#8338ec", "#ff8c42"]
 
@@ -74,6 +74,14 @@ var _pending := {}
 ## Suction-cup arrow, pointing down +Z (cup at the front).
 ## A barbed harpoon along +Z (tip forward, as projectiles fly): steel shaft, a broad head with two swept-back
 ## barbs, a line eye at the back.
+static func knife_geometry() -> Geo:
+	var g := GunKit.box(0.034, 0.008, 0.15, 0.002).transformed(Transform3D(Basis(), Vector3(0, 0, 0.05)))
+	g.merge(Geo.cone(0.017, 0.045, 4).transformed(Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, 0.145))))
+	g.merge(GunKit.box(0.024, 0.016, 0.09, 0.004).transformed(Transform3D(Basis(), Vector3(0, 0, -0.07))))
+	g.merge(Geo.torus(0.013, 0.004, 6, 12).transformed(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0, -0.125))))
+	return g
+
+
 static func harpoon_geometry() -> Geo:
 	var g := Geo.cylinder(0.018, 0.018, 0.85, 8).rotate_basis(Basis(Vector3.RIGHT, PI / 2))
 	g.merge(Geo.cone(0.045, 0.2, 8).rotate_basis(Basis(Vector3.RIGHT, PI / 2)).translate(0, 0, 0.52))
@@ -158,6 +166,10 @@ func _init(p: Phys, effects: Effects, aud, ev: Emitter, actor_list: Callable, lo
 		"mine": Geo.cylinder(0.2, 0.22, 0.09, 16).rotate_basis(Basis(Vector3.RIGHT, PI / 2)).to_mesh(white_std.call(0.4)),
 		"drill": Geo.cone(0.09, 0.5, 8).rotate_basis(Basis(Vector3.RIGHT, -PI / 2)).to_mesh(white_std.call(0.35)),
 		"harpoon": harpoon_geometry().to_mesh(white_std.call(0.3)),
+		# Slugger: a fat rounded slug with a warm glow so you can follow the drop
+		"bigslug": Geo.capsule(0.07, 0.2, 4, 10).rotate_basis(Basis(Vector3.RIGHT, PI / 2)).to_mesh(white_std.call(0.35, "#ffb347", 0.8)),
+		# a spinning throwing knife, tip +Z
+		"tknife": knife_geometry().to_mesh(white_std.call(0.25)),
 	}
 	for k in PROJ_POOL:
 		_mm[k] = _make_mm(meshes[k], PROJ_POOL[k], k != "bolt" and k != "bubble" and k != "slug" and k != "bullet")
@@ -229,6 +241,9 @@ func fire(shooter: Actor, ws: WeaponState, origin: Vector3, dir: Vector3, muzzle
 		auth = local_auth
 	var cfg := ws.cfg
 	var power: float = Cfg.PICKUPS.powerMult if shooter.has_buff("power", now) else 1.0
+	# Slipstream: hits harder while you're on the move (in the air, sliding or dashing)
+	if cfg.has("momentum") and (not shooter.grounded or shooter.sliding or shooter.dashing):
+		power *= float(cfg.momentum)
 	# bows: damage and arrow speed scale with how long the string was held
 	var charge := ws.last_charge if cfg.has("charge") else 1.0
 	shooter.shots_fired += int(cfg.pellets)
@@ -452,6 +467,7 @@ func _spawn_projectile(shooter: Actor, cfg: Dictionary, origin: Vector3, d: Vect
 	p.power = power * (pow(charge, cfg.charge.curve) if cfg.has("charge") else 1.0)
 	match spec.visual:
 		"arrow", "harpoon": p.color = cfg.colors.accent
+		"tknife": p.color = "#e8edf3"
 		"crayon": p.color = U.pick(PAINT)
 		"bubble": p.color = U.pick(["#e0aaff", "#9be7ff", "#ffc6ff", "#caffbf"])
 		_: p.color = cfg.colors.tracer
@@ -669,9 +685,13 @@ func update(dt: float) -> void:
 			"bubble": stretch = 1 + minf(0.4, sp * 0.004)
 			"bolt": stretch = 1 + minf(3, sp * 0.02)
 			"slug", "bullet": stretch = 1 + minf(6, sp * 0.02)
+			"bigslug": stretch = 1 + minf(1.0, sp * 0.006)
+			"tknife": stretch = 1.0
 			_: stretch = 1 + minf(1.2, sp * 0.008)
 		var sz := U.rand(0.9, 1.1) if p.visual == "bubble" else 1.0
 		var b := _face(vel / maxf(1e-4, sp)).scaled_local(Vector3(sz, sz, stretch * sz))
+		if p.visual == "tknife":
+			b = b * Basis(Vector3.RIGHT, (now - float(p.born)) * 28.0)
 		_write(buf, p.idx, Transform3D(b, (p.pos as Vector3) + (p.offset as Vector3)))
 		top[p.visual] = maxi(top.get(p.visual, 0), p.idx + 1)
 	for k in _dirty:
@@ -1459,6 +1479,21 @@ func melee(attacker: Actor, def := {}) -> Array:
 	return hits
 
 
+## Does a raised Riot Shield stop this hit? Front arc only; blasts, fire, burns and crushes go round it.
+func _blocks(target: Actor, attacker: Actor, point: Vector3, dir: Vector3, weapon: String) -> bool:
+	if Cfg.GADGETS.has(weapon) or weapon in ["burn", "fire", "collapse", "crush", "block", "winch"]:
+		return false
+	var from := attacker.pos - target.pos
+	if dir.length_squared() > 1e-6:
+		from = -dir
+	from.y = 0
+	if from.length_squared() < 1e-6:
+		return true
+	var arc: float = Cfg.MELEE.riotShield.block.arc
+	var f := target.forward()
+	return Vector3(f.x, 0, f.z).normalized().angle_to(from.normalized()) <= deg_to_rad(arc)
+
+
 ## Single authority for damage + eliminations.
 func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vector3, weapon: String, dir: Vector3) -> void:
 	if not target.alive or amount <= 0:
@@ -1473,6 +1508,14 @@ func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vec
 		return
 	if target.is_protected(now):
 		fx.hit_spark(point, "#bdeeff", true, false)
+		return
+	if target.blocking and attacker and attacker != target and weapon != "ironHide" and _blocks(target, attacker, point, dir, weapon):
+		# Riot Shield up and facing it: the shield soaks the hit
+		target.block_hit(amount, now)
+		fx.hit_spark(point, "#9ecbff", true, false)
+		if randf() < 0.6:
+			audio.impact("metal", point, 0.9)
+		events.emit("blocked", {"target": target, "attacker": attacker, "amount": amount})
 		return
 	if target.hide_until > now and attacker and attacker != target and weapon != "ironHide":
 		# Iron Hide: it all comes back at them

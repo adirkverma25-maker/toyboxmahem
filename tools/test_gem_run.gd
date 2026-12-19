@@ -23,7 +23,7 @@ func _ready() -> void:
 	m.reset(0)
 	m.phase = "playing"
 	check(Squad.mates_for("gemrun") == 2 and Roster.toy_cap("gemrun") == 12, "four squads of three")
-	check(Progress.owns("atm") and Progress.owns("zipPop"), "new starters are available")
+	check(Progress.owns("atm") and Progress.owns("plasti9") and Progress.owns("foamFury") and Progress.starters().size() == 3, "one free gun per class")
 	var atm: Dictionary = Cfg.WEAPONS.atm
 	var brick: Dictionary = Cfg.WEAPONS.brickbreaker
 	check(brick.damage > atm.damage and brick.magSize < atm.magSize and brick.rpm < atm.rpm, "distinct medium rifles")

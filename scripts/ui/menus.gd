@@ -2130,7 +2130,6 @@ func settings_screen(back_to: String) -> void:
 	check_row.call(g, "showFps", "Show frame rate")
 	g = group.call("Comfort")
 	check_row.call(g, "reducedMotion", "Reduced motion")
-	check_row.call(g, "classicBotNames", "Original toy names for bots (next match)")
 	check_row.call(g, "cameraShake", "Camera shake")
 	check_row.call(g, "enemyOutlines", "Outline enemy toys")
 	check_row.call(g, "damageNumbers", "Floating damage numbers")
@@ -2168,6 +2167,8 @@ func settings_screen(back_to: String) -> void:
 	ne.text_changed.connect(func(t: String): set_k.call("playerName", t.strip_edges() if t.strip_edges() != "" else "You"))
 	nh.add_child(ne)
 	g.add_child(nh)
+	g = group.call("Bots")
+	check_row.call(g, "classicBotNames", "Bot names: the original toy names (Rex Rampage, Brickette...) instead of random player names (from the next match)")
 	v.add_child(grid)
 	v.add_child(_actions([UI.btn("Reset to defaults", "ghost", true, func():
 		Settings.reset()

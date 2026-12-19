@@ -157,7 +157,7 @@ const WEAPONS := {
 	"jackBlaster": {
 		"id": "jackBlaster", "name": "JACK-IN-THE-BLASTER", "category": "Marksman toy shotgun", "slotHint": 1,
 		"blurb": "A crank-powered jack-in-the-box that fires a tight 6-pellet choke. Reaches way further than a normal shotgun.",
-		"damage": 15, "headMult": 1.3, "pellets": 6, "magSize": 6, "reserve": 30, "rpm": 105, "auto": false,
+		"damage": 17, "headMult": 1.3, "pellets": 6, "magSize": 6, "reserve": 30, "rpm": 105, "auto": false,
 		"reloadTime": 2.4, "effectiveRange": 26, "falloffEnd": 55, "minDamageMult": 0.45,
 		"adsZoom": 1.5, "adsTime": 0.22, "adsMoveMult": 0.7,
 		"projectile": {"kind": "hitscan", "tracer": "pellet"},
@@ -315,6 +315,72 @@ const WEAPONS := {
 		## up close (within range m) a hit sets the target burning: dmg every interval s, ticks times
 		"burn": {"dmg": 6.0, "ticks": 6, "interval": 0.5, "range": 7.0},
 	},
+	## 2.0 Beta 16 (Medium): a plain semi-auto marksman rifle. 12 rounds, capped at 90 RPM (three shots every two
+	## seconds however fast you click). 45 a hit, 72 to the head.
+	"pike": {
+		"id": "pike", "name": "PIKE", "category": "Semi-auto marksman rifle", "slotHint": 1,
+		"blurb": "Simple and steady. Twelve rounds, three shots every two seconds, 45 a hit and 72 to the head. Holds its damage a long way out.",
+		"damage": 45, "headMult": 1.6, "pellets": 1, "magSize": 12, "reserve": 60, "rpm": 90, "auto": false,
+		"reloadTime": 2.2, "effectiveRange": 45, "falloffEnd": 90, "minDamageMult": 0.75,
+		"adsZoom": 1.5, "adsTime": 0.2, "adsMoveMult": 0.7,
+		"projectile": {"kind": "hitscan", "tracer": "heavy"},
+		"spread": {"hip": 1.6, "ads": 0.05, "move": 1.2, "air": 3.0, "bloomPerShot": 0.4, "bloomMax": 1.2, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 1.8, "pitchGrowth": 0, "pitchMax": 1.8, "yaw": 0.35, "yawGrowth": 0, "yawBias": 0.05},
+		"recoveryRate": 8, "recoveryDelay": 0.1, "adsRecoilMult": 0.75,
+		"kick": {"back": 0.09, "up": 0.07, "roll": 0.02, "shake": 0.1},
+		"colors": {"main": "#2a9d8f", "accent": "#e9c46a", "glow": "#f4e3a1", "tracer": "#ffe9a8"},
+		"casing": "rifle", "botRange": [8, 45],
+	},
+	## 2.0 Beta 16 (Heavy): one big slug a shot. It drops, it's fat (easy to land up close), and like a shotgun it
+	## hits hardest close in: 120 inside 8 m, falling to 36 by 35 m. Shells go in one at a time.
+	"slugger": {
+		"id": "slugger", "name": "SLUGGER", "category": "Slug shotgun", "slotHint": 1,
+		"blurb": "One fat slug a shot, no pellets. 120 up close, less the farther it flies, and it drops at range. Six shells, loaded one at a time.",
+		"damage": 120, "headMult": 1.3, "pellets": 1, "magSize": 6, "reserve": 30, "rpm": 60, "auto": false,
+		"reloadTime": 3.0, "reloadPerShell": 0.42, "shellOpen": 0.25, "shellClose": 0.35,
+		"effectiveRange": 8, "falloffEnd": 35, "minDamageMult": 0.3,
+		"adsZoom": 1.2, "adsTime": 0.18, "adsMoveMult": 0.8,
+		"projectile": {"kind": "projectile", "visual": "bigslug", "speed": 120, "gravity": 9, "radius": 0.2, "life": 1.4},
+		"spread": {"hip": 0.9, "ads": 0.25, "move": 0.6, "air": 1.8, "bloomPerShot": 0.4, "bloomMax": 1.2, "bloomDecay": 4},
+		"recoil": {"kind": "random", "pitch": 3.4, "pitchGrowth": 0, "pitchMax": 3.4, "yaw": 0.6, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 8, "recoveryDelay": 0.08, "adsRecoilMult": 0.85,
+		"kick": {"back": 0.16, "up": 0.13, "roll": 0.05, "shake": 0.2},
+		"colors": {"main": "#3d405b", "accent": "#f2cc8f", "glow": "#ffe1a8", "tracer": "#ffcf7a"},
+		"casing": "shell", "botRange": [0, 14],
+	},
+	## 2.0 Beta 16 (Light): built for the way Lights move. 22 a shot normally, x1.4 while you're in the air,
+	## sliding or dashing.
+	"slipstream": {
+		"id": "slipstream", "name": "SLIPSTREAM", "category": "Momentum SMG", "slotHint": 1,
+		"blurb": "A light SMG that rewards moving. 22 a shot, but 40% more while you're airborne, sliding or dashing. 24 rounds, quick reload.",
+		"damage": 22, "headMult": 1.5, "pellets": 1, "magSize": 24, "reserve": 168, "rpm": 720, "auto": true,
+		"reloadTime": 1.4, "effectiveRange": 16, "falloffEnd": 38, "minDamageMult": 0.55,
+		"adsZoom": 1.15, "adsTime": 0.13, "adsMoveMult": 0.9,
+		"momentum": 1.4,
+		"projectile": {"kind": "hitscan", "tracer": "buzz"},
+		"spread": {"hip": 1.4, "ads": 0.6, "move": 0.3, "air": 0.4, "bloomPerShot": 0.14, "bloomMax": 2.4, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 0.14, "pitchGrowth": 0.012, "pitchMax": 0.5, "yaw": 0.07, "yawGrowth": 0.012, "yawBias": 0},
+		"recoveryRate": 9, "recoveryDelay": 0.1, "adsRecoilMult": 0.85,
+		"kick": {"back": 0.025, "up": 0.012, "roll": 0.035, "shake": 0.03},
+		"colors": {"main": "#00b4d8", "accent": "#ff5d8f", "glow": "#9ef0ff", "tracer": "#7fe8ff"},
+		"casing": "pistol", "botRange": [0, 18],
+	},
+	## 2.0 Beta 16 (Light): throwing knives. A real flying knife with a little drop; 55 a hit, 110 to the head
+	## (a headshot pops a Light).
+	"throwingKnives": {
+		"id": "throwingKnives", "name": "THROWING KNIVES", "category": "Thrown blades", "slotHint": 1,
+		"blurb": "Five knives on the belt, thrown as fast as you can click. 55 a hit, 110 to the head. They fly true but drop a little at range.",
+		"damage": 55, "headMult": 2.0, "pellets": 1, "magSize": 5, "reserve": 30, "rpm": 150, "auto": false,
+		"reloadTime": 1.3, "effectiveRange": 25, "falloffEnd": 50, "minDamageMult": 0.8,
+		"adsZoom": 1.25, "adsTime": 0.12, "adsMoveMult": 0.9,
+		"projectile": {"kind": "projectile", "visual": "tknife", "speed": 58, "gravity": 7, "radius": 0.07, "life": 1.6},
+		"spread": {"hip": 0.5, "ads": 0.0, "move": 0.3, "air": 0.6, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 0.6, "pitchGrowth": 0, "pitchMax": 0.6, "yaw": 0.2, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 10, "recoveryDelay": 0.05, "adsRecoilMult": 0.8,
+		"kick": {"back": 0.05, "up": 0.03, "roll": 0.08, "shake": 0.04},
+		"colors": {"main": "#dfe6ee", "accent": "#ff5d8f", "glow": "#ffffff", "tracer": "#ffffff"},
+		"botRange": [0, 26],
+	},
 }
 
 ## Scopes. style: none (gun's own sights), reticle (small optic + lit reticle), overlay (full scope picture),
@@ -354,6 +420,10 @@ const WEAPON_SCOPES := {
 	"ranger": ["iron", "dot", "ring"],
 	"repeater": ["iron", "dot", "ring", "x2", "x4"],
 	"harpoon": ["iron", "dot", "ring"],
+	"pike": ["iron", "dot", "ring", "x2", "x4"],
+	"slugger": ["iron", "dot"],
+	"slipstream": ["iron", "dot", "ring"],
+	"throwingKnives": ["iron", "dot"],
 }
 
 ## Every weapon draws its own reticle shape inside whatever scope is fitted.
@@ -361,11 +431,13 @@ const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "zipPop": "circleDot", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
 	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
+	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
 	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm", "zipPop",
+	"pike", "slugger", "slipstream", "throwingKnives",
 ]
 
 const MOVE := {
@@ -398,20 +470,20 @@ const MOVE := {
 const CLASSES := {
 	"light": {
 		"name": "Light", "health": 110.0, "speed": 1.1, "melee": "sword", "melees": ["sword"],
-		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "starlightZapper", "zipPop"],
+		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "starlightZapper", "zipPop", "slipstream", "throwingKnives"],
 		"abilities": ["dash", "grapple", "rewind"],
 		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"],
 	},
 	"medium": {
-		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear"],
-		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "atm", "ranger", "repeater"],
+		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield"],
+		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike"],
 		"abilities": ["shield", "cloak", "vortex", "burst"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"],
 	},
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
-		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot"],
+		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger"],
 		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"],
 	},
@@ -556,6 +628,11 @@ const MELEE := {
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
 	## Heavies only: 60 a hit, 0.6 s swing, two hits break a wall
 	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 63.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
+	## 2.0 Beta 16, Mediums: the weakest hit (45) but hold aim to raise it and stop everything coming at your front.
+	## block: hp it soaks before it buckles for `broken` s, regen per s after `delay` s, `arc` deg either side,
+	## `move` = speed while it's up
+	"riotShield": {"id": "riotShield", "name": "Riot Shield", "damage": 45.0, "range": 2.6, "arcDeg": 80.0, "swing": 0.55, "knockback": 9.0, "color": "#9ecbff",
+		"block": {"hp": 500.0, "regen": 150.0, "delay": 1.2, "broken": 3.0, "arc": 75.0, "move": 0.7}},
 }
 
 

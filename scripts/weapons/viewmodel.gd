@@ -37,6 +37,10 @@ var melee_kind := ""
 var melee_t := 0.0
 var melee_len := 0.5
 var melee_hold := false
+## Riot Shield raised (and how much of it is left, 0..1)
+var blocking := false
+var block_frac := 1.0
+var _block_k := 0.0
 ## a gadget held instead of the weapon ("" = none)
 var item_node := Node3D.new()
 var item_kind := ""
@@ -184,7 +188,7 @@ func _ensure_melee(kind: String) -> void:
 	for c in melee_node.get_children():
 		c.queue_free()
 	var m := MeleeModel.build(kind, true)
-	m.scale = Vector3.ONE * (0.85 if kind == "spear" else 1.0)
+	m.scale = Vector3.ONE * (0.85 if kind == "spear" else 0.55 if kind == "riotShield" else 1.0)
 	melee_node.add_child(m)
 	melee_kind = kind
 
@@ -561,6 +565,10 @@ func _update_melee(dt: float) -> float:
 		k = 1 - melee_t / melee_len
 	melee_node.visible = true
 	var pz := MeleeModel.pose(melee_kind, k)
+	_block_k = U.damp(_block_k, 1.0 if blocking and melee_kind == "riotShield" else 0.0, 14.0, dt)
+	if _block_k > 0.001:
+		var bp := MeleeModel.block_pose()
+		pz = Transform3D(Basis(Quaternion(pz.basis).slerp(Quaternion(bp.basis), _block_k)), pz.origin.lerp(bp.origin, _block_k))
 	var bob := sin(time * 2.0) * 0.006 if melee_t <= 0 else 0.0
 	melee_node.transform = Transform3D(pz.basis, pz.origin + Vector3(sway_x, bob + sway_y, 0))
 	if melee_hold:

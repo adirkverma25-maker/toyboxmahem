@@ -1,5 +1,6 @@
 class_name MeleeModel
-## The toy melee weapons (Cfg.MELEE): a plastic sword for Lights, a plastic spear for Mediums.
+## The toy melee weapons (Cfg.MELEE): a plastic sword for Lights, a plastic spear or a Riot Shield for Mediums,
+## a pickaxe for Heavies. The shield is built facing -Z (its face looks along the arm) with the handle at the origin.
 ## Built pointing down -Z with the grip at the origin. Swings are keyframed: wind-up, strike, follow-through,
 ## recover. `pose` is first person (view space), `arm_dir` drives a toy's right arm in third person.
 
@@ -26,11 +27,23 @@ const VIEW_KEYS := {
 		[0.62, Vector3(0.02, 0.0, -0.05), Vector3(0.08, -0.15, -0.9)],  # hold
 		[1.0, Vector3(0.12, -0.05, -0.1), Vector3(0.2, -0.24, -0.35)],
 	],
+	"riotShield": [
+		[0.0, Vector3(0.05, -0.75, 0.05), Vector3(0.34, -0.3, -0.5)],
+		[0.25, Vector3(0.05, -0.35, 0.0), Vector3(0.26, -0.27, -0.36)],  # drawn back
+		[0.45, Vector3(0.0, 0.0, 0.0), Vector3(0.04, -0.22, -0.78)],  # bash: face first, straight out
+		[0.6, Vector3(0.0, 0.0, 0.0), Vector3(0.04, -0.23, -0.74)],
+		[1.0, Vector3(0.05, -0.75, 0.05), Vector3(0.34, -0.3, -0.5)],
+	],
 }
+## first person with the shield raised to block
+const BLOCK_VIEW := [Vector3(0.0, 0.06, 0.0), Vector3(0.02, -0.21, -0.5)]
+## third person with the shield raised: the arm across the chest
+const BLOCK_ARM := [Vector3(-0.25, 0.15, 1), -1.2]
 ## third-person keyframes: [time, arm direction in torso space (+Z forward), forearm bend]
 const ARM_KEYS := {
 	"sword": [[0.0, Vector3(-0.1, -0.2, 1), -0.2], [0.22, Vector3(0.6, 0.9, -0.1), -1.2], [0.5, Vector3(-0.8, -0.3, 0.9), -0.1], [0.66, Vector3(-0.9, -0.5, 0.6), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.2]],
 	"pickaxe": [[0.0, Vector3(-0.1, -0.2, 1), -0.3], [0.3, Vector3(0.1, 1.0, 0.2), -1.2], [0.55, Vector3(-0.1, -0.6, 0.8), -0.1], [0.7, Vector3(-0.1, -0.6, 0.8), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.3]],
+	"riotShield": [[0.0, Vector3(-0.15, -0.45, 1), -0.6], [0.25, Vector3(0.1, -0.2, 0.4), -1.3], [0.45, Vector3(-0.1, 0.0, 1), -0.2], [0.6, Vector3(-0.1, 0.0, 1), -0.2], [1.0, Vector3(-0.15, -0.45, 1), -0.6]],
 	"spear": [[0.0, Vector3(-0.1, -0.1, 1), -0.4], [0.3, Vector3(0.1, 0.1, 0.4), -1.3], [0.48, Vector3(-0.05, 0.05, 1), 0.0], [0.62, Vector3(-0.05, 0.05, 1), 0.0], [1.0, Vector3(-0.1, -0.1, 1), -0.4]],
 }
 
@@ -49,6 +62,28 @@ static func build(kind: String, with_hand := false) -> Node3D:
 		root.add_child(Geo.rounded_box(0.05, 0.06, 0.07, 2, 0.01).mesh_instance(steel, Vector3(0, 0, -0.53), Basis(), false))
 		root.add_child(Geo.cone(0.03, 0.22, 6).mesh_instance(steel, Vector3(0, 0.13, -0.55), Basis(Vector3.RIGHT, 0.25), false))
 		root.add_child(Geo.rounded_box(0.06, 0.12, 0.02, 2, 0.006).mesh_instance(steel, Vector3(0, -0.09, -0.54), Basis(), false))
+	elif kind == "riotShield":
+		# a toy riot shield: a rounded clear-blue panel with a see-through window, a sun-yellow rim and a
+		# POLICE-style stripe that just says TOYS, a strap and handle behind it
+		var panel := StandardMaterial3D.new()
+		panel.albedo_color = Color(0.55, 0.75, 1.0, 0.55)
+		panel.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		panel.roughness = 0.15
+		panel.metallic_specular = 0.8
+		panel.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var rim := Mats.plastic("#ffd23f", {"rough": 0.35})
+		var dark := Mats.plastic("#1d2433", {"rough": 0.5})
+		var stripe := Mats.plastic("#1d4e89", {"rough": 0.4})
+		root.add_child(Geo.rounded_box(0.5, 0.76, 0.025, 3, 0.06).mesh_instance(panel, Vector3(0, 0.08, -0.06), Basis(), false))
+		for y in [0.46, -0.3]:
+			root.add_child(Geo.rounded_box(0.52, 0.035, 0.035, 2, 0.012).mesh_instance(rim, Vector3(0, y, -0.06), Basis(), false))
+		for x in [-0.255, 0.255]:
+			root.add_child(Geo.rounded_box(0.035, 0.79, 0.035, 2, 0.012).mesh_instance(rim, Vector3(x, 0.08, -0.06), Basis(), false))
+		root.add_child(Geo.rounded_box(0.5, 0.09, 0.03, 2, 0.01).mesh_instance(stripe, Vector3(0, -0.1, -0.062), Basis(), false))
+		for i in 4:
+			root.add_child(Geo.rounded_box(0.06, 0.05, 0.034, 2, 0.008).mesh_instance(rim, Vector3(-0.15 + i * 0.1, -0.1, -0.064), Basis(), false))
+		root.add_child(Geo.rounded_box(0.05, 0.16, 0.05, 2, 0.015).mesh_instance(dark, Vector3(0, 0.0, -0.02), Basis(), false))
+		root.add_child(Geo.rounded_box(0.3, 0.05, 0.03, 2, 0.01).mesh_instance(dark, Vector3(0, 0.15, -0.03), Basis(), false))
 	elif kind == "spear":
 		var shaft := Mats.plastic("#b5793c", {"rough": 0.55})
 		var tip := Mats.plastic("#dfe7ef", {"rough": 0.25, "clearcoat": 0.6})
@@ -92,6 +127,11 @@ static func pose(kind: String, k: float) -> Transform3D:
 	var qa := Quaternion(U.euler(e[0][1].x, e[0][1].y, e[0][1].z))
 	var qb := Quaternion(U.euler(e[1][1].x, e[1][1].y, e[1][1].z))
 	return Transform3D(Basis(qa.slerp(qb, e[2])), (e[0][2] as Vector3).lerp(e[1][2], e[2]))
+
+
+## First-person block pose.
+static func block_pose() -> Transform3D:
+	return Transform3D(Basis(U.euler(BLOCK_VIEW[0].x, BLOCK_VIEW[0].y, BLOCK_VIEW[0].z)), BLOCK_VIEW[1])
 
 
 ## Third person: [right-arm direction (torso space), forearm bend] at swing progress k.

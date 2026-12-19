@@ -289,6 +289,8 @@ func update(dt: float, now: float, carrying := false) -> void:
 	# reload, unless it shares a button with revive and a downed teammate is right here
 	var reload_pressed := input.act_pressed("reload") and not (interact_prompt != "" and input.act("revive"))
 	# your one weapon: a blaster, or (if you picked it) your class's melee weapon: fire swings it
+	if not a.alive or not a.melee_held or a.hand != 0:
+		a.blocking = false
 	if a.alive and a.hand == 1:
 		# gadget in hand: aimed while fire is held, thrown / placed on release
 		a.ads = 0
@@ -299,9 +301,15 @@ func update(dt: float, now: float, carrying := false) -> void:
 				denied = {"key": a.gadget, "at": now}
 	elif a.alive and knife_out:
 		a.ads = 0
+		a.blocking = false
 	elif a.alive and a.melee_held:
 		a.ads = 0
-		if input.act_pressed("fire") and a.stunned_until <= now and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
+		# Riot Shield: hold aim to raise it (no swinging while it's up)
+		var was_blocking := a.blocking
+		a.blocking = input.act("aim") and a.can_block(now) and now >= a.melee_ready_at
+		if a.blocking and not was_blocking:
+			audio.weapon_switch()
+		if not a.blocking and input.act_pressed("fire") and a.stunned_until <= now and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
 			vm.melee(a.melee_def().id, a.melee_def().swing)
 			add_trauma(0.1)
 	elif a.alive and ws:
@@ -566,6 +574,8 @@ func update_camera(dt: float, _now: float) -> void:
 
 
 func update_viewmodel(dt: float, now: float) -> void:
+	vm.blocking = actor.blocking
+	vm.block_frac = actor.block_left(now) / float(Cfg.MELEE.riotShield.block.hp)
 	var a := actor
 	vm.visible = a.alive
 	if not a.alive:

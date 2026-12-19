@@ -7,7 +7,9 @@ signal changed
 
 ## What each weapon costs to unlock. 0 = starter (always owned).
 const WEAPON_PRICES := {
-	"atm": 0, "zipPop": 0, "foamFury": 0, "jackBlaster": 0, "plasti9": 0,
+	## one free gun per class (2.0 Beta 16): Plasti-9, ATM, Foam Fury
+	"plasti9": 0, "atm": 0, "foamFury": 0,
+	"zipPop": 300, "jackBlaster": 400,
 	"bubbleBlaster": 300, "rapidRascal": 300,
 	"brickbreaker": 600, "starlightZapper": 600,
 	"crayonCannon": 800,
@@ -20,7 +22,10 @@ const WEAPON_PRICES := {
 	"ranger": 1200,
 	"harpoon": 1100,
 	"repeater": 1400,
+	"pike": 1300, "slugger": 1200, "slipstream": 1100, "throwingKnives": 1000,
 }
+## guns that used to be free starters (taken back once by `_load` unless a claimed playstyle gave them)
+const OLD_STARTERS := ["zipPop", "jackBlaster"]
 ## Everything else in the shop, keyed "melee:<id>", "ability:<id>", "gadget:<id>" or "scope:<id>".
 const MELEE_PRICE := 500
 const ABILITY_PRICE := 400
@@ -92,10 +97,22 @@ func _load() -> void:
 				owned[str(id)] = true
 		if s.get("started") is Dictionary:
 			started = s.started
+		if not s.get("oneStarter", false):
+			# 2.0 Beta 16: one free gun per class. The old free extras go back in the shop, unless they came
+			# with the free starting playstyle you picked
+			var kept := {}
+			for c in started:
+				for st in Loadout.PLAYSTYLES.get(c, []):
+					if st.id == started[c]:
+						kept[st.gun] = true
+			for id in OLD_STARTERS:
+				if not kept.has(id):
+					owned.erase(id)
+			_save()
 
 
 func _save() -> void:
-	Store.set_json(_key(), {"coins": coins, "owned": owned.keys(), "earnedTotal": earned_total, "started": started})
+	Store.set_json(_key(), {"coins": coins, "owned": owned.keys(), "earnedTotal": earned_total, "started": started, "oneStarter": true})
 
 
 ## The key a thing is saved under: blasters by their id, melee weapons as "melee:<id>".

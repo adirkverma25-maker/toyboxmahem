@@ -143,7 +143,7 @@ func _repaint(map: Dictionary) -> void:
 
 # ---- melee weapon (third person): in hand for melee fighters, the arm swings it
 ## t = seconds left on the swing, kind = sword / spear, swing = full swing length, held = it's their weapon
-func set_melee(t: float, kind := "sword", swing := 0.5, held := false) -> void:
+func set_melee(t: float, kind := "sword", swing := 0.5, held := false, blocking := false) -> void:
 	if t <= 0 and not held:
 		if _melee:
 			_melee.visible = false
@@ -164,8 +164,10 @@ func set_melee(t: float, kind := "sword", swing := 0.5, held := false) -> void:
 	for c in weapon_socket.get_children():
 		if c != _melee:
 			(c as Node3D).visible = false
-	if t > 0:
-		var pose := MeleeModel.arm_dir(kind, 1 - t / maxf(swing, 0.01))
+	if t > 0 or kind == "riotShield":
+		var pose := MeleeModel.arm_dir(kind, 1 - t / maxf(swing, 0.01)) if t > 0 else MeleeModel.arm_dir(kind, 0.0)
+		if kind == "riotShield" and blocking and t <= 0:
+			pose = [MeleeModel.BLOCK_ARM[0].normalized(), MeleeModel.BLOCK_ARM[1]]
 		arm_r.basis = _from_down(pose[0])
 		fore_r.rotation = Vector3(pose[1], 0, 0)
 
