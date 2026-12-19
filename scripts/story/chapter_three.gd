@@ -7,7 +7,7 @@ const SCRAP := "Market postbox — “Dear Doorbell, thank you for remembering m
 const SCENES := [["Special delivery", "Bolt|Good news. I've got a tracking number.", "Panic|What is it?", "Bolt|It's on the outside."],
 		["Open here", "Bolt|I asked them to knock if they had a name.", "Panic|Who's the one at the bottom?", "Bolt|Somebody right up against my ear the whole trip. She made me promise I'd spell it right.", "You|Encore."]]
 const BEATS := [
-	{"at": Vector3(0, 20, 0), "kit": ["light", "zipPop", "grapple", "", ""], "steps": [["shot", "Cut the parcel ribbon", Vector3(2, 2, -6), 4, "Bolt|Chase the hook!"],
+	{"at": Vector3(0, 20, 0), "kit": ["light", "slipstream", "grapple", "", ""], "steps": [["shot", "Cut the parcel ribbon", Vector3(2, 2, -6), 4, "Bolt|Chase the hook!"],
 		["zip", "Ride to town hall", Vector3(0, 1, 0), 1, "Radio|Turn left at the pigeon."],
 		["zip", "Cross to the department store", Vector3(0, 1, 0), 1, "Panic|That’s me."]], "set": "NIGHT MAIL"},
 	{"at": Vector3(20, 17, 0), "kit": ["light", "rapidRascal", "grapple", "", ""], "steps": [["grapple", "Hook the high sign", Vector3(0, 1, -7), 1, "Bolt|Over here!"],

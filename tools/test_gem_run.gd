@@ -95,11 +95,11 @@ func _ready() -> void:
 	m.set_mode("tdm")
 	m.reset(0)
 	check(m.gem == null and m.team_scores.size() == 2, "switch modes cleanly")
-	for id in ["atm", "zipPop", "brickbreaker"]:
+	for id in ["atm", "pike", "brickbreaker"]:
 		var ws := WeaponState.new(id)
 		var model := WeaponModel.build(id)
 		check(model.parts.has("mag") and model.parts.has("charge"), id + " animated parts")
-		check(ws.pull_trigger(1, true, true, false) == 1 and ws.start_reload(), id + " fire and reload")
+		check(ws.pull_trigger(1, true, true, false) >= 1 and ws.start_reload(), id + " fire and reload")
 		ws.update(4, 5)
 		check(ws.mag == ws.cfg.magSize, id + " full")
 		model.free()

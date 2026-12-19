@@ -575,10 +575,6 @@ func _b_thunderspring() -> void:
 	_finalize(Vector3(0, 0.035, -0.88), Vector3(0, -0.1, 0.085), Vector3(0, -0.06, -0.4), Vector3(0, -0.13, 0.05))
 
 
-func _b_zipPop() -> void:
-	_b_rapidRascal(true)
-
-
 func _b_rapidRascal(compact := false) -> void:
 	# compact SMG: boxy polymer receiver, toy-green panels, pink tip and baseplate, wire stock
 	var k := GunKit.new()
@@ -1488,14 +1484,14 @@ static func throwing_knife(k: GunKit, node: Node3D, at := Vector3.ZERO, rot := V
 
 
 func _b_throwingKnives() -> void:
-	# three knives fanned in the fingers, a pink-wrapped grip each with a ring pommel
+	# three knives fanned in the fingers, a pink-wrapped grip each with a ring pommel. k1 (the middle one) is the
+	# one that gets thrown; k0 / k2 show how many are left
 	var k := GunKit.new()
 	for i in 3:
-		var a := (i - 1) * 0.22
-		throwing_knife(k, self, Vector3((i - 1) * 0.02, 0.01 * absf(i - 1), -0.04), Vector3(0, a, 0))
-	var fan := Node3D.new()
-	add_child(fan)
-	parts.knife = fan
+		var node := Node3D.new()
+		add_child(node)
+		parts["k%d" % i] = node
+		throwing_knife(k, node, Vector3((i - 1) * 0.02, 0.01 * absf(i - 1), -0.04), Vector3(0, (i - 1) * 0.22, 0))
 	k.bake()
 	real = false
 	_finalize(Vector3(0, 0.0, -0.22), Vector3(0, -0.02, 0.06), Vector3(0, -0.06, 0.04), Vector3(0, -0.04, 0))

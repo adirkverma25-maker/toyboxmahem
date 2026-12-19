@@ -324,7 +324,7 @@ func on_fire(id: String, ads: bool, reduced: bool) -> void:
 	kick_rot[1] += cfg.kick.up * 32 * k * mot
 	kick_roll[1] += U.rand(-1, 1) * cfg.kick.roll * 30 * mot
 	flash_t = 0.045
-	flash.visible = true
+	flash.visible = id != "throwingKnives"  # a thrown knife has no muzzle flash
 	var s := U.rand(0.8, 1.25) * (1.6 if id == "crayonCannon" or id == "bubbleBlaster" or id == "sizzler" else (0.8 if id == "rapidRascal" else 1.0))
 	flash.basis = Basis(Vector3.BACK, randf() * PI).scaled_local(Vector3.ONE * s)
 	flash_mat.albedo_color = U.col(cfg.colors.glow)
@@ -485,6 +485,10 @@ func update(dt: float, c: Dictionary) -> void:
 		hpos.y += draw * 0.02
 		if draw > 0.98:
 			hpos.x += sin(time * 31) * 0.0012  # straining at full draw
+	if current_id == "throwingKnives" and ws:
+		var tp := _throw_pose(ws, c.now, c.reducedMotion)
+		hpos += tp[0]
+		hrot += tp[1]
 	holder.transform = Transform3D(U.euler(hrot.x, hrot.y, hrot.z).scaled_local(Vector3.ONE * 0.43), hpos)
 	# cloak: ghostly see-through arms and gun
 	if c.cloaked != cloak_on:
@@ -524,6 +528,32 @@ func update(dt: float, c: Dictionary) -> void:
 		m.update_ammo_indicator(ws.mag / ws.cfg.magSize, ws.mag)
 	if m.revolver:
 		_twirl(dt, m)
+
+
+## Throwing knives: wind the hand back past the ear, snap it forward and let the middle knife go, then thumb
+## the next one up from the fan. The side knives show how many are left. Returns [position offset, rotation offset].
+func _throw_pose(ws: WeaponState, now: float, reduced: bool) -> Array:
+	var t := now - ws.last_shot
+	var p := current.parts
+	var wind := 0.0
+	var snap := 0.0
+	if t >= 0 and t < 0.42:
+		wind = U.smoothstep(0.0, 0.07, t) * (1 - U.smoothstep(0.07, 0.13, t))
+		snap = U.smoothstep(0.07, 0.14, t) * (1 - U.smoothstep(0.18, 0.42, t))
+	var m := 0.5 if reduced else 1.0
+	var dpos := (Vector3(0.05, 0.09, 0.1) * wind + Vector3(-0.07, 0.03, -0.17) * snap) * m
+	var drot := (Vector3(1.0, -0.15, 0.25) * wind + Vector3(-0.75, 0.2, -0.35) * snap) * m
+	# the thrown knife is gone from t = 0.12 until the next one comes up at about 0.3 s
+	var gone := ws.mag <= 0 or (t >= 0.11 and t < 0.3)
+	(p.k1 as Node3D).visible = not gone
+	if t >= 0.3 and t < 0.42:
+		var up := U.smoothstep(0.3, 0.42, t)
+		(p.k1 as Node3D).position = Vector3(0, -0.06 * (1 - up), 0.05 * (1 - up))
+	else:
+		(p.k1 as Node3D).position = Vector3.ZERO
+	(p.k0 as Node3D).visible = ws.mag >= 2 or ws.reloading
+	(p.k2 as Node3D).visible = ws.mag >= 3 or ws.reloading
+	return [dpos, drot]
 
 
 ## Hold a gadget ("gadget:<id>") instead of the weapon; "" = none.

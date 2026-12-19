@@ -65,11 +65,11 @@ Choose one weapon, one ability and two gadgets in **Loadout**. Switch with **1**
 
 | Class | HP | Weapons | Abilities |
 |---|---|---|---|
-| Light | 110 | Zip Pop, Starlight Zapper, Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Plasti-9, Tumbleweed, Toy Sword | Wind-Up Dash, Spring Hook, Rewind |
-| Medium | 160 | ATM, Brickbreaker, Popcorn Popper, Jack-in-the-Blaster, Ranger, Repeater, Toy Spear | Mesh Shield, Cloak, Gravity Vortex, Bounce Burst |
-| Heavy | 200 | Pebble Pinger, Foam Fury, Walloper, Crayon Cannon, Sizzler, Harpooner, Toy Pickaxe | Winch Claw, Iron Hide, Wrecking Rush |
+| Light | 110 | Plasti-9, Slipstream, Throwing Knives, Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Tumbleweed, Toy Sword | Wind-Up Dash, Spring Hook, Rewind |
+| Medium | 160 | ATM, Pike, Starlight Zapper, Brickbreaker, Popcorn Popper, Jack-in-the-Blaster, Ranger, Repeater, Harpooner, Toy Spear, Riot Shield | Mesh Shield, Cloak, Gravity Vortex, Bounce Burst |
+| Heavy | 200 | Foam Fury, Slugger, Pebble Pinger, Walloper, Crayon Cannon, Sizzler, Toy Pickaxe | Winch Claw, Iron Hide, Wrecking Rush |
 
-Zip Pop and ATM are free starters. The ATM delivers 19 damage per hit at 600 RPM with 30 rounds. Brickbreaker hits harder at 28 damage, with 420 RPM and 18 rounds. Players who already unlocked Starlight Zapper or Pebble Pinger keep them in their new classes.
+Each class starts with one free gun: Plasti-9 (Light), ATM (Medium) and Foam Fury (Heavy). Everything else is bought with coins, and buying a playstyle unlocks its gun, ability and both gadgets. The **Riot Shield** (Medium melee) only does 45 a bash, but hold right click to raise it and block shots from the front.
 
 **Toy Pickaxe** (the Heavy's melee weapon): 60 a hit, breaks a wall in two hits.
 

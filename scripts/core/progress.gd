@@ -9,7 +9,7 @@ signal changed
 const WEAPON_PRICES := {
 	## one free gun per class (2.0 Beta 16): Plasti-9, ATM, Foam Fury
 	"plasti9": 0, "atm": 0, "foamFury": 0,
-	"zipPop": 300, "jackBlaster": 400,
+	"jackBlaster": 400,
 	"bubbleBlaster": 300, "rapidRascal": 300,
 	"brickbreaker": 600, "starlightZapper": 600,
 	"crayonCannon": 800,
@@ -25,7 +25,7 @@ const WEAPON_PRICES := {
 	"pike": 1300, "slugger": 1200, "slipstream": 1100, "throwingKnives": 1000,
 }
 ## guns that used to be free starters (taken back once by `_load` unless a claimed playstyle gave them)
-const OLD_STARTERS := ["zipPop", "jackBlaster"]
+const OLD_STARTERS := ["jackBlaster"]
 ## Everything else in the shop, keyed "melee:<id>", "ability:<id>", "gadget:<id>" or "scope:<id>".
 const MELEE_PRICE := 500
 const ABILITY_PRICE := 400

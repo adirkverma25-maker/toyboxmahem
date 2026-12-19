@@ -166,7 +166,7 @@ Crane down the projector beam to Panic's paw on the sound lever. The trolley cat
 **Panic** — What is it?
 **Bolt** — It's on the outside.
 
-**Play 3-A · Stay with the red hook.** Light. Ride the first two rooftop ziplines. **Zip Pop** clears the tiny ribbon targets between short rides. **Spring Hook** recovers the missing third landing. Break the fragile cluster of spinning ticket stubs on roof four with **Rapid Rascal** before they clog the pulley. If the carton gets away, the market carousel carries it around for another pass.
+**Play 3-A · Stay with the red hook.** Light. Ride the first two rooftop ziplines. **Slipstream** clears the tiny ribbon targets between short rides. **Spring Hook** recovers the missing third landing. Break the fragile cluster of spinning ticket stubs on roof four with **Rapid Rascal** before they clog the pulley. If the carton gets away, the market carousel carries it around for another pass.
 
 **Public channel** — **Window voices** — Left! Our left! The one with the pigeon!
 **Private channel** — **Bolt** — Left at the pigeon. I can hear it complaining.
@@ -216,7 +216,7 @@ Turn the camera upside down inside the carton. As the lid opens, roll upright wi
 **You** — You moved the crane.
 **Encore** — You could have missed.
 
-**Play 4-C · Boss — The Counterweight.** A brass ram on the water wheel stamps the bridge on every fourth beat. Take **Iron Hide** through the first unavoidable spray of foam pellets and ring its heavy bell with **Walloper** in the brief quiet. On the next rotation a small toy jockey keeps restarting the wheel. Change to **Harpooner** to reel the jockey off its saddle. A **Glitch Mine** interrupts its return dash. The ram feints on three, then stamps on five. Cross on the fifth rebound, ride an empty bucket and pull the brake. After a miss, the bucket dips back to the last bank.
+**Play 4-C · Boss — The Counterweight.** A brass ram on the water wheel stamps the bridge on every fourth beat. Take **Iron Hide** through the first unavoidable spray of foam pellets and ring its heavy bell with **Walloper** in the brief quiet. On the next rotation a small toy jockey keeps restarting the wheel. Switch to a Medium kit and the **Harpooner** to reel the jockey off its saddle. An **Explosive Mine** interrupts its return dash. The ram feints on three, then stamps on five. Cross on the fifth rebound, ride an empty bucket and pull the brake. After a miss, the bucket dips back to the last bank.
 
 **Bolt** — One, two, three…
 **Panic** — Wait for it.

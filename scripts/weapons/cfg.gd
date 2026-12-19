@@ -51,20 +51,6 @@ const WEAPONS := {
 		"colors": {"main": "#1d1d1f", "accent": "#ff7335", "glow": "#ff3b30", "tracer": "#ffd54a"},
 		"casing": "rifle", "botRange": [5, 35],
 	},
-	"zipPop": {
-		"id": "zipPop", "name": "ZIP POP", "category": "Auto toy pistol", "slotHint": 1,
-		"blurb": "A pocket automatic that reaches out: 19 a shot with a long, steady range, a 30-round magazine and a one-second refill.",
-		"damage": 19, "headMult": 1.5, "pellets": 1, "magSize": 30, "reserve": 210, "rpm": 840, "auto": true,
-		"reloadTime": 1.0, "effectiveRange": 32, "falloffEnd": 80, "minDamageMult": 0.7,
-		"adsZoom": 1.2, "adsTime": 0.15, "adsMoveMult": 0.85,
-		"projectile": {"kind": "hitscan", "tracer": "buzz"},
-		"spread": {"hip": 1.0, "ads": 0.4, "move": 0.5, "air": 2, "bloomPerShot": 0.16, "bloomMax": 2.6, "bloomDecay": 4.5},
-		"recoil": {"kind": "random", "pitch": 0.12, "pitchGrowth": 0.014, "pitchMax": 0.42, "yaw": 0.05, "yawGrowth": 0.012, "yawBias": 0},
-		"recoveryRate": 9, "recoveryDelay": 0.1, "adsRecoilMult": 0.85,
-		"kick": {"back": 0.025, "up": 0.012, "roll": 0.03, "shake": 0.03},
-		"colors": {"main": "#ad64ff", "accent": "#70ffda", "glow": "#9dffcb", "tracer": "#ff8ae6"},
-		"casing": "pistol", "botRange": [0, 28],
-	},
 	"brickbreaker": {
 		"id": "brickbreaker", "name": "BRICKBREAKER", "category": "Heavy toy assault rifle", "slotHint": 1,
 		"blurb": "Heavy brick rifle. 28 damage a hit, 18 rounds at 420 RPM.",
@@ -315,12 +301,12 @@ const WEAPONS := {
 		## up close (within range m) a hit sets the target burning: dmg every interval s, ticks times
 		"burn": {"dmg": 6.0, "ticks": 6, "interval": 0.5, "range": 7.0},
 	},
-	## 2.0 Beta 16 (Medium): a plain semi-auto marksman rifle. 12 rounds, capped at 90 RPM (three shots every two
-	## seconds however fast you click). 45 a hit, 72 to the head.
+	## 2.0 Beta 16 (Medium): a plain marksman rifle. 12 rounds; hold the trigger and it fires at a steady 90 RPM
+	## (three shots every two seconds). 50 a hit, 80 to the head.
 	"pike": {
-		"id": "pike", "name": "PIKE", "category": "Semi-auto marksman rifle", "slotHint": 1,
-		"blurb": "Simple and steady. Twelve rounds, three shots every two seconds, 45 a hit and 72 to the head. Holds its damage a long way out.",
-		"damage": 45, "headMult": 1.6, "pellets": 1, "magSize": 12, "reserve": 60, "rpm": 90, "auto": false,
+		"id": "pike", "name": "PIKE", "category": "Marksman rifle", "slotHint": 1,
+		"blurb": "Simple and steady. Hold the trigger for a stable 90 RPM: three shots every two seconds, 50 a hit and 80 to the head. Twelve rounds, and it holds its damage a long way out.",
+		"damage": 50, "headMult": 1.6, "pellets": 1, "magSize": 12, "reserve": 60, "rpm": 90, "auto": true,
 		"reloadTime": 2.2, "effectiveRange": 45, "falloffEnd": 90, "minDamageMult": 0.75,
 		"adsZoom": 1.5, "adsTime": 0.2, "adsMoveMult": 0.7,
 		"projectile": {"kind": "hitscan", "tracer": "heavy"},
@@ -403,7 +389,6 @@ const WEAPON_SCOPES := {
 	"plasti9": ["iron", "dot"],
 	"foamFury": ["iron", "dot", "ring", "x2"],
 	"atm": ["iron", "dot", "ring", "x2"],
-	"zipPop": ["iron", "dot"],
 	"brickbreaker": ["iron", "dot", "ring", "x2", "x4"],
 	"bubbleBlaster": ["iron", "dot"],
 	"thunderspring": ["spring", "x2", "x4", "x8", "dot", "ring"],
@@ -428,7 +413,7 @@ const WEAPON_SCOPES := {
 
 ## Every weapon draws its own reticle shape inside whatever scope is fitted.
 const RETICLES := {
-	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "zipPop": "circleDot", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
+	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
 	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
 	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot",
@@ -436,7 +421,7 @@ const RETICLES := {
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
-	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm", "zipPop",
+	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm",
 	"pike", "slugger", "slipstream", "throwingKnives",
 ]
 
@@ -470,20 +455,20 @@ const MOVE := {
 const CLASSES := {
 	"light": {
 		"name": "Light", "health": 110.0, "speed": 1.1, "melee": "sword", "melees": ["sword"],
-		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "starlightZapper", "zipPop", "slipstream", "throwingKnives"],
+		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives"],
 		"abilities": ["dash", "grapple", "rewind"],
 		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"],
 	},
 	"medium": {
 		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield"],
-		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike"],
+		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper", "harpoon"],
 		"abilities": ["shield", "cloak", "vortex", "burst"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"],
 	},
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
-		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger"],
+		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "slingshot", "slugger"],
 		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"],
 	},

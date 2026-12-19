@@ -36,9 +36,9 @@ func _run() -> void:
 	var M: Dictionary = Cfg.CLASSES.medium
 	var H: Dictionary = Cfg.CLASSES.heavy
 	check(Cfg.CLASS_ORDER == ["light", "medium", "heavy"]
-		and L.guns == ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "starlightZapper", "zipPop", "slipstream", "throwingKnives"]
-		and M.guns == ["brickbreaker", "popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike"]
-		and H.guns == ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger"]
+		and L.guns == ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives"]
+		and M.guns == ["brickbreaker", "popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper", "harpoon"]
+		and H.guns == ["foamFury", "walloper", "crayonCannon", "sizzler", "slingshot", "slugger"]
 		and L.abilities == ["dash", "grapple", "rewind"] and M.abilities == ["shield", "cloak", "vortex", "burst"] and H.abilities == ["winch", "hide", "rush"]
 		and L.gadgets == ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"]
 		and M.gadgets == ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"]
@@ -53,7 +53,7 @@ func _run() -> void:
 		if Cfg.GADGETS[g].get("ability", false):
 			continue  # thrown by an ability, not carried
 		one = one and int(L.gadgets.has(g)) + int(M.gadgets.has(g)) + int(H.gadgets.has(g)) == 1
-	check(one and Cfg.class_of_gun("walloper") == "heavy" and Cfg.class_of_gun("foamFury") == "heavy" and Cfg.class_of_gun("starlightZapper") == "light" and Cfg.class_of_gun("plasti9") == "light" and Cfg.class_of_gun("pickaxe") == "heavy", "every_gun_and_gadget_in_exactly_one_class")
+	check(one and Cfg.class_of_gun("walloper") == "heavy" and Cfg.class_of_gun("foamFury") == "heavy" and Cfg.class_of_gun("starlightZapper") == "medium" and Cfg.class_of_gun("harpoon") == "medium" and Cfg.class_of_gun("plasti9") == "light" and Cfg.class_of_gun("pickaxe") == "heavy", "every_gun_and_gadget_in_exactly_one_class")
 	# 1.12 save: a Medium with the Walloper and a Pyro Mine, a Light with Foam Fury and a Pyro Grenade
 	var keep_l := str(Settings.get_v("loadouts"))
 	var keep_c := str(Settings.get_v("class"))
@@ -76,7 +76,7 @@ func _run() -> void:
 	var trick: Dictionary = Loadout.PLAYSTYLES.heavy[0]
 	var got := Loadout.claim_start("heavy", trick)
 	check(got and Progress.owns("walloper") and Loadout.missing(trick).is_empty() and Loadout.gun("heavy") == "walloper" and Loadout.abilities("heavy")[0] == "rush" and Loadout.gadget_pair("heavy") == ["melter", "stickyBomb"] and Loadout.cls() == "light", "free_starting_playstyle_unlocks_and_equips")
-	check(not Loadout.claim_start("heavy", Loadout.PLAYSTYLES.heavy[2]) and not Progress.owns("harpoon") and Loadout.free_start("medium"), "one_free_playstyle_per_class")
+	check(not Loadout.claim_start("heavy", Loadout.PLAYSTYLES.heavy[2]) and not Progress.owns("slugger") and Loadout.free_start("medium"), "one_free_playstyle_per_class")
 	Progress.owned = keep_owned
 	Progress.started = keep_started
 	Progress._save()
