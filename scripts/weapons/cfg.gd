@@ -461,14 +461,14 @@ const CLASSES := {
 	},
 	"medium": {
 		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield"],
-		"guns": ["brickbreaker", "popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper", "harpoon"],
+		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper"],
 		"abilities": ["shield", "cloak", "vortex", "burst"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"],
 	},
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
-		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "slingshot", "slugger"],
+		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "brickbreaker", "slingshot", "slugger"],
 		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"],
 	},

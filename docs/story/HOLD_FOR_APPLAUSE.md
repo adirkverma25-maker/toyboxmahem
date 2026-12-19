@@ -82,7 +82,7 @@ Low shot down the rail. The carton rolls away with Bolt's hand still printing a 
 **You** — Where do they get the bricks?
 **Panic** — I don't think you're going to like the answer.
 
-**Play 1-A · Take the desk.** Medium with **ATM**, **Mesh Shield** and **Turret**. Keep the score wheel turning with a steady stream of hits while Panic climbs. The shield buys her passage across the exposed ruler bridge. Give the turret the second lane when clockwork ushers try to reset the wheel. Three lit numerals stay latched independently. Inside the desk, swap to **Brickbreaker**. The stiff prize drawer has a force gauge that springs back between hits. One heavy hit clears its notch and drops a ladder to Panic.
+**Play 1-A · Take the desk.** Medium with **ATM**, **Mesh Shield** and **Turret**. Keep the score wheel turning with a steady stream of hits while Panic climbs. The shield buys her passage across the exposed ruler bridge. Give the turret the second lane when clockwork ushers try to reset the wheel. Three lit numerals stay latched independently. Inside the desk, swap to a Heavy kit with **Brickbreaker**. The stiff prize drawer has a force gauge that springs back between hits. One heavy hit clears its notch and drops a ladder to Panic.
 
 **Panic** — Hold it on eight. Eight's got two holes. I can fit through either.
 **Encore** — CONTESTANTS MUST REMAIN IN VIEW.
@@ -216,7 +216,7 @@ Turn the camera upside down inside the carton. As the lid opens, roll upright wi
 **You** — You moved the crane.
 **Encore** — You could have missed.
 
-**Play 4-C · Boss — The Counterweight.** A brass ram on the water wheel stamps the bridge on every fourth beat. Take **Iron Hide** through the first unavoidable spray of foam pellets and ring its heavy bell with **Walloper** in the brief quiet. On the next rotation a small toy jockey keeps restarting the wheel. Switch to a Medium kit and the **Harpooner** to reel the jockey off its saddle. An **Explosive Mine** interrupts its return dash. The ram feints on three, then stamps on five. Cross on the fifth rebound, ride an empty bucket and pull the brake. After a miss, the bucket dips back to the last bank.
+**Play 4-C · Boss — The Counterweight.** A brass ram on the water wheel stamps the bridge on every fourth beat. Take **Iron Hide** through the first unavoidable spray of foam pellets and ring its heavy bell with **Walloper** in the brief quiet. On the next rotation a small toy jockey keeps restarting the wheel. Change to **Harpooner** to reel the jockey off its saddle. A **Glitch Mine** interrupts its return dash. The ram feints on three, then stamps on five. Cross on the fifth rebound, ride an empty bucket and pull the brake. After a miss, the bucket dips back to the last bank.
 
 **Bolt** — One, two, three…
 **Panic** — Wait for it.

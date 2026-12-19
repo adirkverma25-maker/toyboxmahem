@@ -17,7 +17,7 @@ const BEATS := [
 		["walk", "Cross the fallen toll house", Vector3(0, 1, -7), 1, "You|You moved the crane."]], "set": "TOLL HOUSE"},
 	{"at": Vector3(15, 14, 4), "kit": ["heavy", "walloper", "hide", "", ""], "steps": [["hide", "Reflect the first spray", Vector3(0, 1, 1), 1, "Bolt|One, two, three…"],
 		["shot", "Strike the heavy bell", Vector3(0, 2, -6), 1, "Panic|Wait for it."]], "boss": "ram", "set": "THE COUNTERWEIGHT"},
-	{"at": Vector3(15, 14, 4), "kit": ["medium", "harpoon", "shield", "explosiveMine", ""], "steps": [["shot", "Reel the jockey off the wheel", Vector3(2, 2, -6), 1, "You|Five!"],
-		["explosiveMine", "Stop the return dash", Vector3(-3, 1, -2), 1, "Bolt|That bought us a turn."]], "boss": "ram", "set": "RETURN STROKE"},
+	{"at": Vector3(15, 14, 4), "kit": ["heavy", "harpoon", "hide", "glitchMine", ""], "steps": [["shot", "Reel the jockey off the wheel", Vector3(2, 2, -6), 1, "You|Five!"],
+		["glitchMine", "Stop the return dash", Vector3(-3, 1, -2), 1, "Bolt|That bought us a turn."]], "boss": "ram", "set": "RETURN STROKE"},
 	{"at": Vector3(15, 14, 4), "kit": ["heavy", "foamFury", "hide", "", ""], "steps": [["walk", "Pull the brake after the feint", Vector3(0, 1, -6), 1, "Panic|Look through the axle."]], "boss": "ram", "set": "BRAKE HALL"},
 ]

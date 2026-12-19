@@ -220,7 +220,7 @@ const PLAYSTYLES := {
 	"heavy": [
 		{"id": "breacher", "name": "Breacher", "blurb": "Every wall is a door.", "gun": "walloper", "ability": "rush", "gadgets": ["melter", "stickyBomb"]},
 		{"id": "fortress", "name": "Fortress", "blurb": "Stand your ground.", "gun": "foamFury", "ability": "hide", "gadgets": ["barricade", "remoteCharge"]},
-		{"id": "hunter", "name": "Hunter", "blurb": "Drag them in, finish them off.", "gun": "slugger", "ability": "winch", "gadgets": ["pyroMine", "glitchMine"]},
+		{"id": "hunter", "name": "Hunter", "blurb": "Drag them in, finish them off.", "gun": "harpoon", "ability": "winch", "gadgets": ["pyroMine", "glitchMine"]},
 	],
 }
 

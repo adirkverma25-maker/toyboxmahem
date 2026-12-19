@@ -15,7 +15,7 @@ const BEATS := [
 		["turret", "Guard the reset lane with a turret", Vector3(3, 1, -2), 1, "Encore|CONTESTANTS MUST REMAIN IN VIEW."],
 		["defend", "Hold the desk against the ushers", Vector3(0, 1, -3), 2, "Princess Panic|Which one of us?"]
 	]},
-	{"at": Vector3(14, 14, -20), "kit": ["medium", "brickbreaker", "shield", "", ""], "steps": [
+	{"at": Vector3(14, 14, -20), "kit": ["heavy", "brickbreaker", "hide", "", ""], "steps": [
 		["shot", "Break the heavy drawer latch", Vector3(0, 1.5, -6), 1, "Princess Panic|The ladder’s down. Bring the long stick!"],
 		["walk", "Climb into the score housing", Vector3(0, 1, -6), 1, "You|I can hear them in the walls."]
 	]},
