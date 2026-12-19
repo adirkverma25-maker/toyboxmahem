@@ -301,6 +301,22 @@ const WEAPONS := {
 		## up close (within range m) a hit sets the target burning: dmg every interval s, ticks times
 		"burn": {"dmg": 6.0, "ticks": 6, "interval": 0.5, "range": 7.0},
 	},
+	## 2.0 Beta 16.6 (Medium): the most basic gun there is. Semi-automatic, 120 RPM (one shot every half second),
+	## 45 a hit, 12 rounds. A click a little early is kept and fires the moment the gun is ready.
+	"pike": {
+		"id": "pike", "name": "PIKE", "category": "Semi-auto rifle", "slotHint": 1,
+		"blurb": "The simplest rifle there is. One shot per click, steady at 120 RPM, 45 a hit. Twelve rounds, nothing fancy.",
+		"damage": 45, "headMult": 1.5, "pellets": 1, "magSize": 12, "reserve": 60, "rpm": 120, "auto": false,
+		"reloadTime": 2.2, "effectiveRange": 45, "falloffEnd": 90, "minDamageMult": 0.75,
+		"adsZoom": 1.5, "adsTime": 0.2, "adsMoveMult": 0.7,
+		"projectile": {"kind": "hitscan", "tracer": "heavy"},
+		"spread": {"hip": 1.6, "ads": 0.05, "move": 1.2, "air": 3.0, "bloomPerShot": 0.4, "bloomMax": 1.2, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 1.8, "pitchGrowth": 0, "pitchMax": 1.8, "yaw": 0.35, "yawGrowth": 0, "yawBias": 0.05},
+		"recoveryRate": 8, "recoveryDelay": 0.1, "adsRecoilMult": 0.75,
+		"kick": {"back": 0.09, "up": 0.07, "roll": 0.02, "shake": 0.1},
+		"colors": {"main": "#2a9d8f", "accent": "#e9c46a", "glow": "#f4e3a1", "tracer": "#ffe9a8"},
+		"casing": "rifle", "botRange": [8, 45],
+	},
 	## 2.0 Beta 16 (Heavy): one big slug a shot. It drops, it's fat (easy to land up close), and like a shotgun it
 	## hits hardest close in: 120 inside 8 m, falling to 36 by 35 m. Shells go in one at a time.
 	"slugger": {
@@ -389,6 +405,7 @@ const WEAPON_SCOPES := {
 	"ranger": ["iron", "dot", "ring"],
 	"repeater": ["iron", "dot", "ring", "x2", "x4"],
 	"harpoon": ["iron", "dot", "ring"],
+	"pike": ["iron", "dot", "ring", "x2", "x4"],
 	"slugger": ["iron", "dot"],
 	"slipstream": ["iron", "dot", "ring"],
 	"throwingKnives": ["iron", "dot"],
@@ -399,13 +416,13 @@ const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
 	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
-	"slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot",
+	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
 	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm",
-	"slugger", "slipstream", "throwingKnives",
+	"pike", "slugger", "slipstream", "throwingKnives",
 ]
 
 const MOVE := {
@@ -444,7 +461,7 @@ const CLASSES := {
 	},
 	"medium": {
 		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield"],
-		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "starlightZapper"],
+		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper"],
 		"abilities": ["shield", "cloak", "vortex", "burst"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"],
 	},

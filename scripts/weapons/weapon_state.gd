@@ -17,6 +17,7 @@ const RELOAD_BEATS := {
 	"popcornPopper": [[0.12, "out"], [0.3, "drop"], [0.52, "in"], [0.8, "charge"]],
 	"walloper": [[0.12, "out"], [0.3, "drop"], [0.5, "in"], [0.82, "charge"]],
 	"tumbleweed": [[0.13, "out"], [0.31, "drop"], [0.53, "in"], [0.8, "charge"]],
+	"pike": [[0.14, "out"], [0.32, "drop"], [0.54, "in"], [0.82, "charge"]],
 	"slipstream": [[0.12, "out"], [0.3, "drop"], [0.52, "in"], [0.8, "charge"]],
 	"throwingKnives": [[0.2, "out"], [0.6, "in"], [0.9, "charge"]],
 }
@@ -33,6 +34,9 @@ var _beat_idx := 0
 var next_fire := 0.0
 var shot_index := 0
 var last_shot := -10.0
+## semi-auto: a click up to BUFFER s before the gun is ready is kept and fires the moment it is
+var _queued_until := -1.0
+const BUFFER := 0.2
 var bloom := 0.0
 var recoil_pitch := 0.0
 var recoil_yaw := 0.0
@@ -181,6 +185,11 @@ func pull_trigger(now: float, pressed: bool, held: bool, infinite: bool) -> int:
 	if cfg.has("burst"):
 		return _pull_burst(now, held, infinite)
 	var wants := held if cfg.auto else pressed
+	if not cfg.auto:
+		if pressed and now < next_fire and next_fire - now <= BUFFER:
+			_queued_until = next_fire + 0.02
+		elif not pressed and now >= next_fire and now <= _queued_until:
+			wants = true
 	if not wants:
 		return 0
 	if lockout:
@@ -213,6 +222,7 @@ func pull_trigger(now: float, pressed: bool, held: bool, infinite: bool) -> int:
 		mag = 0
 		lockout = true
 	if shots > 0:
+		_queued_until = -1.0
 		if now - last_shot > maxf(0.28, interval() * 2.2):
 			shot_index = 0
 		last_shot = now
