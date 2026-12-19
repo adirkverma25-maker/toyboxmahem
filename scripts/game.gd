@@ -307,7 +307,7 @@ func _autotest() -> void:
 		elif a.begins_with("--screen="):
 			screen = a.trim_prefix("--screen=")
 	# automated test runs ignore the real keyboard, mouse and controller (someone using the PC would steer the toy)
-	if m != "" or (screen != "" and screen not in ["padtest", "play", "loadout", "settings", "controls", "login", "main", "resume", "achievements", "career", "account", "pause", "credits", "squad"] and not screen.begins_with("loadout") and not screen.begins_with("play:")):
+	if m != "" or (screen != "" and screen not in ["padtest", "play", "loadout", "settings", "controls", "login", "main", "resume", "achievements", "career", "account", "pause", "credits", "squad", "legacy"] and not screen.begins_with("loadout") and not screen.begins_with("play:")):
 		Engine.set_meta("dev_noinput", true)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--online="):
@@ -780,6 +780,14 @@ func _autotest() -> void:
 			"pause": menus.pause()
 			"credits": menus.credits()
 			"squad": menus.squad_mate(0)
+			"legacy":
+				if Legacy.open() == "embedded":
+					menus.legacy_screen()
+					await get_tree().create_timer(8.0).timeout
+					print("[legacy] embedded: ", Legacy.pid > 0)
+					await get_tree().create_timer(6.0).timeout
+					Legacy.close()
+					await get_tree().create_timer(2.0).timeout
 			"lobby":
 				host_room("SHOT1", "ffa", 4)
 				menus.connecting("Opening a room")
@@ -1290,6 +1298,7 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 		a.headshots = 0
 		a.assists = 0
 		a.obj_score = 0.0
+		a.pop_score = 0.0
 		a.damagers = {}
 		a.shots_fired = 0
 		a.shots_hit = 0
@@ -1790,6 +1799,7 @@ func _end_match() -> void:
 	var reward: Dictionary = Progress.award({
 		"kills": pl.kills, "headshots": pl.headshots, "revives": pl.revives, "bestStreak": pl.best_streak, "won": won,
 		"place": 0 if match_.teams() else match_.standings(actors).find(pl) + 1, "difficulty": difficulty,
+		"objective": maxf(0.0, pl.obj_score - (pl.pop_score if guest == null else (100.0 * pl.kills + 50.0 * pl.assists if match_.mode.id in ["ffa", "tdm", "duo"] else 0.0))),
 	})
 	if won:
 		st.wins += 1

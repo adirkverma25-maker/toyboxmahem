@@ -120,6 +120,8 @@ var block_broken_until := 0.0
 var assists := 0
 ## how much this toy has done for the mode's objective (Match scores it)
 var obj_score := 0.0
+## the part of obj_score that came from pops and assists (those already pay coins as pops)
+var pop_score := 0.0
 ## who has hurt this toy this life: Actor -> [damage, time of the last hit] (assists)
 var damagers := {}
 ## -1 = no team (free-for-all), 0 = Sunrise, 1 = Moonbeam, 2 = Clover

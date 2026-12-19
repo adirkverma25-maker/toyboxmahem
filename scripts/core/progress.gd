@@ -187,6 +187,10 @@ func award(r: Dictionary) -> Dictionary:
 	var k: int = r.kills
 	if k:
 		lines.append(["%d pop%s" % [k, "" if k == 1 else "s"], k * REWARDS.perPop])
+	# objective points (zone time, plants, vault, carries...) pay like pops: 100 points = one pop
+	var obj := int(floor(float(r.get("objective", 0.0)) / 100.0))
+	if obj > 0:
+		lines.append(["%d objective point%s" % [obj * 100, "s" if obj != 1 else ""], obj * REWARDS.perPop])
 	if r.headshots:
 		lines.append(["%d headshot pop%s" % [r.headshots, "" if r.headshots == 1 else "s"], r.headshots * REWARDS.perHeadshot])
 	if r.revives:

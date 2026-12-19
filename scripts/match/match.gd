@@ -121,8 +121,10 @@ func on_kill(killer, victim: Actor, assisters: Array = []) -> bool:
 	if mode.id in ["ffa", "tdm", "duo"]:
 		if killer and killer != victim and (killer.team < 0 or killer.team != victim.team):
 			killer.obj_score += 100
+			killer.pop_score += 100
 		for o: Actor in assisters:
 			o.obj_score += 50
+			o.pop_score += 50
 	if (mode.id == "tdm" or mode.id == "duo") and killer and killer != victim and killer.team >= 0 and killer.team != victim.team:
 		team_scores[killer.team] += 1
 		return true

@@ -56,13 +56,16 @@ static func run(g: Node, shots: String) -> void:
 	g.input._down[aim] = true
 	await _wait(g, 0.4)
 	ok(me.blocking, "holding aim raises it")
-	ok(me.speed_mult(g.time) < 0.75, "you move slower with it up")
+	ok(me.speed_mult(g.time) < 0.9 and me.speed_mult(g.time) > 0.8, "you move a little slower with it up")
 	_fresh(me)
 	var to_me := (me.pos - dummy.pos).normalized()
 	var front: Vector3 = me.pos + me.forward() * 0.4
 	g.combat.apply_damage(me, dummy, 40.0, false, front, "atm", to_me)
 	ok(is_equal_approx(me.health, me.max_health), "a shot from the front is blocked")
 	ok(me.block_left(g.time) < 470, "and wears the shield down (%.0f left)" % me.block_left(g.time))
+	var foe_hp: float = dummy.health
+	g.combat.apply_damage(me, dummy, 40.0, false, front, "atm", to_me)
+	ok(dummy.health < foe_hp, "and half the shot bounces back at the shooter (%.0f)" % (foe_hp - dummy.health))
 	g.combat.apply_damage(me, dummy, 40.0, false, me.chest_pos(), "atm", -to_me)
 	ok(me.health < me.max_health, "a shot in the back still hurts")
 	_fresh(me)

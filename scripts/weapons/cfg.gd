@@ -600,7 +600,7 @@ const MELEE := {
 	## block: hp it soaks before it buckles for `broken` s, regen per s after `delay` s, `arc` deg either side,
 	## `move` = speed while it's up
 	"riotShield": {"id": "riotShield", "name": "Riot Shield", "damage": 45.0, "range": 2.6, "arcDeg": 80.0, "swing": 0.55, "knockback": 9.0, "color": "#9ecbff",
-		"block": {"hp": 500.0, "regen": 150.0, "delay": 1.2, "broken": 3.0, "arc": 75.0, "move": 0.7}},
+		"block": {"hp": 500.0, "regen": 150.0, "delay": 1.2, "broken": 3.0, "arc": 75.0, "move": 0.85, "reflect": 0.5}},
 }
 
 

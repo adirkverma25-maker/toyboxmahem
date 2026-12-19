@@ -951,8 +951,11 @@ func play() -> void:
 		modes.add_child(UI.choice(m.short, m.blurb, id == mode, func():
 			mode = id
 			play(), MODE_TAGS[id], 20, 13))
-	modes.add_child(UI.choice("Legacy", "The very first Toybox Mayhem, exactly as it was on October 17. Opens the original game in its own window.", false, func():
-		if not Legacy.open():
+	modes.add_child(UI.choice("Legacy", "The very first Toybox Mayhem, exactly as it was on October 17. Plays right here in the game window.", false, func():
+		var how := Legacy.open()
+		if how == "embedded":
+			legacy_screen()
+		elif how == "":
 			OS.alert("Couldn't open the October build.", "Legacy"), "The original", 20, 13))
 	v.add_child(modes)
 	var seats := Squad.mates_for(mode)
@@ -1060,6 +1063,29 @@ func _mate_card(i: int, p: Dictionary) -> Button:
 	b.add_theme_stylebox_override("hover", h)
 	b.add_theme_stylebox_override("pressed", h)
 	return b
+
+
+## The Legacy page is a child window below this bar (see Legacy); Back closes it.
+func legacy_screen() -> void:
+	current = "legacy"
+	_clear()
+	var bg := ColorRect.new()
+	bg.color = Color(UI.INK, 1.0)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(bg)
+	var bar := UI.hbox(16)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	bar.offset_left = 16
+	bar.offset_top = 6
+	bar.offset_right = -16
+	bar.custom_minimum_size.y = 44
+	root.add_child(bar)
+	var back := UI.btn("Back", "", false, func():
+		Legacy.close()
+		play())
+	bar.add_child(back)
+	bar.add_child(UI.label("Legacy: Toybox Mayhem, 17 October 2026 (the original build)", UI.BOLD, 18, UI.PAPER))
+	_focus_later(back)
 
 
 ## Edit one teammate: the toy (or a random one), then its class, weapon, ability and gadget ("its choice"

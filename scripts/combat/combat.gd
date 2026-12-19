@@ -1481,7 +1481,7 @@ func melee(attacker: Actor, def := {}) -> Array:
 
 ## Does a raised Riot Shield stop this hit? Front arc only; blasts, fire, burns and crushes go round it.
 func _blocks(target: Actor, attacker: Actor, point: Vector3, dir: Vector3, weapon: String) -> bool:
-	if Cfg.GADGETS.has(weapon) or weapon in ["burn", "fire", "collapse", "crush", "block", "winch"]:
+	if Cfg.GADGETS.has(weapon) or weapon in ["burn", "fire", "collapse", "crush", "block", "winch", "reflect"]:
 		return false
 	var from := attacker.pos - target.pos
 	if dir.length_squared() > 1e-6:
@@ -1516,6 +1516,11 @@ func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vec
 		if randf() < 0.6:
 			audio.impact("metal", point, 0.9)
 		events.emit("blocked", {"target": target, "attacker": attacker, "amount": amount})
+		# shots bounce back: half of what a blaster hit the shield for goes to whoever fired it
+		if Cfg.WEAPONS.has(weapon) and attacker.alive:
+			var back := amount * float(Cfg.MELEE.riotShield.block.reflect)
+			fx.glow.emit(point, (attacker.chest_pos() - point).normalized() * 6.0, Color("#9ecbff"), 0.35, 0.12)
+			apply_damage(attacker, target, back, false, attacker.chest_pos(), "reflect", -dir)
 		return
 	if target.hide_until > now and attacker and attacker != target and weapon != "ironHide":
 		# Iron Hide: it all comes back at them
