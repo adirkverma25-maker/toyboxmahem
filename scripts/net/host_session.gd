@@ -383,6 +383,7 @@ func drive(a: Actor, r: Dictionary) -> void:
 	else:
 		a.grapple = null
 	r.reload = float(s.reload)
+	a.finished_weapon = str(s.weapon) if s.get("finish", false) == true and Cfg.WEAPONS.has(s.weapon) else ""
 	g.gear.sync(a, str(s.weapon), int(s.slot))
 
 

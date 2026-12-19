@@ -34,6 +34,8 @@ var id: int
 var name: String
 var def: Dictionary
 var is_player: bool
+## Active ranged finish. Remote clients only send an on/off flag for the held weapon.
+var finished_weapon := ""
 var phys: Phys
 var body: CharacterBody3D
 var _shape: CapsuleShape3D

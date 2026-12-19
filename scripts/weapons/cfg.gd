@@ -611,13 +611,13 @@ const GADGETS := {
 const MELEE := {
 	"sword": {"id": "sword", "name": "Toy Sword", "damage": 60.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.35, "knockback": 5.0, "color": "#c9d6e3"},
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
-	## Lights: click as fast as you like (no cooldown, 35 a slash). Hold aim to charge up to `charge` s, release for a
+	## Lights: slash for 30 damage every 0.2 seconds. Hold aim to charge up to `charge` s, release for a
 	## quick stab: `front` / `back` damage at full charge (a short charge does `min` of it), the back counts when you
-	## are behind the target. The look is `Settings.knife` (Knife.KINDS: Flutterby is the default, the rest wait for skins).
-	"knife": {"id": "knife", "name": "Toy Knife", "damage": 35.0, "range": 2.3, "arcDeg": 70.0, "swing": 0.16, "cooldown": 0.0, "knockback": 1.5, "color": "#ffffff",
+	## are behind the target. The look is `Settings.knife` (Knife.KINDS: Flutterby is the default, the other finishes are in the shop).
+	"knife": {"id": "knife", "name": "Toy Knife", "damage": 30.0, "range": 2.3, "arcDeg": 70.0, "swing": 0.16, "cooldown": 0.2, "knockback": 1.5, "color": "#ffffff",
 		"stab": {"front": 80.0, "back": 150.0, "charge": 3.0, "min": 0.45, "range": 2.6, "arcDeg": 50.0, "cooldown": 0.5, "knockback": 3.0}},
-	## Heavies only: 60 a hit, 0.6 s swing, two hits break a wall
-	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 63.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
+	## Heavies only: 70 a hit, 0.6 s swing, two hits break a wall
+	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 70.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
 	## 2.0 Beta 16, Mediums: the weakest hit (45) but hold aim to raise it and stop everything coming at your front.
 	## block: hp it soaks before it buckles for `broken` s, regen per s after `delay` s, `arc` deg either side,
 	## `move` = speed while it's up

@@ -71,6 +71,7 @@ func equip_current(instant := false) -> void:
 	var ws := actor.weapon()
 	if ws == null:
 		return
+	actor.finished_weapon = Finishes.selected(ws.id)
 	vm.set_weapon(ws.id, instant)
 	vm.scope_hidden = ws.overlay()
 	vm.set_optic(ws.scope.id if ws.scope.style == "reticle" else "")
@@ -275,7 +276,7 @@ func update(dt: float, now: float, carrying := false) -> void:
 			set_hand(want, now)
 	knife_out = a.alive and a.melee_held and a.hand == 0 and a.melee_def().id == "knife"
 	if knife_out and not _knife_was:
-		vm.knife_draw(str(Settings.get_v("knife")))
+		vm.knife_draw(Finishes.selected("knife"))
 	_knife_was = knife_out
 	var ads_held := input.act("aim") and a.alive and not knife_out and a.hand == 0 and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
 	it.ads = ads_held

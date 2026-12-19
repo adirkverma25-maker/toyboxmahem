@@ -33,7 +33,7 @@ const DEFAULTS := {
 	"showFps": false,
 	"fullscreen": false,
 	"map": "bedroom",
-	"knife": "butterfly", "weather": "random",
+	"knife": "butterfly", "finishes": {}, "weather": "random",
 	"primary": "foamFury",
 	"secondary": "plasti9",
 	"scopes": "{}",
@@ -121,7 +121,7 @@ func use_profile(id: String, seed_from_current := false) -> void:
 	data = _load(_skey(), DEFAULTS)
 	if not saved and seed_from_current:
 		data = prev.duplicate(true)
-		for k in ["primary", "secondary", "scopes", "abilities", "class", "loadouts"]:
+		for k in ["primary", "secondary", "scopes", "abilities", "class", "loadouts", "knife", "finishes"]:
 			data[k] = DEFAULTS[k]
 	data.map = Store.get_str(MAPKEY, prev.get("map", "bedroom"))
 	_fix_fov()

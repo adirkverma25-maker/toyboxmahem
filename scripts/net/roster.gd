@@ -100,8 +100,8 @@ static func actor_anim(a: Actor, now: float, reload: float) -> Dictionary:
 ## Weapons in the hands of remote toys: keeps each toy's weapon state and the model on its rig matching
 ## the weapon the network says it's holding.
 class Gear:
-	var models := {}  # actor -> {weapon id -> WeaponModel}
-	var shown := {}  # actor -> weapon id
+	var models := {}  # actor -> {weapon and finish -> WeaponModel}
+	var shown := {}  # actor -> active model key
 
 	func sync(a: Actor, wid: String, slot: int) -> void:
 		if wid == "" or not Cfg.WEAPONS.has(wid):
@@ -111,22 +111,27 @@ class Gear:
 		a.slot = slot
 		if a.weapons[slot] == null or a.weapons[slot].id != wid:
 			a.give_weapon(wid, slot)
-		if a.model == null or shown.get(a, "") == wid:
+		var decorated := a.finished_weapon == wid and Finishes.LIST.has(wid)
+		var key := wid + "/skin" if decorated else wid
+		if a.model == null or shown.get(a, "") == key:
 			return
 		var cache: Dictionary = models.get(a, {})
 		models[a] = cache
-		var m: WeaponModel = cache.get(wid)
+		var m: WeaponModel = cache.get(key)
 		if m == null:
 			m = WeaponModel.build(wid)
+			# Bake the resting pose into the remote mesh. Only the wielder animates it.
+			if decorated:
+				Finishes.new().mount(m, wid)
 			Merge.flatten_by_material(m)
-			cache[wid] = m
+			cache[key] = m
 		# the rig frees whatever is in the socket: take our cached models out first
 		for c in a.model.weapon_socket.get_children():
 			a.model.weapon_socket.remove_child(c)
 		if m.get_parent():
 			m.get_parent().remove_child(m)
 		a.model.set_weapon(m)
-		shown[a] = wid
+		shown[a] = key
 
 	## Where shots from this toy visibly leave the barrel.
 	func muzzle(a: Actor) -> Vector3:

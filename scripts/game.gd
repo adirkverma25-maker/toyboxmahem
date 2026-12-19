@@ -768,6 +768,8 @@ func _autotest() -> void:
 		match screen:
 			"play": menus.play()
 			"loadout": menus.collection("main")
+			"loadout-skins": menus.skins("main","atm")
+			"loadout-knife": menus.skins("main","xeno")
 			"starter": menus.starter()
 			"settings": menus.settings_screen("main")
 			"controls": menus.controls("main")
@@ -2518,6 +2520,7 @@ func replace_seat(index: int, nm: String, net_id: String, bot_id := "") -> void:
 		assignment.erase(a)
 		shelf_starters.erase(a)
 	gear.forget(a)
+	a.finished_weapon = ""
 	a.model.queue_free()
 	a.def = Roster.human_def(nm) if bot_id == "" else Chars.CHARACTERS[bot_id]
 	a.name = str(a.def.name) if bot_id != "" and Settings.get_v("classicBotNames") else nm
@@ -2771,6 +2774,9 @@ func _online_test(role_arg: String, m: String, secs: float, shots: String) -> vo
 	var score := []
 	for o in actors:
 		score.append("%s %d/%d%s" % [o.name, o.kills, o.deaths, " (remote)" if remotes.has(o) else ""])
+	for remote in gear.shown:
+		if str(gear.shown[remote]).ends_with("/skin"):
+			print("[online] ",role," sees ", remote.name, " wearing ",gear.shown[remote])
 	print("[online] %s: scoreboard %s | phase %s, time left %.0f" % [role, ", ".join(score), match_.phase, match_.time_left])
 	var obj := ""
 	if match_.gem:

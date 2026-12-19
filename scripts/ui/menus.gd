@@ -69,6 +69,15 @@ func _process(_dt: float) -> void:
 	root.size = size / z
 	if audio and audio.music:
 		audio.music.set_screen(current)
+	if preview.has("clock") and not Settings.get_v("reducedMotion"):
+		preview.clock += _dt
+		if preview.has("skin"):
+			preview.skin.pose(fmod(preview.clock + 2.6,4.0)/4.0)
+		elif preview.has("knife"):
+			var blade: Knife = preview.knife
+			blade.inspect()
+			blade.update(_dt,Vector2.ZERO,0)
+			blade.body.transform = Transform3D.IDENTITY
 	if preview.has("rig") and is_instance_valid(preview.rig):
 		var rig: ToyRig = preview.rig
 		var ts := Time.get_ticks_msec() / 1000.0
@@ -281,7 +290,9 @@ func _shell(t: String, in_match := false, heading := "", back_fn := Callable()) 
 		hl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bar.add_child(hl)
-		var bk := UI.btn("Back", "ghost", true, func(): _go_back())
+		if current == "skins":
+			bar.add_child(UI.label("● " + UI.thousands(Progress.coins), UI.BOLD, 22, UI.SUN))
+		var bk := UI.btn("Back", "ghost", true, back_fn if back_fn.is_valid() else _go_back)
 		bk.set_meta("is_back", true)
 		bk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		bar.add_child(bk)
@@ -886,7 +897,10 @@ func _toy_stage(def: Dictionary = {}, cls := "", g := "") -> Control:
 	if Cfg.MELEE.has(g):
 		rig.set_melee(0.0, g, 0.5, true)
 	elif g != "":
-		rig.set_weapon(WeaponModel.build(g))
+		var gun := WeaponModel.build(g)
+		if Finishes.selected(g) != "":
+			Finishes.new().mount(gun,g)
+		rig.set_weapon(gun)
 	vp.add_child(rig)
 	preview = {"rig": rig}
 	return svc
@@ -1466,6 +1480,117 @@ func loading_map(nm: String) -> void:
 ## holding the weapon, and the loadout stacked down the right. A slot card opens its list in place.
 var loadout_picking := false
 
+## Motion Shop. Previewing never writes to the player's loadout.
+func skins(back_to: String, id := "atm", confirm := false) -> void:
+	current = "skins"
+	back = back_to
+	if id == "knife":
+		id = Finishes.selected("knife")
+		if id == "":
+			id = "karambit"
+	if not Finishes.LIST.has(id):
+		id = "plasti9"
+	var gun := Finishes.weapon(id)
+	var item: Dictionary = Finishes.LIST[id]
+	var key := "skin:" + id
+	var role := "knife" if gun == "knife" else Cfg.class_of_gun(gun)
+	var body := _shell("loadout", back_to == "pause", "Weapon skins", func(): collection(back_to))
+	var cols := UI.hbox(22)
+	body.add_child(cols)
+	cols.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cols.offset_left = 36
+	cols.offset_right = -36
+	cols.offset_bottom = -12
+	var left := UI.vbox(10)
+	left.custom_minimum_size.x = 415
+	cols.add_child(left)
+	left.add_child(UI.title("Weapon skins", 42))
+	var tabs := UI.hbox(6)
+	for tag in ["light", "medium", "heavy", "knife"]:
+		var first: String = "karambit" if tag == "knife" else Cfg.CLASSES[tag].guns[0]
+		tabs.add_child(UI.chip(tag.capitalize(), role == tag, func(): skins(back_to,first), 17))
+	left.add_child(tabs)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.follow_focus = true
+	left.add_child(scroll)
+	var rows := UI.vbox(6)
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(rows)
+	var selected: Button
+	for pick in Finishes.LIST:
+		var base := Finishes.weapon(pick)
+		if role != ("knife" if base == "knife" else Cfg.class_of_gun(base)):
+			continue
+		var entry: Dictionary = Finishes.LIST[pick]
+		var status := "EQUIPPED" if Finishes.selected(base) == pick else ("OWNED" if Progress.owns("skin:"+pick) else "● %d" % entry.cost)
+		var card := _card(id == pick, UI.SUN, 66, func(): skins(back_to,pick))
+		var inner := UI.hbox(10)
+		var text := UI.vbox(0)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.add_child(UI.label(entry.title.to_upper(),UI.DISPLAY,21))
+		text.add_child(UI.label(_wname(base),UI.BOLD,14,Color(UI.PAPER,0.75)))
+		inner.add_child(text)
+		inner.add_child(UI.label(status,UI.BOLD,16,UI.SUN))
+		_fill(card, inner, Vector4(18,9,18,6))
+		rows.add_child(card)
+		if pick == id:
+			selected = card
+	var panel := UI.panel(UI.sb(Color(UI.INK,0.93),8,0,Color.TRANSPARENT,Vector4(28,22,28,22)))
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(panel)
+	var info := UI.vbox(10)
+	panel.add_child(info)
+	var heading := UI.hbox(14)
+	var name_label := UI.label(item.title.to_upper(),UI.DISPLAY,48,UI.SUN)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(name_label)
+	heading.add_child(UI.label(_wname(gun),UI.BOLD,22))
+	info.add_child(heading)
+	var render := _thumb(gun,Vector2i(1080,450),id)
+	render.custom_minimum_size = Vector2(260,130)
+	render.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info.add_child(render)
+	var palette := UI.hbox(5)
+	palette.add_child(UI.label("ANIMATED FINISH   /   FIRST PERSON    ",UI.BOLD,16,UI.SHIELD))
+	if item.has("palette"):
+		for color in item.palette.split(" "):
+			var swatch := ColorRect.new()
+			swatch.color = Color(color)
+			swatch.custom_minimum_size = Vector2(30,12)
+			swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			palette.add_child(swatch)
+	info.add_child(palette)
+	info.add_child(UI.para(item.get("description","Draw and inspect this Toy Knife in first person. All knife finishes share the same slash and charged stab."),19,0.95))
+	var actions := UI.hbox(12)
+	var action: Button
+	if not Progress.owns(gun):
+		info.add_child(UI.para("Unlock %s in Loadout before buying this finish." % _wname(gun),17))
+		action = UI.btn("Back to Loadout","ghost",true,func(): collection(back_to))
+	elif Progress.owns(key):
+		var on := Finishes.selected(gun) == id
+		action = UI.btn(("Restore Flutterby" if gun == "knife" else "Restore original") if on else "Equip skin","ghost" if on else "primary",true,func():
+			Finishes.equip(gun,"" if on else id)
+			skins(back_to,id))
+	elif confirm and Progress.can_afford(key):
+		info.add_child(UI.para("Spend %d coins on %s? You’ll have %d left." % [item.cost,item.title,Progress.coins-item.cost],18))
+		action = UI.btn("Confirm purchase","primary",true,func():
+			if Progress.unlock(key):
+				audio.fanfare(true)
+			skins(back_to,id))
+		actions.add_child(UI.btn("Cancel","ghost",true,func(): skins(back_to,id)))
+	else:
+		action = UI.btn("Buy skin   ● %d" % item.cost,"primary",true,func(): skins(back_to,id,true))
+		action.disabled = not Progress.can_afford(key)
+		if action.disabled:
+			info.add_child(UI.para("Earn %d more coins to unlock this skin." % (item.cost-Progress.coins),17))
+	action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(action)
+	info.add_child(actions)
+	_focus_later(actions.get_child(0) if confirm else selected)
+
+
 func collection(back_to: String) -> void:
 	current = "collection"
 	back = back_to
@@ -1579,7 +1704,7 @@ static func _fill(parent: Control, child: Control, pad: Vector4) -> void:
 
 
 ## A still of a blaster or melee weapon, lying sideways.
-func _thumb(id: String, px: Vector2i) -> Control:
+func _thumb(id: String, px: Vector2i, finish := "") -> Control:
 	var tr := TextureRect.new()
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1604,13 +1729,36 @@ func _thumb(id: String, px: Vector2i) -> Control:
 	vp.add_child(key)
 	key.look_at_from_position(Vector3(2, 3, 2), Vector3.ZERO, Vector3.UP)
 	var m := Node3D.new()
-	if Cfg.MELEE.has(id):
+	if finish != "":
+		vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+		preview = {"clock": 0.0}
+	if finish != "" and id == "knife":
+		var knife := Knife.new(Node3D.new())
+		knife.build(finish)
+		knife.update(0,Vector2.ZERO,0)
+		knife.body.transform = Transform3D.IDENTITY
+		knife.rotation.y = PI / 2
+		knife.rotate_z(1.05)
+		knife.show()
+		m.add_child(knife)
+		preview.knife = knife
+	elif Cfg.MELEE.has(id):
 		var inner := MeleeModel.build(id)
 		inner.rotation = Vector3(0, PI / 2, 0.35)
 		m.add_child(inner)
 	else:
 		var gun := WeaponModel.build(id)
-		gun.rotation.y = PI / 2
+		var paint := finish if finish != "" else Finishes.selected(id)
+		if paint != "":
+			var skin := Finishes.new()
+			skin.mount(gun,paint)
+			if finish != "":
+				preview.skin = skin
+		gun.rotation.y = 0.25 if id == "slingshot" else PI / 2
+		if finish != "":
+			gun.rotation.z = -0.1
+			if id == "throwingKnives":
+				gun.rotation.x = 0.85
 		m.add_child(gun)
 	var aabb := _model_aabb(m)
 	m.position = -aabb.get_center()
@@ -1660,7 +1808,12 @@ func _slot_card(slot: String, label_text: String, id: String, height: float, bac
 
 
 func _slot_column(right: VBoxContainer, back_to: String) -> Control:
-	right.add_child(_section("Loadout"))
+	var header := _section("Loadout")
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
+	header.add_child(UI.btn("Skin shop", "primary", true, func(): skins(back_to,Loadout.gun())))
+	right.add_child(header)
 	var first := _slot_card("weapon", "Weapon", Loadout.gun(), 128, back_to)
 	right.add_child(first)
 	right.add_child(_slot_card("ability", "Ability  [%s]" % GInput.action_name("ability1"), Loadout.abilities()[0], 84, back_to))
@@ -1966,6 +2119,8 @@ func _weapon_info(vv: VBoxContainer, back_to: String) -> void:
 	vv.add_child(_wtitle(w.name, U.col(c)))
 	vv.add_child(UI.rich("[color=#fff8ecbf]%s[/color]  [bgcolor=%s][color=#1a1030][font_size=11][b] %s [/b][/font_size][/color][/bgcolor]%s" % [w.category, Progress.TIER_COLORS[tier], tier.to_upper(), "" if owned else "  [bgcolor=#ff8fa3][color=#1a1030][font_size=11][b] LOCKED [/b][/font_size][/color][/bgcolor]"], 15))
 	vv.add_child(UI.para(w.blurb, 16, 1.0))
+	if Finishes.LIST.has(id):
+		vv.add_child(UI.btn("Skin shop   /   " + str(Finishes.LIST[id].title), "ghost", true, func(): skins(back_to,id)))
 	var dps: float
 	if w.has("burst"):
 		dps = w.damage * w.burst.count / ((w.burst.count - 1) * w.burst.gap + 60.0 / w.rpm)
@@ -2042,13 +2197,15 @@ func _weapon_info(vv: VBoxContainer, back_to: String) -> void:
 var melee_back := "main"
 func _melee_info(vv: VBoxContainer, id: String) -> void:
 	var md: Dictionary = Cfg.MELEE[id]
+	if id == "knife":
+		vv.add_child(UI.btn("Knife skins", "ghost", true, func(): skins(melee_back,"knife")))
 	vv.add_child(_wtitle(md.name, U.col(md.color)))
 	vv.add_child(UI.rich("[color=#fff8ecbf]Melee weapon for %ss - take it instead of a blaster[/color]" % Cfg.CLASSES[Cfg.class_of_gun(id)].name, 15))
-	vv.add_child(UI.para("Quick, wide swings that hit everyone in front of you." if id == "sword" else "Slower thrusts with long reach that hit everyone in front of you.", 16, 1.0))
+	vv.add_child(UI.para("Slash at close range or hold aim to charge a stab. A full charge deals 80 from the front or 150 from behind." if id == "knife" else "Quick, wide swings that hit everyone in front of you." if id == "sword" else "Slower thrusts with long reach that hit everyone in front of you.", 16, 1.0))
 	var meters := [
 		["Damage", minf(1, md.damage / 100.0), str(int(md.damage))],
 		["Reach", minf(1, md.range / 5.0), "%.1f m" % md.range],
-		["Swing speed", clampf(1.2 - md.swing, 0.05, 1), "%.2f s" % md.swing],
+		["Cooldown", clampf(1.2 - float(md.get("cooldown", md.swing)), 0.05, 1), "%.2f s" % md.get("cooldown", md.swing)],
 		["Width", minf(1, md.arcDeg / 120.0), "%d°" % int(md.arcDeg)],
 	]
 	var g := UI.grid(3, 10, 6)

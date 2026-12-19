@@ -26,7 +26,7 @@ const WEAPON_PRICES := {
 }
 ## guns that used to be free starters (taken back once by `_load` unless a claimed playstyle gave them)
 const OLD_STARTERS := ["jackBlaster"]
-## Everything else in the shop, keyed "melee:<id>", "ability:<id>", "gadget:<id>" or "scope:<id>".
+## Finishes use "skin:<id>" (Finishes.LIST). Other shop items are keyed "melee:<id>", "ability:<id>", "gadget:<id>" or "scope:<id>".
 const MELEE_PRICE := 500
 const ABILITY_PRICE := 400
 const GADGET_PRICE := 300
@@ -125,6 +125,8 @@ static func price(id: String) -> int:
 	if WEAPON_PRICES.has(k):
 		return WEAPON_PRICES[k]
 	var kind := k.get_slice(":", 0)
+	if kind == "skin" and Finishes.LIST.has(k.substr(5)):
+		return Finishes.LIST[k.substr(5)].cost
 	if kind == "scope":
 		return SCOPE_PRICES.get(k.get_slice(":", 1), 0)
 	return {"melee": MELEE_PRICE, "ability": ABILITY_PRICE, "gadget": GADGET_PRICE}.get(kind, 0)
@@ -139,6 +141,8 @@ static func _known(k: String) -> bool:
 			return Cfg.ABILITIES.has(v)
 		"gadget":
 			return Cfg.GADGETS.has(v)
+		"skin":
+			return Finishes.LIST.has(k.substr(5))
 		"scope":
 			return Cfg.SCOPES.has(v)
 	return Cfg.WEAPONS.has(k)
@@ -150,6 +154,8 @@ func owns(id: String) -> bool:
 
 
 func can_afford(id: String) -> bool:
+	if not _known(key_of(id)) or (id.begins_with("skin:") and not owns(Finishes.weapon(id.substr(5)))):
+		return false
 	return not owns(id) and coins >= price(id)
 
 
@@ -237,6 +243,8 @@ func redeem(code: String) -> String:
 
 static func all_items() -> Array:
 	var out := Cfg.WEAPON_ORDER.duplicate()
+	for id in Finishes.LIST:
+		out.append("skin:" + id)
 	for k in Cfg.MELEE:
 		out.append("melee:" + k)
 	for k in Cfg.ABILITIES:

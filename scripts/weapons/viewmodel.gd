@@ -219,9 +219,16 @@ func _make_hand(color: String, cuff: String, side: float) -> Node3D:
 
 
 func _get_model(id: String) -> WeaponModel:
-	if not models.has(id):
-		models[id] = WeaponModel.build(id)
-	return models[id]
+	var finish := Finishes.selected(id)
+	var key := id + "/" + finish
+	if not models.has(key):
+		var model := WeaponModel.build(id)
+		if finish != "":
+			var skin := Finishes.new()
+			skin.mount(model, finish)
+			model.set_meta("finish", skin)
+		models[key] = model
+	return models[key]
 
 
 ## Mount (or remove) the small on-gun optic for the current weapon.
@@ -458,6 +465,8 @@ func update(dt: float, c: Dictionary) -> void:
 	# fire animation of moving parts
 	fire_anim = maxf(0, fire_anim - dt * 8)
 	_animate_parts(dt, c, rf, rv)
+	if m.has_meta("finish"):
+		m.get_meta("finish").update(dt, current_id, c, inspect_t, rf)
 	var kz: float = kick_z[0] * rm
 	var kr: float = kick_rot[0] * rm
 	var hpos := Vector3(pos.x + bx + sway_x, pos.y + by + breathe + sway_y + land[0] * 0.04 * rm, pos.z + kz)

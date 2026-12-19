@@ -140,7 +140,7 @@ static func run(g: Node, shots: String) -> void:
 		var lost := dummy.max_health - dummy.health
 		var want: float = float(Cfg.WEAPONS[id].damage)
 		ok(lost >= want * 0.99 and lost <= want * Cfg.WEAPONS[id].headMult + 1, "%s hits for %.0f at %.0f m" % [id, lost, me.pos.distance_to(dummy.pos)])
-	# --- the Toy Knife (Light melee): spam slashes, charge a stab (front 80, back 150 at full charge)
+	# --- the Toy Knife (Light melee): timed slashes, charge a stab (front 80, back 150 at full charge)
 	me.set_class("light")
 	me.melee_held = true
 	me.melee_id = "knife"
@@ -159,9 +159,10 @@ static func run(g: Node, shots: String) -> void:
 		await g.get_tree().process_frame
 	await put.call(false)
 	h0 = dummy.health
-	ok(Abilities.try_melee(me, g.time, kdeps) and is_equal_approx(h0 - dummy.health, 35.0), "a knife slash does 35 (%.0f)" % (h0 - dummy.health))
+	ok(Abilities.try_melee(me, g.time, kdeps) and is_equal_approx(h0 - dummy.health, 30.0), "a knife slash does 30 (%.0f)" % (h0 - dummy.health))
 	h0 = dummy.health
-	ok(Abilities.try_melee(me, g.time, kdeps) and is_equal_approx(h0 - dummy.health, 35.0), "and again the very next frame: no cap on clicking")
+	ok(not Abilities.try_melee(me, g.time + 0.199, kdeps) and dummy.health == h0, "knife still on cooldown at 199 ms")
+	ok(Abilities.try_melee(me, g.time + 0.2, kdeps) and is_equal_approx(h0 - dummy.health, 30.0), "knife hits again at 200 ms")
 	await put.call(false)
 	h0 = dummy.health
 	Abilities.try_stab(me, g.time, 1.0, kdeps)
@@ -173,7 +174,14 @@ static func run(g: Node, shots: String) -> void:
 	await put.call(false)
 	h0 = dummy.health
 	Abilities.try_stab(me, g.time, 0.0, kdeps)
-	ok(h0 - dummy.health > 30.0 and h0 - dummy.health < 40.0, "an uncharged stab is about a slash (%.0f)" % (h0 - dummy.health))
+	ok(is_equal_approx(h0 - dummy.health, 36.0), "an uncharged stab does 36 (%.0f)" % (h0 - dummy.health))
+	me.set_class("heavy")
+	me.melee_id = "pickaxe"
+	me.melee_held = true
+	await put.call(false)
+	h0 = dummy.health
+	ok(Abilities.try_melee(me, g.time, kdeps) and is_equal_approx(h0 - dummy.health, 70.0), "pickaxe deals 70 to a player")
+	ok(is_equal_approx(me.melee_ready_at - g.time, 0.6) and me.melee_def().pieceDamage == 360.0, "pickaxe keeps its swing and structure damage")
 	var far: float = g.combat._falloff(Cfg.WEAPONS.slugger, 40.0)
 	ok(is_equal_approx(far, 0.3), "the slug only does 30%% past 35 m")
 	print("[shield] %d failures" % fails)
