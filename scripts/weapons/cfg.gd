@@ -367,6 +367,41 @@ const WEAPONS := {
 		"colors": {"main": "#dfe6ee", "accent": "#ff5d8f", "glow": "#ffffff", "tracer": "#ffffff"},
 		"botRange": [0, 26],
 	},
+	## 2.0 Beta 16.12 (Heavy): a spin-up minigun. The barrels need `spin.time` s of holding the trigger to reach full
+	## speed: it starts firing at `spin.min` of the way up (slowly) and climbs from `spin.from` to `rpm`.
+	"whirligig": {
+		"id": "whirligig", "name": "WHIRLIGIG", "category": "Spin-up minigun", "slotHint": 1,
+		"blurb": "Hold the trigger and the barrels wind up: slow at first, then 900 RPM of toy bullets. 120 rounds, 12 a hit. Let go and it winds down.",
+		"damage": 12, "headMult": 1.4, "pellets": 1, "magSize": 120, "reserve": 240, "rpm": 900, "auto": true,
+		"spin": {"from": 200.0, "time": 1.5, "down": 1.2, "min": 0.3},
+		"reloadTime": 4.2, "effectiveRange": 28, "falloffEnd": 70, "minDamageMult": 0.55,
+		"adsZoom": 1.15, "adsTime": 0.3, "adsMoveMult": 0.5,
+		"projectile": {"kind": "hitscan", "tracer": "heavy"},
+		"spread": {"hip": 3.2, "ads": 1.4, "move": 2.4, "air": 4.0, "bloomPerShot": 0.1, "bloomMax": 3.5, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 0.28, "pitchGrowth": 0, "pitchMax": 0.28, "yaw": 0.22, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 9, "recoveryDelay": 0.1, "adsRecoilMult": 0.7,
+		"kick": {"back": 0.03, "up": 0.02, "roll": 0.02, "shake": 0.05},
+		"colors": {"main": "#3a86ff", "accent": "#ffd23f", "glow": "#ffb347", "tracer": "#ffd23f"},
+		"casing": "rifle", "botRange": [8, 38],
+	},
+	## 2.0 Beta 16.12 (Heavy): a flamethrower. A short stream (11 m) that sets targets burning; aim (right click) is a
+	## quick jab for 40 instead of zooming.
+	"roaster": {
+		"id": "roaster", "name": "ROASTER", "category": "Flamethrower", "slotHint": 1,
+		"blurb": "A short, hot stream that sets them burning. 100 fuel, hits up to 11 m. Right click is a quick jab for 40.",
+		"damage": 3.0, "headMult": 1.0, "pellets": 3, "magSize": 100, "reserve": 200, "rpm": 540, "auto": true,
+		"reloadTime": 3.0, "effectiveRange": 5, "falloffEnd": 11, "minDamageMult": 0.3, "maxRange": 11.0,
+		"adsZoom": 1.0, "adsTime": 0.15, "adsMoveMult": 1.0,
+		"projectile": {"kind": "hitscan", "tracer": "flame"},
+		"spread": {"hip": 4.0, "ads": 4.0, "move": 4.0, "air": 4.0, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 0.1, "pitchGrowth": 0, "pitchMax": 0.1, "yaw": 0.08, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 10, "recoveryDelay": 0.05, "adsRecoilMult": 1.0,
+		"kick": {"back": 0.02, "up": 0.01, "roll": 0.01, "shake": 0.03},
+		"colors": {"main": "#d62828", "accent": "#ffd23f", "glow": "#ffb347", "tracer": "#ff7a1a"},
+		"burn": {"dmg": 5.0, "ticks": 5, "interval": 0.4, "range": 11.0, "refresh": true},
+		"jab": {"damage": 40.0, "range": 2.5, "arcDeg": 70.0, "cooldown": 0.55, "knockback": 4.0},
+		"botRange": [0, 10],
+	},
 }
 
 ## Scopes. style: none (gun's own sights), reticle (small optic + lit reticle), overlay (full scope picture),
@@ -409,6 +444,8 @@ const WEAPON_SCOPES := {
 	"slugger": ["iron", "dot"],
 	"slipstream": ["iron", "dot", "ring"],
 	"throwingKnives": ["iron", "dot"],
+	"whirligig": ["iron", "dot", "ring"],
+	"roaster": ["iron", "dot"],
 }
 
 ## Every weapon draws its own reticle shape inside whatever scope is fitted.
@@ -416,13 +453,13 @@ const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
 	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
-	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot",
+	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot", "whirligig": "circleDot", "roaster": "dot",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
 	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm",
-	"pike", "slugger", "slipstream", "throwingKnives",
+	"pike", "slugger", "slipstream", "throwingKnives", "whirligig", "roaster",
 ]
 
 const MOVE := {
@@ -468,7 +505,7 @@ const CLASSES := {
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
-		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger"],
+		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger", "whirligig", "roaster"],
 		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"],
 	},

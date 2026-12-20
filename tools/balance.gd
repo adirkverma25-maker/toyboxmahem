@@ -10,6 +10,9 @@ extends SceneTree
 ## Seconds from the first shot to shot n (0-based), bursts included.
 static func shot_time(w: Dictionary, n: int) -> float:
 	var interval := 60.0 / float(w.rpm)
+	if w.has("spin"):
+		# winds up first (0.5 s of ramp to the first shot), then averages about 75% of full speed over the ramp
+		return float(w.spin.time) * float(w.spin.min) + n * (60.0 / lerpf(float(w.spin.from), float(w.rpm), 0.75))
 	if w.has("charge"):
 		interval = maxf(interval, float(w.charge.time))
 	if w.has("burst"):

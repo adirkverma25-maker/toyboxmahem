@@ -15,6 +15,9 @@ var flash: MeshInstance3D
 var flash_mat: StandardMaterial3D
 var flash_t := 0.0
 var equip_t := 1.0
+## Roaster jab: seconds left on the lunge
+var jab_t := 0.0
+const JAB_LEN := 0.3
 var kick_z := [0.0, 0.0]
 var kick_rot := [0.0, 0.0]
 var kick_roll := [0.0, 0.0]
@@ -135,6 +138,10 @@ func _init(toy_color := "#1fb5ad", cuff_color := "#ff8c1a") -> void:
 
 # ------------------------------------------------------------------ the knife (Plant & Defuse)
 var knife: Knife
+
+
+func jab() -> void:
+	jab_t = JAB_LEN
 
 
 func knife_draw(kind: String) -> void:
@@ -498,6 +505,11 @@ func update(dt: float, c: Dictionary) -> void:
 		var tp := _throw_pose(ws, c.now, c.reducedMotion)
 		hpos += tp[0]
 		hrot += tp[1]
+	if jab_t > 0:
+		jab_t = maxf(0.0, jab_t - dt)
+		var js := sin((1.0 - jab_t / JAB_LEN) * PI)
+		hpos += Vector3(0, 0.015 * js, -0.2 * js)
+		hrot += Vector3(0.18 * js, 0, 0)
 	holder.transform = Transform3D(U.euler(hrot.x, hrot.y, hrot.z).scaled_local(Vector3.ONE * 0.43), hpos)
 	# cloak: ghostly see-through arms and gun
 	if c.cloaked != cloak_on:
@@ -626,7 +638,10 @@ func _animate_parts(dt: float, c: Dictionary, rf: float, rv: float) -> void:
 	if p.has("gear") and id != "plasti9":
 		p.gear.rotation.x += dt * (18.0 if firing else 0.4)
 	if p.has("spin"):
-		spin_speed = U.damp(spin_speed, 40.0 if firing else 0.0, 8.0 if firing else 2.0, dt)
+		if ws and ws.cfg.has("spin"):
+			spin_speed = ws.spin * 38.0  # the minigun's barrels turn as fast as it has wound up
+		else:
+			spin_speed = U.damp(spin_speed, 40.0 if firing else 0.0, 8.0 if firing else 2.0, dt)
 		p.spin.rotation.z += spin_speed * dt
 	if p.has("rings"):
 		spin_speed = U.damp(spin_speed, 25.0 if firing else 2.0, 4, dt)

@@ -278,7 +278,7 @@ func update(dt: float, now: float, carrying := false) -> void:
 	if knife_out and not _knife_was:
 		vm.knife_draw(Finishes.selected("knife"))
 	_knife_was = knife_out
-	var ads_held := input.act("aim") and a.alive and not knife_out and a.hand == 0 and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
+	var ads_held := input.act("aim") and a.alive and not knife_out and not (ws and ws.cfg.has("jab")) and a.hand == 0 and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
 	it.ads = ads_held
 	if ws:
 		a.ads = clampf(a.ads + (dt / ws.ads_time() if ads_held else -dt / (ws.ads_time() * 0.8)), 0, 1)
@@ -341,6 +341,10 @@ func update(dt: float, now: float, carrying := false) -> void:
 				vm.cancel_inspect()
 		if not carrying and input.act_pressed("inspect"):
 			vm.inspect()
+		if cw.cfg.has("jab") and input.act_pressed("aim") and not carrying and a.stunned_until <= now and a.hide_until <= now:
+			if Abilities.try_jab(a, now, cw.cfg.jab, {"combat": combat, "phys": deps.phys, "audio": audio}):
+				vm.jab()
+				add_trauma(0.1)
 		var infinite := a.has_buff("infinite", now)
 		var can_fire := a.stunned_until <= now and a.hide_until <= now and a.vortex_until <= now  # winched / Iron Hide / holding a vortex: hands off
 		var res := cw.pull_trigger(now, input.act_pressed("fire") and can_fire, input.act("fire") and can_fire, infinite)

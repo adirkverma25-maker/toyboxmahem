@@ -356,7 +356,7 @@ func _trace_actors(o: Vector3, d: Vector3, max_t: float, shooter, inflate: float
 
 
 func _hitscan(shooter: Actor, cfg: Dictionary, origin: Vector3, d: Vector3, muzzle: Vector3, power: float) -> void:
-	var max_range := 220.0
+	var max_range := float(cfg.get("maxRange", 220.0))
 	var world := phys.raycast(origin, d, max_range)
 	var wt: float = world.dist if not world.is_empty() else max_range
 	var hit := _trace_actors(origin, d, wt, shooter, 0)
@@ -376,6 +376,11 @@ func _hitscan(shooter: Actor, cfg: Dictionary, origin: Vector3, d: Vector3, muzz
 		fx.tracer(muzzle, end, tc, 0.035, 0.06, minf(0.07, ht / 260))
 		if randf() < 0.35:
 			fx.glow.emit(muzzle.lerp(end, randf() * 0.6), Vector3(U.rand(-0.5, 0.5), U.rand(0.3, 1.2), U.rand(-0.5, 0.5)), U.col(U.pick(["#ff7a1a", "#ffb347", "#ff3b1f"])), U.rand(0.05, 0.1), U.rand(0.15, 0.3), {"gravity": -1})
+	elif tr == "flame":
+		# a stream of fire: hot sparks all along the way, no line
+		for i in 5:
+			var along := randf() * minf(ht, 10.0)
+			fx.glow.emit(muzzle.lerp(end, along / maxf(muzzle.distance_to(end), 0.1)), d * U.rand(2.0, 5.0) + Vector3(U.rand(-0.6, 0.6), U.rand(0.2, 1.0), U.rand(-0.6, 0.6)), U.col(U.pick(["#ff6b2b", "#ffb347", "#ffd23f", "#d62828"])), U.rand(0.1, 0.22), U.rand(0.2, 0.4), {"gravity": -1.5, "drag": 1})
 	elif tr == "buzz":
 		fx.tracer(muzzle, end, tc, 0.03, 0.03, minf(0.06, ht / 300))
 	else:
@@ -1175,14 +1180,19 @@ func _update_deployed(_dt: float) -> void:
 
 
 ## A Sizzler hit up close sets the target alight (once per shot, however many pellets hit).
-func _start_burn(target: Actor, attacker: Actor, point: Vector3) -> void:
-	var b: Dictionary = Cfg.WEAPONS.sizzler.burn
+func _start_burn(target: Actor, attacker: Actor, point: Vector3, weapon := "sizzler") -> void:
+	var b: Dictionary = Cfg.WEAPONS[weapon].burn
 	if attacker.eye_pos().distance_to(point) > float(b.range):
 		return
 	for x in _burns:
-		if x.target == target and x.shooter == attacker and x.started == now:
-			return
-	_burns.append({"target": target, "shooter": attacker, "left": int(b.ticks), "next": now + float(b.interval), "started": now})
+		if x.target == target and x.shooter == attacker and x.weapon == weapon:
+			if b.get("refresh", false):
+				x.left = int(b.ticks)  # a flame stream keeps one burn going instead of stacking
+				target.burning_until = maxf(target.burning_until, now + float(b.ticks) * float(b.interval))
+				return
+			if x.started == now:
+				return
+	_burns.append({"target": target, "shooter": attacker, "weapon": weapon, "left": int(b.ticks), "next": now + float(b.interval), "started": now})
 	target.burning_until = maxf(target.burning_until, now + float(b.ticks) * float(b.interval))
 
 
@@ -1194,18 +1204,18 @@ func _update_burns(_dt: float) -> void:
 			fx.glow.emit(c, Vector3(U.rand(-0.3, 0.3), U.rand(1.2, 2.4), U.rand(-0.3, 0.3)), U.col(U.pick(["#ff6b2b", "#ffb347", "#ffd23f", "#d62828"])), U.rand(0.12, 0.25), U.rand(0.25, 0.45), {"gravity": -2, "drag": 1})
 	if _burns.is_empty():
 		return
-	var b: Dictionary = Cfg.WEAPONS.sizzler.burn
 	var keep := []
 	for x in _burns:
 		var t: Actor = x.target
 		if not t.alive or x.left <= 0 or x.shooter == null:
 			continue
+		var b: Dictionary = Cfg.WEAPONS[x.weapon].burn
 		if now >= x.next:
 			x.next += float(b.interval)
 			x.left -= 1
 			_auth = "full"
 			_burn_tick = true
-			apply_damage(t, x.shooter, float(b.dmg), false, t.chest_pos(), "sizzler", Vector3.UP)
+			apply_damage(t, x.shooter, float(b.dmg), false, t.chest_pos(), x.weapon, Vector3.UP)
 			_burn_tick = false
 		if x.left > 0 and t.alive:
 			keep.append(x)
@@ -1542,8 +1552,8 @@ func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vec
 	target.last_damage_weapon = weapon
 	if Cfg.GADGETS.has(weapon) and Cfg.GADGETS[weapon].has("explosion") and Cfg.GADGETS[weapon].explosion.has("glitch"):
 		target.glitched_until = maxf(target.glitched_until, now + float(Cfg.GADGETS[weapon].explosion.glitch))
-	if weapon == "sizzler" and not _burn_tick and attacker and attacker != target:
-		_start_burn(target, attacker, point)
+	if Cfg.WEAPONS.has(weapon) and Cfg.WEAPONS[weapon].has("burn") and not _burn_tick and attacker and attacker != target:
+		_start_burn(target, attacker, point, weapon)
 	if weapon == "flashbang":
 		var fl: Dictionary = Cfg.GADGETS.flashbang.explosion.flash
 		target.flash_len = float(fl.time)
