@@ -13,6 +13,13 @@ const VIEW_KEYS := {
 		[0.66, Vector3(-0.7, -1.45, 0.9), Vector3(-0.3, -0.36, -0.44)],  # follow-through
 		[1.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)],
 	],
+	"dualBlades": [
+		[0.0, Vector3(0.2, -0.3, -0.5), Vector3(0.22, -0.26, -0.42)],
+		[0.2, Vector3(0.9, 0.7, -0.9), Vector3(0.34, 0.04, -0.3)],  # both blades raised
+		[0.45, Vector3(-0.4, -1.0, 0.5), Vector3(-0.14, -0.3, -0.55)],  # a crossing cut
+		[0.62, Vector3(-0.5, -1.2, 0.6), Vector3(-0.2, -0.34, -0.5)],
+		[1.0, Vector3(0.2, -0.3, -0.5), Vector3(0.22, -0.26, -0.42)],
+	],
 	"knife": [
 		[0.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)],
 		[0.3, Vector3(0.3, 0.3, -0.5), Vector3(0.3, -0.2, -0.3)],
@@ -49,6 +56,7 @@ const BLOCK_ARM := [Vector3(-0.25, 0.15, 1), -1.2]
 ## third-person keyframes: [time, arm direction in torso space (+Z forward), forearm bend]
 const ARM_KEYS := {
 	"sword": [[0.0, Vector3(-0.1, -0.2, 1), -0.2], [0.22, Vector3(0.6, 0.9, -0.1), -1.2], [0.5, Vector3(-0.8, -0.3, 0.9), -0.1], [0.66, Vector3(-0.9, -0.5, 0.6), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.2]],
+	"dualBlades": [[0.0, Vector3(-0.1, -0.2, 1), -0.3], [0.2, Vector3(0.5, 0.8, 0.1), -1.2], [0.45, Vector3(-0.6, -0.4, 0.9), -0.1], [0.62, Vector3(-0.7, -0.5, 0.7), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.3]],
 	"knife": [[0.0, Vector3(-0.1, -0.2, 1), -0.5], [0.3, Vector3(0.2, 0.3, 0.7), -1.2], [0.55, Vector3(-0.05, -0.1, 1), -0.1], [0.7, Vector3(-0.05, -0.1, 1), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.5]],
 	"pickaxe": [[0.0, Vector3(-0.1, -0.2, 1), -0.3], [0.3, Vector3(0.1, 1.0, 0.2), -1.2], [0.55, Vector3(-0.1, -0.6, 0.8), -0.1], [0.7, Vector3(-0.1, -0.6, 0.8), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.3]],
 	"riotShield": [[0.0, Vector3(-0.15, -0.45, 1), -0.6], [0.25, Vector3(0.1, -0.2, 0.4), -1.3], [0.45, Vector3(-0.1, 0.0, 1), -0.2], [0.6, Vector3(-0.1, 0.0, 1), -0.2], [1.0, Vector3(-0.15, -0.45, 1), -0.6]],
@@ -92,6 +100,16 @@ static func build(kind: String, with_hand := false) -> Node3D:
 			root.add_child(Geo.rounded_box(0.06, 0.05, 0.034, 2, 0.008).mesh_instance(rim, Vector3(-0.15 + i * 0.1, -0.1, -0.064), Basis(), false))
 		root.add_child(Geo.rounded_box(0.05, 0.16, 0.05, 2, 0.015).mesh_instance(dark, Vector3(0, 0.0, -0.02), Basis(), false))
 		root.add_child(Geo.rounded_box(0.3, 0.05, 0.03, 2, 0.01).mesh_instance(dark, Vector3(0, 0.15, -0.03), Basis(), false))
+	elif kind == "dualBlades":
+		# two short matching blades side by side, steel with toy-blue grips
+		var blade2 := Mats.plastic("#dfe7ef", {"rough": 0.2, "clearcoat": 0.8})
+		var guard2 := Mats.plastic("#ffd23f", {"rough": 0.3})
+		var grip2 := Mats.plastic("#3a86ff", {"rough": 0.5})
+		for sx in [-0.07, 0.07]:
+			root.add_child(Geo.cylinder(0.022, 0.026, 0.13, 10).mesh_instance(grip2, Vector3(sx, 0, 0.05), down, false))
+			root.add_child(Geo.rounded_box(0.1, 0.03, 0.035, 2, 0.01).mesh_instance(guard2, Vector3(sx, 0, -0.03), Basis(), false))
+			root.add_child(Geo.rounded_box(0.045, 0.014, 0.42, 2, 0.006).mesh_instance(blade2, Vector3(sx, 0, -0.25), Basis(), false))
+			root.add_child(Geo.cone(0.0225, 0.08, 4).mesh_instance(blade2, Vector3(sx, 0, -0.5), Basis(Vector3.RIGHT, -PI / 2), false))
 	elif kind == "knife":
 		# a small toy dagger: the third-person toys hold this; the first-person one is Knife (the skin you picked)
 		var blade := Mats.plastic("#dfe7ef", {"rough": 0.2, "clearcoat": 0.8})

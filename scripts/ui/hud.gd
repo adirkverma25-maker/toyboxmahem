@@ -1469,6 +1469,13 @@ class Overlay extends Control:
 			if now < a.block_broken_until:
 				_text("SHIELD BROKEN", c + Vector2(0, 62 * k), 16 * k, Color("#ff6b6b"), true)
 		# Toy Knife stab charge: a ring that fills over `charge` s, with the damage it would do
+		if alive and a.melee_held and a.hand == 0 and a.stab_start >= 0 and a.melee_def().has("lunge"):
+			var lg: Dictionary = a.melee_def().lunge
+			var lf := clampf((now - a.stab_start) / float(lg.charge), 0, 1)
+			draw_arc(c, 34 * k, 0, TAU, 48, Color(0, 0, 0, 0.3), 4 * k, true)
+			draw_arc(c, 34 * k, -PI / 2, -PI / 2 + TAU * lf, 48, UI.SUN if lf >= 0.999 else Color("#9ad1ff"), 4 * k, true)
+			if lf >= 0.999:
+				_text("LUNGE", c + Vector2(0, 40 * k + 16 * k), 12 * k, UI.SUN, false, UI.BOLD)
 		if alive and a.melee_held and a.hand == 0 and a.stab_start >= 0 and a.melee_def().has("stab"):
 			var st: Dictionary = a.melee_def().stab
 			var fr := clampf((now - a.stab_start) / float(st.charge), 0, 1)

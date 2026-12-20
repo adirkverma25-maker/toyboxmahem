@@ -4,7 +4,7 @@ extends Node3D
 ## (port of src/combat/Combat.ts, solo/host path).
 ## Events: damage, kill, shot, explosion, hit (see Game for the payload keys).
 
-const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8, "harpoon": 24, "bigslug": 24, "tknife": 40}
+const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8, "harpoon": 24, "bigslug": 24, "tknife": 40, "cannonball": 16}
 const STUCK := 40
 const PAINT := ["#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#8338ec", "#ff8c42"]
 
@@ -169,6 +169,7 @@ func _init(p: Phys, effects: Effects, aud, ev: Emitter, actor_list: Callable, lo
 		# Slugger: a fat rounded slug with a warm glow so you can follow the drop
 		"bigslug": Geo.capsule(0.07, 0.2, 4, 10).rotate_basis(Basis(Vector3.RIGHT, PI / 2)).to_mesh(white_std.call(0.35, "#ffb347", 0.8)),
 		# a spinning throwing knife, tip +Z
+		"cannonball": Geo.sphere(0.2, 14, 10).to_mesh(white_std.call(0.4)),
 		"tknife": knife_geometry().to_mesh(white_std.call(0.25)),
 	}
 	for k in PROJ_POOL:
@@ -473,6 +474,7 @@ func _spawn_projectile(shooter: Actor, cfg: Dictionary, origin: Vector3, d: Vect
 	match spec.visual:
 		"arrow", "harpoon": p.color = cfg.colors.accent
 		"tknife": p.color = "#e8edf3"
+		"cannonball": p.color = "#555566"
 		"crayon": p.color = U.pick(PAINT)
 		"bubble": p.color = U.pick(["#e0aaff", "#9be7ff", "#ffc6ff", "#caffbf"])
 		_: p.color = cfg.colors.tracer
@@ -691,7 +693,7 @@ func update(dt: float) -> void:
 			"bolt": stretch = 1 + minf(3, sp * 0.02)
 			"slug", "bullet": stretch = 1 + minf(6, sp * 0.02)
 			"bigslug": stretch = 1 + minf(1.0, sp * 0.006)
-			"tknife": stretch = 1.0
+			"tknife", "cannonball": stretch = 1.0
 			_: stretch = 1 + minf(1.2, sp * 0.008)
 		var sz := U.rand(0.9, 1.1) if p.visual == "bubble" else 1.0
 		var b := _face(vel / maxf(1e-4, sp)).scaled_local(Vector3(sz, sz, stretch * sz))
@@ -1504,6 +1506,15 @@ func _blocks(target: Actor, attacker: Actor, point: Vector3, dir: Vector3, weapo
 	return Vector3(f.x, 0, f.z).normalized().angle_to(from.normalized()) <= deg_to_rad(arc)
 
 
+## Dual Blades lunge landing: damage, then the target is stunned + glitched (see apply_damage).
+func lunge_hit(attacker: Actor, target: Actor, dir: Vector3) -> void:
+	_auth = local_auth
+	apply_damage(target, attacker, float(Cfg.MELEE.dualBlades.lunge.damage), false, target.chest_pos(), "lunge", dir)
+	fx.hit_spark(target.chest_pos(), "#9ad1ff", false, true)
+	_auth = "full"
+	_flush_claims()
+
+
 ## Single authority for damage + eliminations.
 func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vector3, weapon: String, dir: Vector3) -> void:
 	if not target.alive or amount <= 0:
@@ -1542,6 +1553,11 @@ func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vec
 		return
 	if weapon == "winch" and attacker:
 		_reel(target, attacker, dir)
+	if weapon == "lunge" and attacker:
+		var lst := float(Cfg.MELEE.dualBlades.lunge.stun)
+		target.stunned_until = maxf(target.stunned_until, now + lst)
+		target.stun_start = now
+		target.glitched_until = maxf(target.glitched_until, now + lst)
 	if Cfg.WEAPONS.has(weapon) and Cfg.WEAPONS[weapon].has("hook") and attacker and attacker != target:
 		_hook(target, attacker, Cfg.WEAPONS[weapon].hook)
 	var shield_dmg := minf(target.shield, amount)
