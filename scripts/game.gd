@@ -1959,6 +1959,9 @@ func _player_input(dt: float, now: float, frozen: bool, blocked := false) -> voi
 	if input.pressed("Escape") or input.pad_pressed(GInput.PAD.MENU):
 		pause()
 		return
+	if story and story.field and story.field.atlas:
+		pl.intent.clear()
+		return
 	if not frozen:
 		pings.input_tick(dt)
 		var carrying := match_.gem != null and match_.gem.carrier == pl.actor

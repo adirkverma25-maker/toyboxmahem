@@ -23,3 +23,17 @@ run_check saves '[story-save] failures=0' res://tools/test_story_save.tscn
 for index in 0 1 2 3 4 5 6; do
     run_check "chapter-$index" '[story] failures=0' -- --screen=story:"$index"
 done
+# Each test boots one chapter. Chapter 2 reports elapsed time through binding.
+awk '
+/^\[campaign-clock\]/ {
+    chapters++
+    total += $3
+    if ($2 < 2) scroll += $3
+    if ($2 == 2) scroll += $4
+}
+/^\[pace\]/ { stages[$2, $3] = 1 }
+END {
+    for (key in stages) count++
+    printf "%d chapters, %d stages, simulated seconds to Scroll %.1f and ending %.1f\n", chapters, count, scroll, total
+    if (chapters != 7 || count != 153 || scroll < 6900 || scroll > 7500 || total < 13800 || total > 15000) exit 1
+}' "$scratch"/chapter-*.log

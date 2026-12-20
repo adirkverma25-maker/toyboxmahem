@@ -67,6 +67,7 @@ func light_hour() -> float:
 	sun_progress=maxf(sun_progress,clampf(fraction,0,1))
 	return base+span*sun_progress
 
+var mission_progress := {}
 var field_order := 0
 var field_count := 1
 
@@ -78,6 +79,8 @@ func start(game,index: int,checkpoint: int,test := false) -> void:
 	testing=test
 	beat=clampi(checkpoint,0,route.size()-1)
 	travel=not data.cleared.has(index)
+	# Replays get their own checkpoints so they cannot overwrite first clears.
+	if travel: mission_progress=data.operations
 	if is_instance_valid(g.loading): g.loading.hide()
 	g.start_match("normal","ffa" if index==0 else "training",[{"key":"h:solo","name":"You","team":-1,"shelf":false}])
 	actor=g.player.actor
@@ -204,6 +207,7 @@ func respawn(p: Vector3) -> void:
 	g.hud.mini.hide()
 
 func reset_world() -> void:
+	if field: field.close()
 	field=null
 	field_wait=0
 	field_bar.hide()
@@ -308,7 +312,7 @@ func reset_world() -> void:
 	respawn(entry)
 	if field==null:
 		for index in Ops.entries(episode,beat):
-			var part := int(data.operations.get(str(index),0))
+			var part := int(mission_progress.get(str(index),0))
 			if part>0 and part<Ops.LIST[index][4].length():
 				actor.teleport(Ops.location(index,part)+Vector3.UP*0.6)
 				break
@@ -358,12 +362,12 @@ func current() -> Array:
 func next_field() -> bool:
 	var active := Ops.entries(episode,beat)
 	for index in active:
-		var part := int(data.operations.get(str(index),0))
+		var part := int(mission_progress.get(str(index),0))
 		if part>=Ops.LIST[index][4].length(): continue
 		field_order=active.find(index)
 		field_count=active.size()
 		field=Field.new(self,index,part)
-		point.show()
+		point.visible=field.mode!="F"
 		field_bar.show()
 		field_bar.value=0
 		return true
@@ -372,8 +376,8 @@ func next_field() -> bool:
 func finish_field() -> void:
 	var index := field.id
 	var part := field.stage+1
-	data.operations[str(index)]=part
-	if field.mode=="F":
+	mission_progress[str(index)]=part
+	if field.mode=="F" and part==Ops.LIST[index][4].length():
 		actor.teleport(J.start_at(episode)+Vector3.UP*0.3)
 		actor.yaw=0
 		actor.pitch=0
@@ -386,17 +390,21 @@ func finish_field() -> void:
 	actor.health=actor.max_health
 	g.audio.countdown(true)
 	if part==Ops.LIST[index][4].length():
-		data.rank=int(data.rank)+1
-		data.credits=int(data.credits)+12
+		var replay: bool=data.cleared.has(episode)
+		if not replay:
+			data.rank=int(data.rank)+1
+			data.credits=int(data.credits)+12
 		say(Ops.LIST[index][6],5)
 		goal.text=Ops.LIST[index][2]+"   /   Clear"
-		hint.text="+12 brass    •    Field rank %d"%data.rank
+		hint.text="Replay complete" if replay else "+12 brass    •    Field rank %d"%data.rank
 		field_wait=5
 	else:
 		goal.text="Checkpoint saved"
 		hint.text="Next    /    "+Ops.NAMES[Ops.LIST[index][4][part]]
 		field_wait=1.5
-		if Ops.LIST[index][4]=="FFF": field_wait=0.001
+		if Ops.LIST[index][4]=="FFF":
+			field_wait=0
+			prepare()
 	persist()
 
 func prepare() -> void:
@@ -448,7 +456,7 @@ func prepare() -> void:
 	if episode==5 and beat==0: say("Snap|Stay with the lights. We’re going back up.")
 
 func persist() -> void:
-	if episode>=int(data.chapter):
+	if episode>=int(data.chapter) and not data.cleared.has(episode):
 		data.chapter=episode
 		data.checkpoint=beat
 	Save.write(data)
@@ -738,7 +746,7 @@ func tick(dt: float) -> void:
 		return
 	var use: bool=g.input.act_pressed("inspect")
 	var cycle: bool=g.input.act_pressed("weapon2") or g.input.act_pressed("ability1")
-	if g.input.act_pressed("weapon1") or g.input.act_pressed("swap"):
+	if (not field or not field.atlas) and (g.input.act_pressed("weapon1") or g.input.act_pressed("swap")):
 		var options := guns()
 		equip(options[(options.find(gun)+1)%options.size()])
 		persist()

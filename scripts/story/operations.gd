@@ -3,7 +3,7 @@ extends RefCounted
 ## numbers remain stable for saved games, boss triggers and chapter selection.
 const W = preload("res://scripts/story/world.gd")
 const J = preload("res://scripts/story/journey.gd")
-# Chapter, beat, title, radio, six assignments, first waypoint, result.
+# Chapter, beat, title, radio, assignments, first waypoint, result.
 # R relay, E escort, D defense, S salvage, M meteor front, H hunt, P purge, X extraction.
 const LIST := [
 	[1,3,"Black box","You|The patrol radio is intact. If I can find the other pieces, maybe Panic will hear me.","SRCDHE",0,"You|That’s her whistle. Three short notes. She’s alive."],
@@ -31,8 +31,10 @@ const LIST := [
 	[6,1,"The first foundation","Gus|The fire crew got the pumps working. Lay the service lines before we put the walls back.","RSVEPD",0,"Gus|Power and water. All we need now is a roof."],
 	[6,4,"The cleanup crew","Panic|The pilots are gone. Those last pods are still armed. Get the street clear for the builders.","PHCSMX",2,"Dazzle|All clear. Let’s put this place back together."],
 	[3,0,"The crossing","Panic|Mind the downdraft!","FFF",0,"Dina-Mite|Touchdown. Good flying. Meet me on the rug."],
+	[2,4,"Ink and copper","Bolt|The lenses line up once per turn. Match the ink and stamp when the needle reaches gold.","TTT",0,"Bolt|Three impressions. Now bind the sheets and the ink will show you the way."],
+	[6,3,"Under the flight path","Snap|Nina’s marked three generators. Shoot down the red warheads before they hit. I’ll get the crews inside.","AAA",0,"Panic|The lights stayed on. Look up. They’re coming down here themselves."],
 ]
-const NAMES := {"F":"Fly the skiff","C":"Reconstruct the code","K":"Stabilize the survivors","V":"Dodge the laser grid","B":"Repair the switchboard","L":"Map the route","R":"Tune the moving signal","E":"Guide the crawler","D":"Protect the generator","S":"Fuel the refinery","M":"Survive the front","H":"Hunt the gold scouts","P":"Cut out the nests","X":"Cover the evacuation"}
+const NAMES := {"A":"Intercept the warheads","T":"Print the atlas","F":"Fly the skiff","C":"Reconstruct the code","K":"Stabilize the survivors","V":"Dodge the laser grid","B":"Repair the switchboard","L":"Map the route","R":"Tune the moving signal","E":"Guide the crawler","D":"Protect the generator","S":"Fuel the refinery","M":"Survive the front","H":"Hunt the gold scouts","P":"Cut out the nests","X":"Cover the evacuation"}
 const WOODS := [[110,95,82,104,88],[83,71,60,78,65],[58,47,35,53,43],[35,19,7,29,12],[-5,-22,-40,-15,-31],[-94,-117,-143,-127,-105]]
 const TOWN := [[-8,5],[-9,-2],[0,-1],[8,0],[14,2],[18,8],[10,16],[3,12],[-5,8],[-10,4],[-17,3],[-16,-16],[-6,-17],[0,-26],[8,-16],[19,-14],[19,-4]]
 const RUG := [[-6,1],[-2,-3],[4,0],[7,6],[1,7],[-5,6],[0,0],[6,-3]]
@@ -47,6 +49,8 @@ static func entries(chapter: int,beat: int) -> Array:
 
 static func location(index: int,stage: int) -> Vector3:
 	var spec: Array=LIST[index]
+	if spec[4]=="AAA": return [Vector3(-12,0,-3),Vector3(-10,0,8),Vector3(10,0,8)][stage]
+	if spec[4]=="TTT": return J.LIBRARY+Vector3(0,0,1.8)
 	if spec[4]=="FFF": return Vector3(310,68,0)
 	var section: int=spec[5]
 	if stage>=3: stage-=1
@@ -62,6 +66,8 @@ static func location(index: int,stage: int) -> Vector3:
 	return J.valley(Vector3(p[0],0,p[1])) if spec[0]==2 else Vector3(p[0],0,p[1])
 
 static func duration(index: int,mode: String) -> float:
+	if mode=="A": return 14.0
+	if mode=="T": return 18.0
 	if mode=="F": return 120.0
 	var base := 108.0 if index<12 else 100.0
 	return base+{"R":-8,"E":4,"D":12,"S":0,"M":-6,"H":-4,"P":-2,"X":8,"C":0,"B":0,"K":0,"L":8,"V":0}[mode]

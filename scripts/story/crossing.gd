@@ -16,7 +16,6 @@ var speed := 0.0
 var course := []
 var streaks := []
 var deck: Node3D
-var previous := 0
 var leg := 0
 var rng := RandomNumberGenerator.new()
 

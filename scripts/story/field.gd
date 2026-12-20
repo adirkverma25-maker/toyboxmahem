@@ -1,5 +1,7 @@
 extends RefCounted
 ## One checkpoint of a field mission. The stage owns its scenery and attacks.
+const Atlas = preload("res://scripts/story/atlas.gd")
+var atlas: Atlas
 const Flight = preload("res://scripts/story/crossing.gd")
 var flight: Flight
 const Ops = preload("res://scripts/story/operations.gd")
@@ -44,6 +46,7 @@ var pulse := 0.0
 var last_lock := -1
 const SKILLS := ["Pulse","Patch","Freeze"]
 const RULES := {
+	"A":"Step back and aim high. Use Patch to repair the generator.",
 	"C":"Remember the order. Change symbols and confirm each one.",
 	"B":"Lock the needle on the lower arc to restore the circuits.",
 	"K":"Find the injured toys. Tap when each heartbeat peaks.",
@@ -78,6 +81,9 @@ func _init(s,index: int,part: int) -> void:
 	device=world.group(site,root)
 	g.combat.on_fire=fire
 	g.combat.story_slash=slash
+	if mode=="T":
+		if part==0: s.say(Ops.LIST[id][3],6)
+		return
 	if mode=="F":
 		flight=Flight.new(world,root,part)
 		actor.teleport(site+Vector3.UP*0.25)
@@ -108,6 +114,7 @@ func _init(s,index: int,part: int) -> void:
 	s.say(Ops.LIST[id][3] if part==0 else "Field radio|"+RULES[mode],6)
 
 func close() -> void:
+	if is_instance_valid(atlas): atlas.queue_free()
 	if is_instance_valid(root): root.queue_free()
 
 func radius() -> float:
@@ -139,6 +146,10 @@ func model(kind: String) -> Node3D:
 		wing.rotation.y=i*TAU/(6 if kind=="nest" else 3)
 		world.block(Vector3(0.74,0.06,0),Vector3(0.8,0.16,0.32),hull,wing,0.045).rotation.z=0.45
 		world.block(Vector3(1.05,0.15,0),Vector3(0.12,0.16,0.3),glow,wing).rotation.z=0.45
+	if kind=="pod":
+		world.mesh(Geo.cylinder(0.43,0.08,1.1,8),glow,Vector3.DOWN*0.66,body)
+		for i in 4:
+			world.mesh(Geo.torus(0.42-i*0.08,0.06,6,16),glow,Vector3.UP*(0.5+i*0.35),body).rotation.x=PI/2
 	Merge.flatten_by_material(body)
 	if kind=="nest": body.scale=Vector3.ONE*1.5
 	templates[kind]=body
@@ -155,10 +166,12 @@ func spawn(kind: String) -> void:
 		if pos.distance_to(site)<6:
 			pos=floor_at(site+Vector3(cos(angle),0,sin(angle))*8)
 		signal_position=pos
+	if kind=="pod":
+		pos=site+Vector3(cos(angle)*6,10,sin(angle)*6)
 	if mode=="F": pos=site+Vector3(rng.randf_range(-6,6),0,-14)
 	var node := model(kind)
 	node.position=pos+Vector3.UP*1.5
-	units.append({"node":node,"kind":kind,"hp":{"nest":235,"scout":148,"leech":50,"drone":65}[kind],"timer":rng.randf_range(1.5,3.0),"seed":angle,"stuck":0.0})
+	units.append({"node":node,"kind":kind,"hp":{"pod":160,"nest":235,"scout":148,"leech":50,"drone":65}[kind],"timer":rng.randf_range(1.5,3.0),"seed":angle,"stuck":0.0})
 
 func hit(u: Dictionary,damage: float) -> void:
 	if not units.has(u): return
@@ -168,6 +181,9 @@ func hit(u: Dictionary,damage: float) -> void:
 	g.fx.hit_spark(p,"#ff8241",false,false)
 	if u.hp>0: return
 	kills+=1
+	if u.kind=="pod":
+		count+=1
+		progress=count
 	if kills%4==0: energy=mini(4,energy+1)
 	if (mode in ["P","H"] and u.kind in ["scout","nest"]) or (mode=="S" and count+drops.size()<required):
 		var base := floor_at(p)
@@ -225,7 +241,7 @@ func move_units(dt: float) -> int:
 	var attached := 0
 	for u in units:
 		var node: Node3D=u.node
-		if pulse>0: continue
+		if pulse>0 or u.kind=="pod": continue
 		var dest := target if u.kind=="leech" else actor.pos
 		var offset := dest-node.position
 		offset.y=0
@@ -327,6 +343,43 @@ func waves(dt: float) -> void:
 		spawn("drone")
 		if stage>=3 and mode!="S": spawn("scout")
 
+func air_raid(s,dt: float) -> bool:
+	until_spawn-=dt
+	if until_spawn<=0 and count<duration:
+		spawn("pod")
+		if count%3==0 and units.size()<5: spawn("drone")
+		until_spawn=8.0
+		g.audio.countdown(false)
+	move_units(dt)
+	impacts(dt)
+	var aim := site
+	var seconds := until_spawn
+	for u in units.duplicate():
+		if u.kind!="pod": continue
+		if pulse<=0: u.stuck+=dt
+		var t := clampf(u.stuck/(7.5-stage*0.55),0,1)
+		var angle: float=u.seed+stage*t*0.64
+		var radial := Vector3(cos(angle),0,sin(angle))*6*(1.0-t*t)
+		var node: Node3D=u.node
+		node.position=site+radial+Vector3.UP*(11.5-10.25*t)
+		node.rotation.y+=dt*3
+		if t>=1:
+			node.queue_free()
+			units.erase(u)
+			battery-=25
+			g.fx.explosion(node.position,Vector3.UP,["#ff2942","#fe762c","#fff489"],false)
+			g.player.add_trauma(0.42)
+			if battery<=0:
+				g.combat.apply_damage(actor,null,actor.max_health*3,false,actor.pos,"block",Vector3.UP)
+			continue
+		if aim==site:
+			aim=node.position
+			seconds=(1-t)*(7.5-stage*0.55)
+	s.point.position=aim
+	s.goal.text="Generator %d%%    /    %d of %d intercepted"%[battery,count,duration]
+	s.hint.text=("Impact in %.1fs    •    "%seconds+s.bearing(aim-actor.pos)) if aim!=site else "Next launch in %.1fs    •    Patch repairs the generator"%seconds
+	return count>=duration and actor.alive
+
 func objective() -> Vector3:
 	if not drops.is_empty():
 		return drops[0].position
@@ -338,7 +391,27 @@ func objective() -> Vector3:
 func tick(s,dt: float,use: bool,cycle: bool) -> bool:
 	var key := GInput.action_name("inspect")
 	var swap := GInput.action_name("ability1" if GInput.using_pad else "weapon2")
-	s.heading.text="%s   /   %d OF 6    •    %s Cycle    %s %s ×%d" % [Ops.LIST[id][2].to_upper(),stage+1,swap,key,SKILLS[skill],energy]
+	s.heading.text="%s   /   %d OF %d    •    %s Cycle    %s %s ×%d" % [Ops.LIST[id][2].to_upper(),stage+1,Ops.LIST[id][4].length(),swap,key,SKILLS[skill],energy]
+	if mode=="T":
+		if not started:
+			s.heading.text="THE LANTERN LIBRARY"
+			s.goal.text="Find the printing press"
+			s.hint.text=s.bearing(site-actor.pos)+"    /    Approach the desk"
+			if actor.pos.distance_to(site)>2.6: return false
+			started=true
+			s.point.hide()
+			atlas=Atlas.new(stage)
+			s.overlay.add_child(atlas)
+			atlas.set_anchors_preset(Control.PRESET_CENTER)
+			atlas.offset_left=-325
+			atlas.offset_right=325
+			atlas.offset_top=-176
+			atlas.offset_bottom=176
+			s.say("")
+		elapsed+=dt
+		var complete := atlas.tick(s,dt,use,cycle,key,swap)
+		progress=atlas.stroke
+		return complete
 	if cycle and mode not in LOCAL:
 		skill=(skill+1)%3
 		s.data.skill=skill
@@ -358,6 +431,7 @@ func tick(s,dt: float,use: bool,cycle: bool) -> bool:
 	if mode in LOCAL:
 		return local_tick(s,dt,use,cycle,key,swap)
 	if use: power()
+	if mode=="A": return air_raid(s,dt)
 	waves(dt)
 	var attached := move_units(dt)
 	impacts(dt)

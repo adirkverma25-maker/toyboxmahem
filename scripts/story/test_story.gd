@@ -40,6 +40,7 @@ func run(g, name: String, shots: String) -> void:
 		s.actor.alive=false
 		s.tick(0.05)
 		check(s.actor.alive and s.actor.kills==0,"death restart")
+		s.data.seconds=0.0 # Exclude the two deliberately failed attempts from the pace report.
 		for i in 3: kill(g,s.enemies[i])
 		s.tick(29.9)
 		check(s.scene==-1 and s.actor.kills==3,"early quota")
@@ -60,6 +61,29 @@ func run(g, name: String, shots: String) -> void:
 			continue
 		if s.field:
 			var active = s.field
+			if shots!="" and active.mode=="A" and active.stage==0:
+				s.actor.teleport(active.site+Vector3(0,0,4))
+				s.tick(0.02)
+				for n in 12:
+					var look: Vector3=active.units[0].node.position-s.actor.pos-Vector3.UP*1.5
+					s.actor.yaw=atan2(-look.x,-look.z)
+					s.actor.pitch=asin(look.normalized().y)
+					g._game_tick(0.04,0.04,false)
+					s.tick(0.04)
+				await capture(g,shots,"raid")
+			if active.mode=="T" and active.stage==1 and not tested_press_restart:
+				tested_press_restart=true
+				s.actor.teleport(active.site)
+				s.tick(0.0)
+				var old_press = active.atlas
+				s.restart()
+				check(old_press.is_queued_for_deletion(),"close old printing panel on restart")
+				check(s.field and s.field.mode=="T" and s.field.stage==1,"resume at second plate")
+				continue
+			if shots!="" and active.mode=="T" and active.stage==0:
+				s.actor.teleport(active.site)
+				s.tick(0.02)
+				await capture(g,shots,"atlas")
 			if shots!="" and active.stage==0 and not photographed:
 				s.actor.teleport(active.site+Vector3(0,0,4.0))
 				s.actor.yaw=0
@@ -75,7 +99,7 @@ func run(g, name: String, shots: String) -> void:
 			if s.field==active: break
 			continue
 		if s.waiting>0:
-			s.tick(6)
+			s.tick(s.waiting+0.001)
 			continue
 		var step: Array=s.current()
 		print("[story] ",index,".",s.beat," ",step[0])
@@ -85,6 +109,11 @@ func run(g, name: String, shots: String) -> void:
 				s.actor.teleport(s.J.LIBRARY+Vector3(0,0,11))
 				s.actor.yaw=0
 				s.actor.pitch=-0.03
+			if index==4:
+				g.fx.clear()
+				s.actor.teleport(s.W.dune(0,14))
+				s.actor.yaw=0
+				s.actor.pitch=0
 			for n in 8: g._game_tick(0.03,0.03,false)
 			await capture(g,shots,"event_%d"%index)
 		if index==2 and s.beat==3:
@@ -123,6 +152,11 @@ func run(g, name: String, shots: String) -> void:
 					s.brood.hurt(unit,3000)
 					check(s.brood.anchors.size()==3+armor,"armor pylons")
 					s.tick(0.12)
+					if shots!="" and armor==1:
+						s.actor.teleport(s.W.dune(0,17))
+						s.actor.yaw=0
+						for n in 6: g._game_tick(0.03,0.03,false)
+						await capture(g,shots,"shields")
 					for anchor in s.brood.anchors.duplicate():
 						var p: Vector3=anchor.base.position
 						s.actor.teleport(p+Vector3(0,0,2))
@@ -174,9 +208,11 @@ func run(g, name: String, shots: String) -> void:
 		s.tick(0.01)
 	check(s.ending,"finished")
 	if index==2: check(s.data.flags.has("scroll") and s.data.flags.has("build") and s.data.credits==50+12*s.data.rank,"crafted")
+	print("[campaign-clock] ",index," ",s.data.seconds," ",s.data.to_scroll)
 	print("[story] failures=",failures)
 	g.get_tree().quit(failures)
 
+var tested_press_restart := false
 var photographed := false
 var failures := 0
 
@@ -184,7 +220,6 @@ var failures := 0
 ## without recoil or occlusion. The combat clock and objective rules stay live.
 func play_stage(s,f) -> void:
 	var dt := 0.5
-	var travel := 0.0
 	var old_count: int = f.count
 	var delay := 0.0
 	for n in 1200:
@@ -193,12 +228,17 @@ func play_stage(s,f) -> void:
 		if f.mode in ["P","H"] and f.started:
 			dest=f.objective()
 			dest.y=f.floor_at(dest).y
-		if not f.started: travel+=dt
 		s.actor.teleport(s.actor.pos.move_toward(dest,dt*4.6))
 		s.actor.health=s.actor.max_health
 		delay-=dt
 		if f.started and delay<=0 and f.units.size()>0 and f.units[0].node.position.distance_to(s.actor.pos)<14:
-			f.hit(f.units[0],40)
+			if f.mode=="A" and f.units[0].kind=="pod":
+				# Exercise actual warhead hit detection and any blocked approaches.
+				var eye: Vector3=s.actor.chest_pos()
+				var ray: Vector3=(f.units[0].node.position-eye).normalized()
+				f.fire(s.actor,{"cfg":{"damage":40}},eye,ray,null,0)
+			else:
+				f.hit(f.units[0],40)
 			delay=0.5
 		if old_count!=f.count:
 			old_count=f.count
@@ -208,15 +248,23 @@ func play_stage(s,f) -> void:
 		var use := false
 		var cycle := false
 		if f.started:
+			if f.mode=="T":
+				cycle=f.atlas.ink!=f.atlas.wanted(f.atlas.stroke)
+				use=not cycle and absf(f.atlas.progress+dt*f.atlas.speed-f.atlas.mark())<0.05
 			if f.mode=="C" and int(f.reveal/1.25)>=f.sequence.size():
 				cycle=f.symbol!=f.sequence[f.cursor]
 				use=not cycle
 			if f.mode=="B": use=fmod(f.charge,5.0)>=1.6 and fmod(f.charge,5.0)<2.4
 			if f.mode=="K": use=fmod(f.charge,4.0)>=2.6
 			if f.mode=="V": s.actor.teleport(f.target+Vector3.UP)
-		if f.tick(s,dt,use,cycle):
-			print("[pace] ",f.id," ",f.stage," ",f.mode," ",travel+f.elapsed," ",f.kills)
-			s.finish_field()
+		if cycle: give_input(s,"weapon2",true)
+		if use: give_input(s,"inspect",true)
+		s.tick(dt)
+		if cycle: give_input(s,"weapon2",false)
+		if use: give_input(s,"inspect",false)
+		if s.field!=f:
+			check(int(s.data.operations.get(str(f.id),0))==f.stage+1,"stage checkpoint")
+			print("[pace] ",f.id," ",f.stage," ",f.mode," ",(n+1)*dt," ",f.kills)
 			return
 	check(false,"blocked field "+str(f.id)+" / "+str(f.stage))
 
