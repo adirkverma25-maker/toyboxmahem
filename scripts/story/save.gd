@@ -6,7 +6,7 @@ static func key(id: String) -> String:
 	return KEY if id == "" else KEY + ":" + id
 
 static func fresh() -> Dictionary:
-	return {"chapter":0,"checkpoint":0,"cleared":[],"guns":[],"active":"knife","jobs":[],"credits":0,"flags":{}}
+	return {"chapter":0,"checkpoint":0,"cleared":[],"guns":[],"active":"knife","jobs":[],"credits":0,"operations":{},"seconds":0.0,"to_scroll":0.0,"rank":0,"skill":0,"flags":{}}
 
 static func read() -> Dictionary:
 	var stored = Store.get_json(key(Accounts.current().id))

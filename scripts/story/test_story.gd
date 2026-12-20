@@ -45,7 +45,7 @@ func run(g, name: String, shots: String) -> void:
 		check(s.scene==-1 and s.actor.kills==3,"early quota")
 		s.tick(0.2)
 		check(s.scene==0,"rescue")
-	for i in 130:
+	for i in 240:
 		if s.ending: break
 		if s.scene>=0:
 			for j in 88:
@@ -55,6 +55,25 @@ func run(g, name: String, shots: String) -> void:
 					await capture(g,shots,"film_%d_%d"%[index,j])
 				if s.ending: break
 			break
+		if s.field_wait>0:
+			s.tick(s.field_wait+0.01)
+			continue
+		if s.field:
+			var active = s.field
+			if shots!="" and active.stage==0 and not photographed:
+				s.actor.teleport(active.site+Vector3(0,0,4.0))
+				s.actor.yaw=0
+				for n in 15:
+					if not active.units.is_empty():
+						var look: Vector3=active.units[0].node.position-s.actor.pos
+						s.actor.yaw=atan2(-look.x,-look.z)
+					g._game_tick(0.04,0.04,false)
+					s.tick(0.04)
+				await capture(g,shots,"mission_%d"%index)
+				photographed=true
+			play_stage(s,active)
+			if s.field==active: break
+			continue
 		if s.waiting>0:
 			s.tick(6)
 			continue
@@ -92,14 +111,30 @@ func run(g, name: String, shots: String) -> void:
 			"warden":
 				var unit = s.brood.units.front()
 				s.brood.hurt(unit,2000)
-				check(unit.hp==1500,"armor")
+				check(unit.hp==4500,"armor")
 				s.actor.teleport(s.W.dune(-10,0))
 				for j in 35: s.tick(0.1)
 				check(s.brood.open,"vulnerability")
 				var origin: Vector3=s.actor.eye_pos()
 				var ray: Vector3=(unit.root.position+Vector3.UP*2.3-origin).normalized()
 				g.combat.fire(s.actor,s.actor.weapon(),origin,ray,origin,0.0)
-				check(unit.hp<1500,"live shot damages exposed shell")
+				check(unit.hp<4500,"live shot damages exposed shell")
+				for armor in [1,2]:
+					s.brood.hurt(unit,3000)
+					check(s.brood.anchors.size()==3+armor,"armor pylons")
+					s.tick(0.12)
+					for anchor in s.brood.anchors.duplicate():
+						var p: Vector3=anchor.base.position
+						s.actor.teleport(p+Vector3(0,0,2))
+						origin=s.actor.eye_pos()
+						ray=(anchor.gem.global_position-origin).normalized()
+						for shot in 8: s.brood.fire(s.actor,s.actor.weapon(),origin,ray,origin,0.0)
+					check(s.brood.anchors.is_empty(),"broken anchors")
+					s.actor.teleport(s.W.dune(-10,0))
+					s.tick(0.01)
+					s.actor.teleport(s.W.dune(8,0))
+					for n in 31: s.tick(0.1)
+					check(s.brood.open,"Warden reopened")
 				s.brood.hurt(unit,2000)
 			"rescue":
 				s.actor.teleport(step[2])
@@ -135,14 +170,56 @@ func run(g, name: String, shots: String) -> void:
 				if step[0]=="jobs" and s.data.jobs.size()==3:
 					s.actor.teleport(s.J.SHOP)
 					press(s,"inspect")
-					check(s.data.guns.has("atm") and s.data.credits==60,"purchase")
+					check(s.data.guns.has("atm") and s.data.credits==60+12*s.data.rank,"purchase")
 		s.tick(0.01)
 	check(s.ending,"finished")
-	if index==2: check(s.data.flags.has("scroll") and s.data.flags.has("build") and s.data.credits==50,"crafted")
+	if index==2: check(s.data.flags.has("scroll") and s.data.flags.has("build") and s.data.credits==50+12*s.data.rank,"crafted")
 	print("[story] failures=",failures)
 	g.get_tree().quit(failures)
 
+var photographed := false
 var failures := 0
+
+## Deterministic field bot. Travel uses a direct line, and shots are resolved
+## without recoil or occlusion. The combat clock and objective rules stay live.
+func play_stage(s,f) -> void:
+	var dt := 0.5
+	var travel := 0.0
+	var old_count: int = f.count
+	var delay := 0.0
+	for n in 1200:
+		var dest: Vector3=f.objective() if f.started else f.site
+		if f.mode=="F": dest=f.site+Vector3(f.flight.lane/6.1,0,0)
+		if f.mode in ["P","H"] and f.started:
+			dest=f.objective()
+			dest.y=f.floor_at(dest).y
+		if not f.started: travel+=dt
+		s.actor.teleport(s.actor.pos.move_toward(dest,dt*4.6))
+		s.actor.health=s.actor.max_health
+		delay-=dt
+		if f.started and delay<=0 and f.units.size()>0 and f.units[0].node.position.distance_to(s.actor.pos)<14:
+			f.hit(f.units[0],40)
+			delay=0.5
+		if old_count!=f.count:
+			old_count=f.count
+			delay=1.0
+		s.g.time+=dt
+		s.g.combat.now=s.g.time
+		var use := false
+		var cycle := false
+		if f.started:
+			if f.mode=="C" and int(f.reveal/1.25)>=f.sequence.size():
+				cycle=f.symbol!=f.sequence[f.cursor]
+				use=not cycle
+			if f.mode=="B": use=fmod(f.charge,5.0)>=1.6 and fmod(f.charge,5.0)<2.4
+			if f.mode=="K": use=fmod(f.charge,4.0)>=2.6
+			if f.mode=="V": s.actor.teleport(f.target+Vector3.UP)
+		if f.tick(s,dt,use,cycle):
+			print("[pace] ",f.id," ",f.stage," ",f.mode," ",travel+f.elapsed," ",f.kills)
+			s.finish_field()
+			return
+	check(false,"blocked field "+str(f.id)+" / "+str(f.stage))
+
 func check(ok: bool,what: String) -> void:
 	if not ok:
 		failures+=1

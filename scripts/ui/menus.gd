@@ -2633,7 +2633,7 @@ func story_menu(earned := -1) -> void:
 		var b := UI.btn(label+("   •   Cleared" if data.cleared.has(i) else ("   +%d" % book[i].COINS if unlocked else "   •   Locked")),"",false,func(): cb.story.call(i,-1))
 		b.disabled = not unlocked
 		v.add_child(b)
-	v.add_child(UI.label("%d BRASS    /    %d GUNS" % [data.credits,data.guns.size()],UI.BOLD,16,UI.TEAL))
+	v.add_child(UI.label("%d BRASS   /   %d GUNS   /   %d OF 25 MISSIONS   /   %dH %02dM" % [data.credits,data.guns.size(),data.rank,int(data.seconds)/3600,int(data.seconds/60)%60],UI.BOLD,16,UI.TEAL))
 	var back_btn := UI.btn("Lobby","ghost",true,main)
 	back_btn.set_meta("is_back",true)
 	v.add_child(back_btn)

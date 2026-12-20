@@ -139,15 +139,27 @@ static func dune(x: float,z: float) -> Vector3:
 	return WOODS+Vector3(x,height(x,z,true),z)
 
 func scatter(geo: Geo, mat: Material, transforms: Array) -> void:
+	# Spatial batches let Godot cull the far side of the forest.
+	var chunks := {}
+	for xf in transforms:
+		var cell := Vector2i(floori(xf.origin.x/32),floori(xf.origin.z/32))
+		if not chunks.has(cell): chunks[cell]=[]
+		chunks[cell].append(xf)
+	var shared_mesh := geo.to_mesh(mat)
+	for list in chunks.values():
+		chunk(shared_mesh,list)
+
+func chunk(shared_mesh: Mesh,transforms: Array) -> void:
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = geo.to_mesh(mat)
+	batch.mesh = shared_mesh
 	batch.instance_count = transforms.size()
 	for i in transforms.size():
 		batch.set_instance_transform(i,transforms[i])
 	var holder := MultiMeshInstance3D.new()
 	add_child(holder)
 	holder.multimesh = batch
+	holder.visibility_range_end=75
 
 func terrain(sand: bool) -> void:
 	var length := 50 if sand else 166
@@ -163,9 +175,10 @@ func terrain(sand: bool) -> void:
 			for ix in [n,n+1,n+101,n+1,n+102,n+101]:
 				st.add_index(ix)
 	st.generate_normals()
+	st.generate_tangents()
 	var ground := MeshInstance3D.new()
 	ground.mesh = st.commit()
-	ground.material_override = Real.mat("coast_sand_01",{"scale":4.0}) if sand else Real.mat("knitted_fleece",{"scale":2.3,"tint":"#67966f","grey":true})
+	ground.material_override = Real.mat("coast_sand_01",{"scale":4.0}) if sand else carpet()
 	add_child(ground)
 	var cs := CollisionShape3D.new()
 	cs.shape = ground.mesh.create_trimesh_shape()
@@ -193,25 +206,26 @@ func terrain(sand: bool) -> void:
 		trunks.append(Transform3D(lean.scaled_local(Vector3(h*0.036,h,h*0.036)),p+lean.y*h*0.5))
 		if dist<22:
 			solid(p+Vector3.UP*2,Vector3(0.64,5,0.64))
-		for j in 7:
+		for j in 13:
 			var a := j*2.4+x
 			var dir := Vector3(cos(a),0.22,sin(a)).normalized()
-			var l := h*(0.18-j*0.015)
-			var b := p+lean.y*h*(0.31+j*0.09)
+			var l := h*(0.21-j*0.012)
+			var b := p+lean.y*h*(0.23+j*0.060)
 			var rot := Basis(Quaternion(Vector3.UP,dir))
 			branches.append(Transform3D(rot.scaled_local(Vector3(0.14,l,0.14)),b+dir*l*0.5))
 			var foliage := needles if j%2 else needles2
-			foliage.append(Transform3D(Basis(Vector3.UP,-a).scaled_local(Vector3(l,0.72*l,l*0.72)),b+dir*l*0.56))
+			foliage.append(Transform3D(Basis(Vector3.UP,-a).scaled_local(Vector3(l*0.93,0.63*l,l*0.8)),b+dir*l*0.56))
 	for i in 24000:
 		var z := rng.randf_range(-164,164)
 		var dx := rng.randf_range(-17,17)
 		var h := rng.randf_range(0.12,0.62) if absf(dx)>2.4 else rng.randf_range(0.025,0.07)
-		curls.append(Transform3D(Basis.from_euler(Vector3(0.26,dx,rng.randf_range(-0.55,0.55))).scaled_local(Vector3(0.1,h,0.1)),trail(z,dx)+Vector3.UP*h*0.42))
-	scatter(Geo.cylinder(0.24,0.83,1,9),Real.mat("fine_grained_wood",{"tint":"#493d31","scale":3}),trunks)
+		curls.append(Transform3D(Basis.from_euler(Vector3(0.26,dx,rng.randf_range(-0.55,0.55))).scaled_local(Vector3(0.2,h,0.2)),trail(z,dx)-Vector3.UP*0.03))
+	scatter(Geo.cylinder(0.24,0.83,1,9),Real.mat("rock_04",{"tint":"#6d4c33","scale":1.8}),trunks)
 	scatter(Geo.cylinder(0.12,0.8,1,5),wood,branches)
-	scatter(Geo.sphere(1,6,4),Real.mat("leafy_grass",{"tint":"#39795c","scale":1.4}),needles)
-	scatter(Geo.sphere(1,7,4),Real.mat("leafy_grass",{"tint":"#759854","scale":1.2}),needles2)
-	scatter(Geo.cone(0.37,1,4),Mats.std("#233e23",0.97),curls)
+	var bough := spray(false)
+	scatter(bough,leaf_material("#244631",0.09),needles)
+	scatter(bough,leaf_material("#436843",0.13),needles2)
+	scatter(spray(true),leaf_material("#60783b",0.045),curls)
 	understory()
 	for i in range(-152,155,8):
 		var p := trail(i,2.7)
@@ -232,6 +246,7 @@ func terrain(sand: bool) -> void:
 	lamp(center+Vector3(0,4,3),"#ffb455",10,4)
 
 func sandpit() -> void:
+	sand_detail()
 	var clay := Real.mat("large_sandstone_blocks_01",{"scale":3.0})
 	for i in 22:
 		var a := i*TAU/22
@@ -344,7 +359,94 @@ func understory() -> void:
 		if i%2==0:
 			sparks.append(Transform3D(Basis.IDENTITY,trail(z,dx*0.7)+Vector3.UP*rng.randf_range(0.4,4.6)))
 	scatter(Geo.sphere(1,8,6),Real.mat("rock_04",{"scale":1.2,"tint":"#99aaa1"}),rocks)
-	scatter(Geo.sphere(1,5,4),Mats.std("#2a603f",0.93),fronds)
+	scatter(Geo.sphere(1,6,5),Real.mat("leafy_grass",{"scale":1.5,"tint":"#568754"}),fronds)
 	scatter(Geo.cylinder(0.25,0.35,1.8,6),Mats.std("#d7b285"),stems)
 	scatter(Geo.sphere(1,8,5).scale(1,0.58,1),Mats.std("#a94127"),caps)
 	scatter(Geo.sphere(0.025,4,3),Mats.glow("#ffdc76",1.8),sparks)
+
+## Build a cluster once and instance it around each bough. The tip coordinates
+## control wind response independently of each tree's scale.
+func spray(grass: bool) -> Geo:
+	var result := Geo.new()
+	var total := 5 if grass else 24
+	for i in total:
+		var a := i*2.39996
+		var t := float(i)/total
+		var base := Vector3(cos(a)*0.97,0,sin(a)*0.97)
+		if grass: base*=0.74
+		else: base=Vector3(t*1.6-0.84,sin(a)*0.11,cos(a)*0.14)
+		var tip := base+Vector3(cos(a)*0.95,rng.randf_range(0.48,1.0),sin(a)*0.95) if grass else base+Vector3(0.54,-0.12+sin(a)*0.28,cos(a)*(1-t*0.65))
+		var wide := Vector3(sin(a),0,-cos(a))*0.12 if grass else Vector3(0.097,0.07,0.016)
+		var middle := base.lerp(tip,0.63)+Vector3.UP*0.10
+		var normal := Vector3.UP
+		result._tri(base-wide*0.4,base+wide*0.4,middle+wide,normal,normal,normal,Vector2(0.3,0),Vector2(0.7,0),Vector2(1,0.62))
+		result._tri(base-wide*0.4,middle+wide,middle-wide,normal,normal,normal,Vector2(0.3,0),Vector2(1,0.62),Vector2(0,0.62))
+		result._tri(middle-wide,middle+wide,tip,normal,normal,normal,Vector2(0,0.62),Vector2(1,0.62),Vector2(0.5,1))
+	return result
+
+func leaf_material(tint: String,sway: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader=preload("res://scripts/story/leaves.gdshader")
+	mat.set_shader_parameter("color",Color(tint))
+	mat.set_shader_parameter("pine",sway>0.06)
+	mat.set_shader_parameter("sway",sway if not Settings.get_v("reducedMotion") else 0.0)
+	return mat
+
+func carpet() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader=preload("res://scripts/story/forest_floor.gdshader")
+	var sources := {"weave":"knitted_fleece","soil":"tarred_gravel","moss":"leafy_grass"}
+	for key in sources:
+		mat.set_shader_parameter(key,Real.tex(sources[key],"diff"))
+		mat.set_shader_parameter(key+"_normal",Real.tex(sources[key],"nor"))
+	return mat
+
+## Lights hanging from the bedroom furniture and the reclaimed power lines.
+func canopy(market: bool) -> void:
+	var overhead := group(Vector3.ZERO)
+	var cable := Mats.rubber("#221c28")
+	var ends := [-10,10] if market else [-12,12]
+	for row in 4:
+		var z := float(row*5-8)
+		var previous := Vector3(ends[0],5.6,z)
+		for side in ends:
+			block(Vector3(side,2.8,z),Vector3(0.16,5.6,0.16),wood,overhead)
+		for i in range(1,25):
+			var t := i/24.0
+			var p := Vector3(lerpf(ends[0],ends[1],t),5.6-sin(t*PI)*1.1,z)
+			var d := p-previous
+			var line := block((p+previous)*0.5,Vector3(d.length(),0.035,0.035),cable,overhead)
+			line.rotation.z=atan2(d.y,d.x)
+			var tint: String=["#ffb552","#f05454","#68ded3","#ffce7a"][(row+i)%4]
+			if i%2:
+				mesh(Geo.sphere(0.094,8,5),Mats.glow(tint,1.5),p-Vector3.UP*0.10,overhead)
+			else:
+				mesh(Geo.cone(0.17,0.54,4),Mats.plastic(tint),p-Vector3.UP*0.25,overhead).rotation.z=PI
+			if i==12: lamp(p-Vector3.UP*0.4,"#ffc76c",6,1.7,overhead)
+			previous=p
+	Merge.flatten_by_material(overhead)
+
+func sand_detail() -> void:
+	var stones := []
+	var shards := []
+	for i in 2350:
+		var a := rng.randf_range(0,TAU)
+		var distance := rng.randf_range(4,27)
+		var p := dune(cos(a)*distance,sin(a)*distance)
+		var scale_ := rng.randf_range(0.025,0.19)*(2 if distance>20 else 1)
+		stones.append(Transform3D(Basis(Vector3.UP,a).scaled_local(Vector3(1,0.47,0.75)*scale_),p))
+		if i%4==0 and distance>15:
+			var tilt := Basis.from_euler(Vector3(sin(distance)*0.6,a,cos(a*3)*0.55))
+			shards.append(Transform3D(tilt.scaled_local(Vector3(0.34,rng.randf_range(0.6,3.7),0.34)),p))
+	scatter(Geo.sphere(1,6,4),Real.mat("rock_04",{"scale":1.3,"tint":"#deab7c"}),stones)
+	scatter(Geo.cone(0.9,1,5),Mats.metal("#ba7052",0.43),shards)
+	for i in 12:
+		var angle := TAU*i/12
+		var at := dune(cos(angle)*24,sin(angle)*24)
+		var spike := group(at)
+		var color := Mats.glow("#ff5327")
+		mesh(Geo.cylinder(0.22,0.68,4,7),steel,Vector3.UP*2,spike)
+		for j in 3:
+			mesh(Geo.torus(0.34-j*0.055,0.045),color,Vector3.UP*(3.3+j*0.35),spike).rotation.x=PI/2
+		mesh(Geo.sphere(0.28),color,Vector3.UP*4.4,spike)
+		Merge.flatten_by_material(spike)

@@ -31,12 +31,18 @@ func _ready() -> void:
 	var state := Save.read()
 	state.checkpoint = 2
 	state.jobs = [0,1]
+	state.rank=3
+	state.operations={"0":6,"1":6,"2":6,"3":4}
+	state.seconds=1923.75
+	state.skill=2
 	state.guns = ["atm"]
 	Save.write(state)
 	Store._loaded = false
 	Store._data = {}
 	Accounts.use_epic("test_one","Tester")
 	check(Save.read().checkpoint == 2 and Save.read().guns.has("atm") and Save.read().jobs.has(1),"first sign-in carries checkpoint, guns and jobs")
+	var saved := Save.read()
+	check(saved.operations["3"]==4 and saved.rank==3 and saved.skill==2 and saved.seconds==1923.75,"field stage and play clock survive restart and transfer")
 	check(complete(0) == 0 and complete(1) == 75 and complete(1) == 0,"first clear survives disk reload and transfer")
 	check(Progress.coins == coins+100 and Progress.owned == before,"coins only")
 	for i in range(2,7):

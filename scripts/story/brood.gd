@@ -58,13 +58,17 @@ func spawn(count: int, center: Vector3, large: bool, town := false) -> void:
 				w.mesh(Geo.cylinder(0.072,0.008,0.76,6),w.brass,Vector3(side*0.8,-0.1,0),limb).rotation.z=side*0.48
 				legs.append(limb)
 		node.scale = Vector3.ONE*(4.4 if large else 0.8)
-		units.append({"root":node,"body":thorax,"core":core,"legs":legs,"hp":1500.0 if large else 30.0,"delay":0.7+i*0.25,"i":i})
+		units.append({"root":node,"body":thorax,"core":core,"legs":legs,"hp":4500.0 if large else 30.0,"delay":0.7+i*0.25,"i":i})
 
 func hurt(u: Dictionary, damage: float) -> void:
-	if boss and not open:
+	if boss and (not open or not anchors.is_empty()):
 		g.audio.impact("metal",u.root.position,0.65)
 		return
 	u.hp -= damage
+	if boss and armor<2 and u.hp<=(2-armor)*1500:
+		u.hp=(2-armor)*1500
+		raise_shields(u)
+		return
 	g.hud.hit("kill" if u.hp<=0 else "hit")
 	if u.hp <= 0:
 		g.fx.explosion(u.root.position+Vector3.UP*0.45,Vector3.UP,["#7647ad","#68d9e8","#ee922b"],true)
@@ -75,6 +79,8 @@ func hurt(u: Dictionary, damage: float) -> void:
 
 func slash(a: Actor, md: Dictionary) -> void:
 	if a != g.player.actor: return
+	for anchor in anchors.duplicate():
+		if a.pos.distance_to(anchor.base.position)<md.range+0.9: break_anchor(anchor,md.damage)
 	for u in units.duplicate():
 		var d: Vector3 = u.root.position-a.pos
 		d.y = 0
@@ -84,6 +90,16 @@ func slash(a: Actor, md: Dictionary) -> void:
 func fire(a,ws,origin,dir,_m,_spread) -> void:
 	if a != g.player.actor or units.is_empty(): return
 	var nearest := INF
+	if not anchors.is_empty():
+		var pick := {}
+		for anchor in anchors:
+			var point: Vector3=anchor.gem.global_position
+			var t: float=(point-origin).dot(dir)
+			if t>0 and t<nearest and point.distance_to(origin+dir*t)<0.97 and g.phys.los(origin,point,true):
+				nearest=t
+				pick=anchor
+		if pick: break_anchor(pick,ws.cfg.damage)
+		return
 	var victim := {}
 	for u in units:
 		var p: Vector3 = u.root.position+Vector3.UP*(2.3 if boss else 0.44)
@@ -118,7 +134,10 @@ func update(dt: float, a: Actor) -> void:
 			g.player.add_trauma(0.12)
 
 func warden(u: Dictionary,dt: float,a: Actor) -> void:
-	period = 5.6 if u.hp>950 else (4.9 if u.hp>450 else 4.2)
+	if not anchors.is_empty():
+		shield_phase(dt,a)
+		return
+	period=[5.6,4.9,4.2][armor]
 	var contact := period*0.57
 	if phase == 0 or clock >= period:
 		clock = 0
@@ -145,3 +164,82 @@ func warden(u: Dictionary,dt: float,a: Actor) -> void:
 		g.fx.explosion(target,Vector3.UP,["#f4ce94","#cf8547","#77502b"],false)
 		if a.pos.distance_to(target)<4.4:
 			g.combat.apply_damage(a,null,47,false,a.pos,"block",Vector3.UP)
+
+## Armor is powered by the buried pylons. The first breach brings a low
+## shockwave. The second reverses the sweep and sends a second wave behind it.
+var armor := 0
+var anchors := []
+var wave_nodes := []
+var surge := 0.0
+var ray_origin := Vector3.ZERO
+var sweep: Node3D
+
+func raise_shields(u: Dictionary) -> void:
+	armor+=1
+	open=false
+	warning.hide()
+	u.core.hide()
+	surge=0
+	clock=0
+	phase=0
+	ray_origin=W.dune(0,0)
+	sweep=w.group(ray_origin)
+	w.block(Vector3(0,0.46,9.5),Vector3(0.15,0.12,19),w.ember,sweep)
+	if armor==2: w.block(Vector3(0,0.46,-9.5),Vector3(0.15,0.12,19),w.ember,sweep)
+	for i in 3+armor:
+		var angle := (i+0.5)*TAU/(3+armor)
+		var p := W.dune(9*cos(angle),9*sin(angle))
+		var tower: Node3D=w.group(p)
+		for layer in 4:
+			w.mesh(Geo.cylinder(0.77,1.08,0.5,7),w.steel,Vector3.UP*(0.23+layer*0.45),tower)
+		var gem: Node3D=w.group(Vector3.UP*2.45,tower)
+		w.mesh(Geo.cone(0.64,0.86,6),w.beacon,Vector3.UP*0.43,gem)
+		w.mesh(Geo.cone(0.64,0.86,6),w.beacon,Vector3.DOWN*0.43,gem).rotation.x=PI
+		w.mesh(Geo.torus(0.97,0.065,6,28),w.brass,Vector3.ZERO,gem).rotation.x=1.2
+		anchors.append({"base":tower,"gem":gem,"hp":310.0})
+	g.audio.collapse_land(ray_origin)
+
+func break_anchor(anchor: Dictionary,damage: float) -> void:
+	anchor.hp-=damage
+	g.hud.hit("hit")
+	g.fx.hit_spark(anchor.gem.global_position,"#67fff3",false,false)
+	if anchor.hp>0: return
+	g.fx.explosion(anchor.gem.global_position,Vector3.UP,["#1fa3b4","#ffffff","#eba54c"],false)
+	anchor.base.queue_free()
+	anchors.erase(anchor)
+	if anchors.is_empty():
+		sweep.queue_free()
+		for wave in wave_nodes: wave.node.queue_free()
+		wave_nodes.clear()
+		clock=0
+		phase=0
+		g.audio.countdown(true)
+
+func shield_phase(dt: float,a: Actor) -> void:
+	var before := surge
+	surge+=dt
+	sweep.rotation.y=surge*(0.59 if armor==1 else -0.82)
+	var p := sweep.to_local(a.pos)
+	if absf(p.x)<0.41 and (p.z>0 or armor==2) and absf(p.z)<19 and p.y<0.73 and g.time>=next_burn:
+		next_burn=g.time+1.2
+		g.combat.apply_damage(a,null,13,false,a.pos,"block",Vector3.UP)
+	for anchor in anchors: anchor.gem.rotation.y+=dt*1.8
+	if int(before/5.0)!=int(surge/5.0):
+		for i in armor:
+			var node: Node3D=w.mesh(Geo.torus(1,0.017,4,64),w.ember,ray_origin+Vector3.UP*0.31)
+			node.rotation.x=PI/2
+			wave_nodes.append({"node":node,"r":-float(i)*8,"hit":false})
+	for wave in wave_nodes.duplicate():
+		var old: float=wave.r
+		wave.r+=dt*5.2
+		wave.node.visible=wave.r>0
+		wave.node.scale=Vector3.ONE*maxf(0.01,wave.r)
+		var dist := Vector2(p.x,p.z).length()
+		if not wave.hit and old<dist and wave.r>=dist:
+			wave.hit=true
+			if p.y<0.64: g.combat.apply_damage(a,null,15,false,a.pos,"block",Vector3.UP)
+		if wave.r>=22:
+			wave.node.queue_free()
+			wave_nodes.erase(wave)
+
+var next_burn := 0.0

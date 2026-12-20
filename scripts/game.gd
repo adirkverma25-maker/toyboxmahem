@@ -1187,7 +1187,7 @@ func begin_story(index: int, checkpoint: int) -> void:
 
 func _day_seconds() -> float:
 	if story:
-		return fposmod(float(Story.BOOK[story.episode].hour)-Weather.START_HOUR,24.0)*Weather.DAY_SECONDS/24.0
+		return fposmod(story.light_hour()-Weather.START_HOUR,24.0)*Weather.DAY_SECONDS/24.0
 	if match_ == null:
 		return 0.0
 	if mode == "training":

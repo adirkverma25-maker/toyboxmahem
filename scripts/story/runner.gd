@@ -5,6 +5,12 @@ const W = preload("res://scripts/story/world.gd")
 const Storm = preload("res://scripts/story/storm.gd")
 const Brood = preload("res://scripts/story/brood.gd")
 const BOOK = J.BOOK
+const Ops = preload("res://scripts/story/operations.gd")
+const Field = preload("res://scripts/story/field.gd")
+var field: Field
+var field_bar: ProgressBar
+var field_wait := 0.0
+var sun_progress := 0.0
 static var pending := []
 static func index_of(value: String) -> int:
 	return 6 if value == "finale" else clampi(value.to_int(),0,6)
@@ -49,6 +55,21 @@ var flight_start := Vector3.ZERO
 var fog := {}
 var resting := false
 
+## Let the sun move across each chapter. Checkpoint loads resume the same light.
+func light_hour() -> float:
+	var span: float=[0.0,7.0,2.6,2.0,1.5,3.0,4.0][episode]
+	var base: float=BOOK[episode].hour
+	if route.is_empty(): return base
+	var fraction := float(beat)/route.size()
+	if field:
+		var segment: float=(field.stage+field.progress/field.duration)/Ops.LIST[field.id][4].length()
+		fraction+=(field_order+segment)/(route.size()*field_count)
+	sun_progress=maxf(sun_progress,clampf(fraction,0,1))
+	return base+span*sun_progress
+
+var field_order := 0
+var field_count := 1
+
 func start(game,index: int,checkpoint: int,test := false) -> void:
 	g=game
 	episode=index
@@ -75,6 +96,13 @@ func start(game,index: int,checkpoint: int,test := false) -> void:
 	goal=UI.label("",UI.DISPLAY,27)
 	hint=UI.label("",UI.BOLD,17,Color("#91efe3"))
 	for c in [heading,goal,hint]: top.add_child(c)
+	field_bar=ProgressBar.new()
+	field_bar.show_percentage=false
+	field_bar.custom_minimum_size=Vector2(0,6)
+	field_bar.add_theme_stylebox_override("fill",UI.slant(UI.TEAL,0.0))
+	field_bar.add_theme_stylebox_override("background",UI.slant(Color("#45475d"),0.0))
+	top.add_child(field_bar)
+	field_bar.hide()
 	var bottom := panel_at(1,-128)
 	speaker=UI.label("",UI.BOLD,17,UI.SUN)
 	caption=UI.label("",UI.BOLD,21)
@@ -106,6 +134,8 @@ func say(text: String, seconds := 4.8) -> void:
 	speaker.get_parent().get_parent().visible=not text.is_empty()
 
 func close() -> void:
+	if not ending: persist()
+	if field: field.close()
 	g.combat.on_fire=Callable()
 	g.combat.story_slash=Callable()
 	g.pickups.show()
@@ -174,6 +204,9 @@ func respawn(p: Vector3) -> void:
 	g.hud.mini.hide()
 
 func reset_world() -> void:
+	field=null
+	field_wait=0
+	field_bar.hide()
 	clear_bots()
 	g.combat.clear()
 	g.arena_events.reset()
@@ -234,6 +267,7 @@ func reset_world() -> void:
 			for i in J.JOBS.size():
 				if not data.jobs.has(i): job_markers[i]=world.marker(J.valley(J.JOBS[i][1]))
 		3:
+			world.canopy(true)
 			world.person("dinaMite",Vector3(1,0,4))
 			world.stall(SHELTER+Vector3(0,0,-1.7),"SHELTER","#277e67")
 			world.person("sergeantSnap",Vector3(-3,0,5))
@@ -272,6 +306,12 @@ func reset_world() -> void:
 			if route[i][0]=="rescue": world.cast[route[i][4]].position=SHELTER+Vector3(i-2,0,0)
 	if episode==4 and beat==1: entry=W.dune(0,15)
 	respawn(entry)
+	if field==null:
+		for index in Ops.entries(episode,beat):
+			var part := int(data.operations.get(str(index),0))
+			if part>0 and part<Ops.LIST[index][4].length():
+				actor.teleport(Ops.location(index,part)+Vector3.UP*0.6)
+				break
 	if episode==2 and beat==0:
 		actor.yaw=-0.38
 	if episode in [1,5]:
@@ -315,7 +355,52 @@ func battle(count: int, duo: bool) -> void:
 func current() -> Array:
 	return route[beat]
 
+func next_field() -> bool:
+	var active := Ops.entries(episode,beat)
+	for index in active:
+		var part := int(data.operations.get(str(index),0))
+		if part>=Ops.LIST[index][4].length(): continue
+		field_order=active.find(index)
+		field_count=active.size()
+		field=Field.new(self,index,part)
+		point.show()
+		field_bar.show()
+		field_bar.value=0
+		return true
+	return false
+
+func finish_field() -> void:
+	var index := field.id
+	var part := field.stage+1
+	data.operations[str(index)]=part
+	if field.mode=="F":
+		actor.teleport(J.start_at(episode)+Vector3.UP*0.3)
+		actor.yaw=0
+		actor.pitch=0
+	field.close()
+	field=null
+	field_bar.hide()
+	point.hide()
+	g.combat.on_fire=brood.fire
+	g.combat.story_slash=brood.slash
+	actor.health=actor.max_health
+	g.audio.countdown(true)
+	if part==Ops.LIST[index][4].length():
+		data.rank=int(data.rank)+1
+		data.credits=int(data.credits)+12
+		say(Ops.LIST[index][6],5)
+		goal.text=Ops.LIST[index][2]+"   /   Clear"
+		hint.text="+12 brass    •    Field rank %d"%data.rank
+		field_wait=5
+	else:
+		goal.text="Checkpoint saved"
+		hint.text="Next    /    "+Ops.NAMES[Ops.LIST[index][4][part]]
+		field_wait=1.5
+		if Ops.LIST[index][4]=="FFF": field_wait=0.001
+	persist()
+
 func prepare() -> void:
+	if next_field(): return
 	var step := current()
 	var kind: String=step[0]
 	resting=false
@@ -417,6 +502,7 @@ func cut(id: int) -> void:
 		flight_start=world.ship.position
 	else:
 		g.destruction.reset()
+		world.canopy(false)
 		for i in 5:
 			world.person(["princessPanic","duchessDazzle","dinaMite","sergeantSnap","player"][i],Vector3(i*1.7-3.4,0,4.2))
 
@@ -616,6 +702,9 @@ func walk(dt: float) -> void:
 
 func tick(dt: float) -> void:
 	if ending: return
+	if not data.cleared.has(episode):
+		data.seconds=float(data.seconds)+dt
+		if episode==2 and not data.flags.has("scroll"): data.to_scroll=data.seconds
 	world.animate(dt,g.time,actor.pos)
 	if scene>=0:
 		film(dt)
@@ -632,6 +721,10 @@ func tick(dt: float) -> void:
 		opener(dt)
 		return
 	walk(dt)
+	if field_wait>0:
+		field_wait-=dt
+		if field_wait<=0: prepare()
+		return
 	if waiting>0:
 		waiting-=dt
 		if waiting<=0:
@@ -649,6 +742,12 @@ func tick(dt: float) -> void:
 		var options := guns()
 		equip(options[(options.find(gun)+1)%options.size()])
 		persist()
+	if field:
+		if field.tick(self,dt,use,cycle):
+			finish_field()
+		else:
+			field_bar.value=100.0*field.progress/field.duration
+		return
 	var step := current()
 	var kind: String=step[0]
 	heading.text="%s    /    %02d · %02d     /     %s  Gear    %s" % [BOOK[episode].TITLE.to_upper(),beat+1,route.size(),GInput.action_name("swap" if GInput.using_pad else "weapon1"),gun.to_upper()]
@@ -668,6 +767,11 @@ func tick(dt: float) -> void:
 		brood.update(dt,actor)
 		if brood.units.is_empty():
 			advance()
+			return
+		if kind=="warden" and not brood.anchors.is_empty():
+			point.position=brood.anchors[0].gem.global_position
+			goal.text="Shatter the crystals    /    %d left"%brood.anchors.size()
+			hint.text="Jump the red beams and shockwaves    /    "+bearing(point.position-actor.pos)
 			return
 		if kind=="warden":
 			hint.text="Warden    %d HP     /     %s" % [brood.units[0].hp,"Shell open! Fire!" if brood.open else "Move out of the impact ring"]
