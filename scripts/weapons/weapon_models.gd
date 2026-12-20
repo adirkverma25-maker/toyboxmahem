@@ -1495,3 +1495,119 @@ func _b_throwingKnives() -> void:
 	k.bake()
 	real = false
 	_finalize(Vector3(0, 0.0, -0.22), Vector3(0, -0.02, 0.06), Vector3(0, -0.06, 0.04), Vector3(0, -0.04, 0))
+
+
+func _b_whirligig() -> void:
+	# spin-up minigun: gunmetal receiver, toy-blue panels, a six-barrel cluster that turns (parts.spin), a
+	# yellow-banded ammo box under it and a carry sight on top
+	var k := GunKit.new()
+	var blue := GunKit.accent("#3a86ff")
+	var yellow := GunKit.accent("#ffd23f")
+	var gm := GunKit.mat("gunmetal")
+	var poly := GunKit.mat("polymer")
+	var steel := GunKit.mat("steel")
+	var port := GunKit.mat("port")
+	k.add(self, gm, GunKit.box(0.1, 0.1, 0.34, 0.012), Vector3(0, 0.02, -0.06))
+	k.add(self, blue, GunKit.box(0.104, 0.05, 0.2, 0.012), Vector3(0, 0.04, -0.06))
+	k.add(self, port, GunKit.box(0.004, 0.03, 0.09, 0.001), Vector3(0.052, 0.015, -0.02))
+	k.add(self, gm, GunKit.tube(0.052, 0.14), Vector3(0, 0.02, -0.3))
+	k.add(self, yellow, GunKit.tube(0.054, 0.02), Vector3(0, 0.02, -0.37))
+	# the barrels: six round a core, clamped at both ends; the whole cluster turns
+	var spin := Node3D.new()
+	spin.position = Vector3(0, 0.02, -0.56)
+	add_child(spin)
+	parts.spin = spin
+	for i in 6:
+		var a := float(i) / 6.0 * TAU
+		k.add(spin, steel, GunKit.tube(0.0095, 0.4), Vector3(cos(a) * 0.032, sin(a) * 0.032, 0))
+	k.add(spin, GunKit.mat("dark"), GunKit.tube(0.02, 0.4))
+	k.add(spin, gm, GunKit.tube(0.046, 0.014), Vector3(0, 0, 0.12))
+	k.add(spin, gm, GunKit.tube(0.046, 0.014), Vector3(0, 0, -0.06))
+	k.add(spin, yellow, GunKit.tube(0.048, 0.016), Vector3(0, 0, -0.19))
+	# sights on the sight line (y 0.12)
+	k.add(self, gm, GunKit.box(0.03, 0.05, 0.02, 0.004), Vector3(0, 0.095, 0.08))
+	k.add(self, gm, Geo.torus(0.009, 0.003, 6, 14), Vector3(0, 0.12, 0.08))
+	k.add(self, gm, GunKit.box(0.01, 0.06, 0.012, 0.003), Vector3(0, 0.1, -0.3))
+	k.add(self, GunKit.mat("dot"), Geo.sphere(0.0045, 8, 6), Vector3(0, 0.133, -0.3))
+	# grip and stock
+	k.add(self, poly, GunKit.box(0.058, 0.15, 0.08, 0.016), Vector3(0, -0.115, 0.1), Vector3(-0.32, 0, 0))
+	k.add(self, poly, GunKit.box(0.056, 0.1, 0.16, 0.015), Vector3(0, 0.0, 0.24))
+	k.add(self, yellow, GunKit.box(0.058, 0.02, 0.1, 0.007), Vector3(0, 0.05, 0.24))
+	k.add(self, GunKit.mat("rubber"), GunKit.box(0.058, 0.115, 0.02, 0.008), Vector3(0, -0.005, 0.33))
+	var ch := Node3D.new()
+	add_child(ch)
+	parts.charge = ch
+	k.add(ch, gm, GunKit.box(0.03, 0.014, 0.018, 0.004), Vector3(-0.056, 0.04, -0.1))
+	# the ammo box
+	var mag := Node3D.new()
+	mag.position = Vector3(0, -0.11, -0.04)
+	add_child(mag)
+	parts.mag = mag
+	k.add(mag, GunKit.mat("polymer2"), GunKit.box(0.085, 0.14, 0.14, 0.01))
+	k.add(mag, yellow, GunKit.box(0.088, 0.02, 0.142, 0.006), Vector3(0, -0.04, 0))
+	k.add(mag, yellow, GunKit.box(0.088, 0.02, 0.142, 0.006), Vector3(0, 0.03, 0))
+	rounds = Node3D.new()
+	rounds.name = "rounds"
+	mag.add_child(rounds)
+	k.round_at(rounds, Vector3(-0.012, 0.085, 0.04), 0.0068, 0.055)
+	k.round_at(rounds, Vector3(0.012, 0.085, 0.04), 0.0068, 0.055)
+	k.bake()
+	real = true
+	casing = "rifle"
+	_eject_at(Vector3(0.054, 0.015, -0.02))
+	_finalize(Vector3(0, 0.02, -0.79), Vector3(0, -0.1, 0.1), Vector3(0, -0.07, -0.22), Vector3(0, -0.12, 0))
+
+
+func _b_roaster() -> void:
+	# flamethrower: a red fuel tank alongside a gunmetal body, a long wand with a flared nozzle and a lit pilot
+	# light, the fuel canister is the magazine
+	var k := GunKit.new()
+	var red := GunKit.accent("#d62828")
+	var yellow := GunKit.accent("#ffd23f")
+	var gm := GunKit.mat("gunmetal")
+	var poly := GunKit.mat("polymer")
+	var steel := GunKit.mat("steel")
+	var ember := GunKit.mat("ember")
+	k.add(self, gm, GunKit.box(0.07, 0.085, 0.3, 0.012), Vector3(0, 0.02, -0.04))
+	k.add(self, red, GunKit.box(0.074, 0.05, 0.18, 0.012), Vector3(0, 0.04, -0.04))
+	# the fuel tank (left) with bands and a brass cap, linked to the body by a hose
+	k.add(self, red, GunKit.tube(0.036, 0.3), Vector3(-0.085, 0.03, 0.03))
+	for z in [-0.08, 0.14]:
+		k.add(self, yellow, GunKit.tube(0.038, 0.02), Vector3(-0.085, 0.03, z))
+	k.add(self, GunKit.mat("brass"), Geo.sphere(0.02, 10, 8), Vector3(-0.085, 0.03, -0.125))
+	k.add(self, GunKit.mat("dark"), GunKit.box(0.012, 0.012, 0.07, 0.004), Vector3(-0.045, 0.03, -0.1))
+	# the wand and its nozzle
+	k.add(self, gm, GunKit.tube(0.02, 0.5), Vector3(0, 0.02, -0.45))
+	for z in [-0.3, -0.52]:
+		k.add(self, steel, GunKit.tube(0.027, 0.03), Vector3(0, 0.02, z))
+	k.add(self, gm, GunKit.tube(0.044, 0.07, 16, 0.022), Vector3(0, 0.02, -0.73))
+	k.add(self, ember, GunKit.tube(0.03, 0.01), Vector3(0, 0.02, -0.768))
+	k.add(self, gm, GunKit.box(0.008, 0.026, 0.008, 0.002), Vector3(0.04, 0.036, -0.7))
+	k.add(self, ember, Geo.sphere(0.0085, 8, 6), Vector3(0.04, 0.054, -0.72))
+	# sights on the sight line (y 0.118)
+	k.add(self, gm, GunKit.box(0.03, 0.04, 0.02, 0.004), Vector3(0, 0.09, 0.04))
+	k.add(self, gm, Geo.torus(0.009, 0.003, 6, 14), Vector3(0, 0.116, 0.04))
+	k.add(self, gm, GunKit.box(0.008, 0.045, 0.01, 0.003), Vector3(0, 0.096, -0.5))
+	k.add(self, GunKit.mat("dot"), Geo.sphere(0.0045, 8, 6), Vector3(0, 0.12, -0.5))
+	# grip and stock
+	k.add(self, poly, GunKit.box(0.056, 0.15, 0.078, 0.016), Vector3(0, -0.105, 0.1), Vector3(-0.32, 0, 0))
+	k.add(self, poly, GunKit.box(0.055, 0.1, 0.14, 0.016), Vector3(0, 0.0, 0.2))
+	k.add(self, GunKit.mat("rubber"), GunKit.box(0.057, 0.115, 0.02, 0.008), Vector3(0, -0.005, 0.28))
+	var ch := Node3D.new()
+	add_child(ch)
+	parts.charge = ch
+	k.add(ch, gm, GunKit.box(0.026, 0.012, 0.012, 0.004), Vector3(0.048, 0.025, -0.06))
+	# the fuel canister
+	var mag := Node3D.new()
+	mag.position = Vector3(0, -0.1, -0.08)
+	add_child(mag)
+	parts.mag = mag
+	k.add(mag, red, GunKit.tube(0.034, 0.17), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+	k.add(mag, yellow, GunKit.tube(0.036, 0.02), Vector3(0, -0.03, 0), Vector3(PI / 2, 0, 0))
+	rounds = Node3D.new()
+	rounds.name = "rounds"
+	mag.add_child(rounds)
+	k.add(rounds, ember, GunKit.tube(0.02, 0.012), Vector3(0, 0.09, 0), Vector3(PI / 2, 0, 0))
+	k.bake()
+	real = true
+	_finalize(Vector3(0, 0.02, -0.78), Vector3(0, -0.1, 0.1), Vector3(0, -0.04, -0.38), Vector3(0, -0.118, 0))

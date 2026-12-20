@@ -1474,8 +1474,7 @@ class Overlay extends Control:
 			var fr := clampf((now - a.stab_start) / float(st.charge), 0, 1)
 			draw_arc(c, 34 * k, 0, TAU, 48, Color(0, 0, 0, 0.3), 4 * k, true)
 			draw_arc(c, 34 * k, -PI / 2, -PI / 2 + TAU * fr, 48, UI.SUN if fr >= 0.999 else Color("#ff8fab"), 4 * k, true)
-			var kk := lerpf(float(st.min), 1.0, fr)
-			_text("%d / %d" % [roundi(float(st.front) * kk), roundi(float(st.back) * kk)], c + Vector2(0, 40 * k + 16 * k), 12 * k, UI.PAPER, false, UI.BOLD)
+			_text("%d" % roundi(float(st.damage) * lerpf(float(st.min), 1.0, fr)), c + Vector2(0, 40 * k + 16 * k), 12 * k, UI.PAPER, false, UI.BOLD)
 		# bow draw ring
 		if alive and ws and ws.drawing():
 			var ch := ws.charge_at(now)

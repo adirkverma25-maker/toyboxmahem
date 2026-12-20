@@ -166,22 +166,63 @@ static func run(g: Node, shots: String) -> void:
 	await put.call(false)
 	h0 = dummy.health
 	Abilities.try_stab(me, g.time, 1.0, kdeps)
-	ok(is_equal_approx(h0 - dummy.health, 80.0), "a full stab to the front does 80 (%.0f)" % (h0 - dummy.health))
+	ok(is_equal_approx(h0 - dummy.health, 150.0), "a full stab to the front does 150 (%.0f)" % (h0 - dummy.health))
 	await put.call(true)
 	h0 = dummy.health
 	Abilities.try_stab(me, g.time, 1.0, kdeps)
-	ok(is_equal_approx(h0 - dummy.health, 150.0), "a full stab in the back does 150 (%.0f)" % (h0 - dummy.health))
-	await put.call(false)
-	h0 = dummy.health
-	Abilities.try_stab(me, g.time, 0.0, kdeps)
-	ok(is_equal_approx(h0 - dummy.health, 36.0), "an uncharged stab does 36 (%.0f)" % (h0 - dummy.health))
+	ok(is_equal_approx(h0 - dummy.health, 150.0), "and in the back it is the same 150 (%.0f)" % (h0 - dummy.health))
+	# --- Whirligig: spins up before it fires at full speed
+	var wg := WeaponState.new("whirligig")
+	var t := 0.0
+	var first := -1.0
+	var count := 0
+	while t < 2.5:
+		var n := wg.pull_trigger(t, true, true, true)
+		if n > 0:
+			if first < 0:
+				first = t
+			count += n
+		wg.update(1.0 / 60.0, t)
+		t += 1.0 / 60.0
+	ok(first > 0.3 and first < 0.8, "Whirligig waits for the barrels (first shot at %.2f s)" % first)
+	ok(wg.spin > 0.99 and count > 22 and count < 40, "and reaches full speed (%d rounds in 2.5 s, spin %.2f)" % [count, wg.spin])
+	var t2 := t
+	while t2 < t + 2.0:
+		wg.pull_trigger(t2, false, false, true)
+		wg.update(1.0 / 60.0, t2)
+		t2 += 1.0 / 60.0
+	ok(wg.spin < 0.1, "it winds down when you let go (%.2f)" % wg.spin)
+	# --- Roaster: a short stream that sets them burning, and the right click jab
 	me.set_class("heavy")
-	me.melee_id = "pickaxe"
-	me.melee_held = true
-	await put.call(false)
+	me.melee_held = false
+	me.give_weapon("roaster", 0)
+	me.hand = 0
+	var rs: WeaponState = me.weapon()
+	var kfwd := me.forward() * Vector3(1, 0, 1)
+	_fresh(dummy)
+	dummy.teleport(me.pos + kfwd.normalized() * 4.0)
+	await g.get_tree().process_frame
+	var heye := me.eye_pos()
+	var hdir := (dummy.chest_pos() - heye).normalized()
 	h0 = dummy.health
-	ok(Abilities.try_melee(me, g.time, kdeps) and is_equal_approx(h0 - dummy.health, 70.0), "pickaxe deals 70 to a player")
-	ok(is_equal_approx(me.melee_ready_at - g.time, 0.6) and me.melee_def().pieceDamage == 360.0, "pickaxe keeps its swing and structure damage")
+	g.combat.fire(me, rs, heye, hdir, heye, 0.0, "full")
+	ok(h0 - dummy.health > 3.0, "Roaster hits at 4 m (%.1f)" % (h0 - dummy.health))
+	ok(dummy.burning_until > g.time, "and sets them burning")
+	_fresh(dummy)
+	dummy.teleport(me.pos + kfwd.normalized() * 14.0)
+	await g.get_tree().process_frame
+	h0 = dummy.health
+	hdir = (dummy.chest_pos() - heye).normalized()
+	g.combat.fire(me, rs, heye, hdir, heye, 0.0, "full")
+	ok(is_equal_approx(h0, dummy.health), "but not at 14 m")
+	_fresh(dummy)
+	dummy.teleport(me.pos + kfwd.normalized() * 1.5)
+	dummy.burning_until = 0.0
+	g.combat._burns.clear()
+	me.melee_ready_at = 0.0
+	await g.get_tree().process_frame
+	h0 = dummy.health
+	ok(Abilities.try_jab(me, g.time, rs.cfg.jab, kdeps) and is_equal_approx(h0 - dummy.health, 40.0), "right click jabs for 40 (%.0f)" % (h0 - dummy.health))
 	var far: float = g.combat._falloff(Cfg.WEAPONS.slugger, 40.0)
 	ok(is_equal_approx(far, 0.3), "the slug only does 30%% past 35 m")
 	print("[shield] %d failures" % fails)

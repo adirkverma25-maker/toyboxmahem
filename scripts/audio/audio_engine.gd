@@ -16,9 +16,10 @@ const ZONE_LOOPS := [
 	["rug", "pink", "lowpass", 400.0, 0.03],
 	["brook", "white", "bandpass", 1500.0, 0.03],
 ]
-const RELOAD_PITCH := {"pike": 0.95, "slugger": 0.8, "slipstream": 1.3, "throwingKnives": 1.4, "plasti9": 1.25, "atm": 1.05, "foamFury": 1.0, "brickbreaker": 0.8, "bubbleBlaster": 1.1, "thunderspring": 0.9, "rapidRascal": 1.15, "crayonCannon": 0.7, "starlightZapper": 1.3, "jackBlaster": 0.95, "plungerBow": 1.1, "popcornPopper": 1.2, "walloper": 0.7, "sizzler": 0.9, "tumbleweed": 0.85, "slingshot": 1.2, "ranger": 0.95, "harpoon": 0.8, "repeater": 0.95}
+const RELOAD_PITCH := {"whirligig": 0.7, "roaster": 0.9, "pike": 0.95, "slugger": 0.8, "slipstream": 1.3, "throwingKnives": 1.4, "plasti9": 1.25, "atm": 1.05, "foamFury": 1.0, "brickbreaker": 0.8, "bubbleBlaster": 1.1, "thunderspring": 0.9, "rapidRascal": 1.15, "crayonCannon": 0.7, "starlightZapper": 1.3, "jackBlaster": 0.95, "plungerBow": 1.1, "popcornPopper": 1.2, "walloper": 0.7, "sizzler": 0.9, "tumbleweed": 0.85, "slingshot": 1.2, "ranger": 0.95, "harpoon": 0.8, "repeater": 0.95}
 ## Real gunshot profiles (Synth.gun): what each blaster sounds like. Energy / string blasters keep their recipes.
 const GUN_KINDS := {
+	"flame": {"gain": 0.6, "crack": 0.0, "hiss_tau": 0.05, "body": 0.9, "body_tau": 0.1, "body_f0": 1800.0, "body_f1": 400.0, "thump": 0.3, "thump_f": 70.0, "thump_tau": 0.08, "mech": 0.0, "mech_t": 0.05, "mech_f": 600.0, "tail": 0.35, "tail_gain": 0.3, "tail_tau": 0.15, "tail_lp": 900.0, "echoes": [], "drive": 1.2},
 	"pistol": {"gain": 0.85, "crack": 0.45, "hiss_tau": 0.004, "body": 1.0, "body_tau": 0.03, "body_f0": 7000.0, "body_f1": 900.0, "thump": 0.7, "thump_f": 95.0, "thump_tau": 0.05,
 		"mech": 0.35, "mech_t": 0.018, "mech_f": 2900.0, "tail": 0.45, "tail_gain": 0.32, "tail_tau": 0.14, "tail_lp": 2200.0, "echoes": [[0.045, 0.3], [0.09, 0.18]], "drive": 2.0},
 	"smg": {"gain": 0.72, "crack": 0.35, "hiss_tau": 0.003, "body": 0.85, "body_tau": 0.02, "body_f0": 7500.0, "body_f1": 1100.0, "thump": 0.5, "thump_f": 120.0, "thump_tau": 0.035,
@@ -59,6 +60,8 @@ const GUN_SOUNDS := {
 	"harpoon": ["launcher", {"gain": 0.75, "body": 0.45, "body_f0": 1800.0, "thump_f": 95.0, "thump_tau": 0.07, "mech": 0.5, "mech_f": 2600.0, "tail": 0.35}],
 	# a baseball-sized slug: huge, slow thump, almost no crack, a heavy clunk of the action and a long room tail
 	"slugger": ["slug", {}],
+	"whirligig": ["smg", {"pitch": 0.62, "thump": 0.5, "tail": 0.3, "gain": 0.7}],
+	"roaster": ["flame", {}],
 }
 const PICKUP_NOTES := {"health": [523, 659, 784], "shield": [392, 587, 784, 1175], "turbo": [440, 554, 659, 880], "infinite": [659, 523, 659, 880], "power": [523, 784, 1047, 1568], "weapon": [330, 494], "ammo": [660, 880]}
 
@@ -586,7 +589,7 @@ static func _r_footstep(mat: String) -> Array:
 
 
 ## Reload foley size per blaster: how big (and so how low) its metal parts ring.
-const FOLEY_SIZE := {"pike": 0.95, "slugger": 0.8, "slipstream": 1.3, "plasti9": 1.25, "tumbleweed": 1.1, "ranger": 1.05, "rapidRascal": 1.15, "atm": 1.05, "foamFury": 1.0, "brickbreaker": 0.9, "popcornPopper": 1.0, "thunderspring": 0.9, "bubbleBlaster": 0.95, "jackBlaster": 0.9, "sizzler": 0.85, "walloper": 0.75, "crayonCannon": 0.8, "harpoon": 0.8, "repeater": 0.95}
+const FOLEY_SIZE := {"whirligig": 0.75, "roaster": 0.85, "pike": 0.95, "slugger": 0.8, "slipstream": 1.3, "plasti9": 1.25, "tumbleweed": 1.1, "ranger": 1.05, "rapidRascal": 1.15, "atm": 1.05, "foamFury": 1.0, "brickbreaker": 0.9, "popcornPopper": 1.0, "thunderspring": 0.9, "bubbleBlaster": 0.95, "jackBlaster": 0.9, "sizzler": 0.85, "walloper": 0.75, "crayonCannon": 0.8, "harpoon": 0.8, "repeater": 0.95}
 
 
 static func _r_reload(w: String, part: String) -> Array:
