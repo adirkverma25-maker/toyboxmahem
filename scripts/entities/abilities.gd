@@ -84,15 +84,15 @@ static func try_melee(a: Actor, now: float, deps: Dictionary) -> bool:
 	return true
 
 
-## Toy Knife stab (right click): always `stab.damage`, front or back, no charge.
-static func try_stab(a: Actor, now: float, deps: Dictionary) -> bool:
+## Toy Knife stab: `frac` (0..1) = how long aim was held out of `stab.charge`; `stab.damage` at full charge, same front or back.
+static func try_stab(a: Actor, now: float, frac: float, deps: Dictionary) -> bool:
 	if not a.alive or now < a.melee_ready_at or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:
 		return false
 	var md := a.melee_def()
 	if not md.has("stab"):
 		return false
 	var st: Dictionary = md.stab
-	var d := {"id": md.id, "damage": float(st.damage), "range": st.range, "arcDeg": st.arcDeg,
+	var d := {"id": md.id, "damage": float(st.damage) * lerpf(float(st.min), 1.0, clampf(frac, 0, 1)), "range": st.range, "arcDeg": st.arcDeg,
 		"knockback": st.knockback, "color": "#ffd23f"}
 	a.melee_ready_at = now + float(st.cooldown)
 	a.melee_t = md.swing

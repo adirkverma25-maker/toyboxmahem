@@ -307,9 +307,16 @@ func update(dt: float, now: float, carrying := false) -> void:
 		a.blocking = false
 		var kd := a.melee_def()
 		var kdeps := {"combat": combat, "phys": deps.phys, "audio": audio}
-		if input.act_pressed("aim") and a.stunned_until <= now and Abilities.try_stab(a, now, kdeps):
-			vm.knife_attack(true)
-			add_trauma(0.12)
+		if input.act("aim") and a.stunned_until <= now and now >= a.melee_ready_at:
+			# hold aim: charge the stab
+			if a.stab_start < 0:
+				a.stab_start = now
+		elif a.stab_start >= 0:
+			var frac := (now - a.stab_start) / float(kd.stab.charge)
+			a.stab_start = -1.0
+			if Abilities.try_stab(a, now, frac, kdeps):
+				vm.knife_attack(true)
+				add_trauma(0.12)
 		elif input.act_pressed("inspect"):
 			vm.knife_inspect()
 		elif input.act_pressed("fire") and Abilities.try_melee(a, now, kdeps):

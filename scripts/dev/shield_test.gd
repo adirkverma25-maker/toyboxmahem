@@ -165,11 +165,11 @@ static func run(g: Node, shots: String) -> void:
 	ok(Abilities.try_melee(me, g.time + 0.2, kdeps) and is_equal_approx(h0 - dummy.health, 30.0), "knife hits again at 200 ms")
 	await put.call(false)
 	h0 = dummy.health
-	Abilities.try_stab(me, g.time, kdeps)
-	ok(is_equal_approx(h0 - dummy.health, 150.0), "a stab to the front does 150 (%.0f)" % (h0 - dummy.health))
+	Abilities.try_stab(me, g.time, 1.0, kdeps)
+	ok(is_equal_approx(h0 - dummy.health, 150.0), "a full stab to the front does 150 (%.0f)" % (h0 - dummy.health))
 	await put.call(true)
 	h0 = dummy.health
-	Abilities.try_stab(me, g.time, kdeps)
+	Abilities.try_stab(me, g.time, 1.0, kdeps)
 	ok(is_equal_approx(h0 - dummy.health, 150.0), "and in the back it is the same 150 (%.0f)" % (h0 - dummy.health))
 	var far: float = g.combat._falloff(Cfg.WEAPONS.slugger, 40.0)
 	ok(is_equal_approx(far, 0.3), "the slug only does 30%% past 35 m")

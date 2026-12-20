@@ -611,10 +611,10 @@ const GADGETS := {
 const MELEE := {
 	"sword": {"id": "sword", "name": "Toy Sword", "damage": 60.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.35, "knockback": 5.0, "color": "#c9d6e3"},
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
-	## Lights: slash for 30 damage every 0.2 seconds. Right click (aim) is a quick stab:
-	## always `stab.damage` (150), front or back. The look is `Settings.knife` (Knife.KINDS: Flutterby is the default, the other finishes are in the shop).
+	## Lights: slash for 30 damage every 0.2 seconds. Hold right click (aim) to charge up to `stab.charge` s, release to stab:
+	## `stab.damage` (150) at full charge (a short charge does `stab.min` of it), the same front or back. The look is `Settings.knife` (Knife.KINDS: Flutterby is the default, the other finishes are in the shop).
 	"knife": {"id": "knife", "name": "Toy Knife", "damage": 30.0, "range": 2.3, "arcDeg": 70.0, "swing": 0.16, "cooldown": 0.2, "knockback": 1.5, "color": "#ffffff",
-		"stab": {"damage": 150.0, "range": 2.6, "arcDeg": 50.0, "cooldown": 0.5, "knockback": 3.0}},
+		"stab": {"damage": 150.0, "charge": 3.0, "min": 0.45, "range": 2.6, "arcDeg": 50.0, "cooldown": 0.5, "knockback": 3.0}},
 	## Heavies only: 70 a hit, 0.6 s swing, two hits break a wall
 	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 70.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
 	## 2.0 Beta 16, Mediums: the weakest hit (45) but hold aim to raise it and stop everything coming at your front.
