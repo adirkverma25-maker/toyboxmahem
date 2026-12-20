@@ -342,8 +342,15 @@ func apply_broken(ids: Array) -> void:
 
 ## Every piece back to full HP with its collider, for a new match.
 func reset() -> void:
+	restore_structure("")
+
+
+## Restore a district without repairing unrelated damage in the rest of the city.
+func restore_structure(key: String) -> void:
 	var dirty := {}
 	for p in pieces:
+		if key != "" and p.get("struct","") != key:
+			continue
 		if p.broken or p.hp < p.max_hp:
 			dirty[p.group] = true
 		p.broken = false
@@ -354,7 +361,10 @@ func reset() -> void:
 			body.process_mode = Node.PROCESS_MODE_INHERIT
 	for g in dirty:
 		_dirty[g] = true
-	for st in structs.values():
+	for name_ in structs:
+		if key != "" and name_ != key:
+			continue
+		var st: Dictionary = structs[name_]
 		st.fallen = 999
 		st.left = st.total.duplicate()
 		for n in st.get("nodes", []):

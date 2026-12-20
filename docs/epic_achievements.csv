@@ -23,10 +23,10 @@ all_blasters,"Collector","Unlock every blaster.",60,all_blasters.png,all_blaster
 coins_10000,"Piggy Bank","Earn 10,000 coins.",40,coins_10000.png,coins_10000_locked.png
 online_match,"Playdate","Finish an online match.",30,online_match.png,online_match_locked.png
 matches_50,"Regular","Play 50 matches.",30,matches_50.png,matches_50_locked.png
-three_knocks,"Three Knocks","Finish the story prologue.",10,three_knocks.png,three_knocks_locked.png
-cheap_seats,"The Cheap Seats","Finish chapter one of Hold for Applause.",10,cheap_seats.png,cheap_seats_locked.png
-take_two,"Take Two","Recover the uncut recording.",10,take_two.png,take_two_locked.png
-express_service,"Express Service","Rescue Bolt Buddy.",10,express_service.png,express_service_locked.png
-counterweight,"Counterweight","Stop the wheel at Brookhollow.",10,counterweight.png,counterweight_locked.png
-every_single_one,"Every Single One","Complete the roll call.",10,every_single_one.png,every_single_one_locked.png
-house_lights,"House Lights","Finish Hold for Applause.",20,house_lights.png,house_lights_locked.png
+three_knocks,"Against the Clock","Survive the Toy City shower.",10,three_knocks.png,three_knocks_locked.png
+cheap_seats,"Thread the Needle","Reach Brookhollow through the woods.",10,cheap_seats.png,cheap_seats_locked.png
+take_two,"Truth Be Told","Craft the Scroll and sail from Brookhollow.",10,take_two.png,take_two_locked.png
+express_service,"Market Watch","Evacuate the Bedroom market.",10,express_service.png,express_service_locked.png
+counterweight,"Under the Sand","Free Duchess Dazzle and recover the keystone.",10,counterweight.png,counterweight_locked.png
+every_single_one,"No One Left Behind","Bring the convoy home.",10,every_single_one.png,every_single_one_locked.png
+house_lights,"City Lights","Finish Fallen City.",20,house_lights.png,house_lights_locked.png

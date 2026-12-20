@@ -637,7 +637,7 @@ func main() -> void:
 	# left: other ways to play + the achievements you're closest to
 	var left := UI.vbox(12)
 	left.custom_minimum_size.x = 400
-	left.add_child(_feature("Story", "Hold for Applause  /  Follow the knocks behind the scoreboard.", UI.SUN, story_menu))
+	left.add_child(_feature("Story", "Fallen City  /  Survive the meteor shower and bring Dazzle home.", UI.SUN, story_menu))
 	left.add_child(_feature("Training Range", "Endless ammo, dummies that never shoot back, and any blaster to try.", UI.TEAL, func(): cb.start.call(difficulty, "training")))
 	left.add_child(_feature("Play with friends", "Host a room or join one with a code.", UI.PINK, func(): online_screen()))
 	left.add_child(_next_achievements())
@@ -2617,13 +2617,13 @@ func story_menu(earned := -1) -> void:
 	var data := preload("res://scripts/story/save.gd").read()
 	var book := preload("res://scripts/story/runner.gd").BOOK
 	v.add_child(UI.label("STORY    /    SINGLE PLAYER",UI.BOLD,18,UI.TEAL))
-	v.add_child(UI.title("Hold for Applause",48))
+	v.add_child(UI.title("Fallen City",48))
 	if earned >= 0:
 		v.add_child(UI.label("FIRST CLEAR    +%d COINS" % earned if earned else "REPLAY COMPLETE",UI.DISPLAY,24,UI.SUN))
-	v.add_child(UI.para("The speakers went silent. Someone is still clapping."))
-	v.add_child(UI.para("All story gear is on loan. Your shop and loadout stay yours.",17,0.8))
+	v.add_child(UI.para("Toy City is falling. Survive the shower, find Duchess Dazzle and rebuild."))
+	v.add_child(UI.para("Keep salvaged and purchased gear across chapters. First clears earn coins.",17,0.8))
 	var index := clampi(int(data.chapter),0,book.size()-1)
-	var action := "Continue" if data.checkpoint >= 0 else ("Replay" if data.cleared.has(index) else "Begin")
+	var action := "Replay" if data.cleared.has(index) else ("Begin" if index==0 else "Continue")
 	var go := UI.btn(action+"   /   "+book[index].TITLE,"primary",false,func(): cb.story.call(index,int(data.checkpoint)))
 	v.add_child(go)
 	v.add_child(_section("Chapter select"))
@@ -2633,9 +2633,7 @@ func story_menu(earned := -1) -> void:
 		var b := UI.btn(label+("   •   Cleared" if data.cleared.has(i) else ("   +%d" % book[i].COINS if unlocked else "   •   Locked")),"",false,func(): cb.story.call(i,-1))
 		b.disabled = not unlocked
 		v.add_child(b)
-	v.add_child(_section("Scrapbook   %d / %d" % [data.collectibles.size(),book.size()]))
-	for i in data.collectibles:
-		v.add_child(UI.para(book[int(i)].SCRAP,17))
+	v.add_child(UI.label("%d BRASS    /    %d GUNS" % [data.credits,data.guns.size()],UI.BOLD,16,UI.TEAL))
 	var back_btn := UI.btn("Lobby","ghost",true,main)
 	back_btn.set_meta("is_back",true)
 	v.add_child(back_btn)
@@ -2650,7 +2648,7 @@ func pause() -> void:
 	col.custom_minimum_size.x = 480
 	col.add_child(UI.title("Paused", 78))
 	var role: String = cb.online_role.call()
-	col.add_child(UI.label(("Hold for Applause" if cb.in_story.call() else ("Training Range" if training_mode else "On " + Maps.selected().name)).to_upper(), UI.BOLD, 16, Color(UI.PAPER, 0.75)))
+	col.add_child(UI.label(("Fallen City" if cb.in_story.call() else ("Training Range" if training_mode else "On " + Maps.selected().name)).to_upper(), UI.BOLD, 16, Color(UI.PAPER, 0.75)))
 	if role != "":
 		col.add_child(UI.para("Online: the match keeps going while this menu is open.", 15, 0.8))
 	var gap := Control.new()

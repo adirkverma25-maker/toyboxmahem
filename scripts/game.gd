@@ -112,7 +112,7 @@ func _init_game() -> void:
 	await _step("Loading physics", 0.12)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--screen=story:"):
-			Settings.data.map = Story.MAPS[Story.index_of(a.get_slice(":",1))]
+			Settings.data.map = Story.BOOK[Story.index_of(a.get_slice(":",1))].map
 		if a.begins_with("--map=") and Net.status == "offline":
 			Settings.data.map = a.trim_prefix("--map=")
 		if a.begins_with("--quality="):
@@ -1022,12 +1022,12 @@ func _register_events() -> void:
 			player.on_death(killer)
 			hud.set_death(killer.name if killer else "", wname if killer else ("a falling block" if k.weapon == "block" else "your own crayon"))
 		if killer == pl and victim != pl and pl:
-			if not match_.mode.get("training", false):
+			if not story and not match_.mode.get("training", false):
 				Achievements.on_pop(k.weapon, k.head, pl.pos.distance_to(victim.pos), pl.streak)
 			hud.hit("kill")
 			hud.eliminated(victim.name, pl.streak, k.head)
 			audio.kill_confirm(pl.streak)
-			if not Settings.get_v("reducedMotion") and not online():
+			if not story and not Settings.get_v("reducedMotion") and not online():
 				slowmo_t = 0.22
 				time_scale = 0.35
 		# the body drops to the floor where it was popped (teammates can revive it there in team modes)
@@ -1144,7 +1144,7 @@ func _world_dict() -> Dictionary:
 		"nav": nav, "phys": phys, "combat": combat, "audio": audio, "fx": fx,
 		"actors": func(): return actors,
 		"player": func(): return player.actor if player else null,
-		"pickups": func(): return pickups.list(),
+		"pickups": func(): return [] if story else pickups.list(),
 		"spawn_points": spawn_points, "zones": arena.zones, "difficulty": difficulty,
 		"listener": func(): return r.camera.global_position,
 		"objective": func(a: Actor):
@@ -1174,7 +1174,7 @@ func _world_dict() -> Dictionary:
 
 ## How far into the day this match is: from the match clock, which the host shares with everyone.
 func begin_story(index: int, checkpoint: int) -> void:
-	var destination: String = Story.MAPS[index]
+	var destination: String = Story.BOOK[index].map
 	if map.id != destination:
 		Story.pending = [index,checkpoint]
 		Settings.set_v("map",destination)
@@ -1187,7 +1187,7 @@ func begin_story(index: int, checkpoint: int) -> void:
 
 func _day_seconds() -> float:
 	if story:
-		return fposmod(Story.HOURS[story.episode]-Weather.START_HOUR,24.0)*Weather.DAY_SECONDS/24.0
+		return fposmod(float(Story.BOOK[story.episode].hour)-Weather.START_HOUR,24.0)*Weather.DAY_SECONDS/24.0
 	if match_ == null:
 		return 0.0
 	if mode == "training":
@@ -1688,7 +1688,7 @@ func _revive(d: Actor, by: Actor) -> void:
 	d.last_damage_at = time  # no instant regen: the usual 6 s wait applies
 	d.respawn_at = -1
 	by.revives += 1
-	if by.is_player and not match_.mode.get("training", false):
+	if by.is_player and not story and not match_.mode.get("training", false):
 		Achievements.add("revives")
 	for w in d.weapons:
 		if w:
@@ -1914,11 +1914,16 @@ func _frame(real_dt: float) -> void:
 			else:
 				_game_tick(dt,real_dt,false)
 			if state == "playing":
-				story.tick(dt)
+				story.tick(real_dt)
 				if story.ending:
 					var earned := story.award
+					var next := story.episode+1
+					var travel := story.travel and next < Story.BOOK.size()
 					_back_to_menu()
-					menus.story_menu(earned)
+					if travel:
+						begin_story(next,0)
+					else:
+						menus.story_menu(earned)
 		elif guest:
 			_guest_tick(dt, real_dt, blocked)
 		else:
@@ -2042,7 +2047,8 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 	Prof.begin("anim")
 	for f in arena.animated:
 		f.call(dt, now)
-	pickups.update(dt, now, actors)
+	if not story:
+		pickups.update(dt, now, actors)
 	Prof.end("anim")
 	Prof.begin("ambient")
 	ambient.update(dt, actors, func(a: Actor, dmg: float, p: Vector3): combat.apply_damage(a, null, dmg, false, p, "block", Vector3.DOWN), r.camera.global_position)
@@ -2052,7 +2058,7 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 	if m.mode.id == "conquest" and m.phase == "playing":
 		_run_director()
 	# match rules
-	for e in m.update(dt, actors, now):
+	for e in ([] if story else m.update(dt, actors, now)):
 		if host:
 			host.match_event(e)
 		on_match_event(e)
@@ -2064,11 +2070,11 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 	sector_zones.update(dt, m.sectors)
 	if not plant:
 		_update_revives(dt, now)
-	if m.phase == "playing" and not plant and not m.mode.get("training", false):
+	if not story and m.phase == "playing" and not plant and not m.mode.get("training", false):
 		event_clock += dt
 		arena_events.update(dt, event_clock, true)
 	# respawns
-	if m.phase != "ended":
+	if not story and m.phase != "ended":
 		for a in actors:
 			if not a.alive and a.respawn_at >= 0 and now >= a.respawn_at:
 				_respawn(a)

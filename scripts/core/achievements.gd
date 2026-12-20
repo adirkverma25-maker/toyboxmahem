@@ -13,13 +13,13 @@ const KEY := "toybox-mayhem.achievements.v1"
 
 ## counter achievements: "count" names the counter, "goal" the target. Others are unlocked by name in code.
 const LIST := [
-	{"id": "take_two", "name": "Take Two", "desc": "Recover the uncut recording.", "xp": 10},
-	{"id": "express_service", "name": "Express Service", "desc": "Rescue Bolt Buddy.", "xp": 10},
-	{"id": "counterweight", "name": "Counterweight", "desc": "Stop the wheel at Brookhollow.", "xp": 10},
-	{"id": "every_single_one", "name": "Every Single One", "desc": "Complete the roll call.", "xp": 10},
-	{"id": "house_lights", "name": "House Lights", "desc": "Finish Hold for Applause.", "xp": 20},
-	{"id":"three_knocks", "name":"Three Knocks", "desc":"Finish the story prologue.", "xp":10},
-	{"id":"cheap_seats", "name":"The Cheap Seats", "desc":"Finish chapter one of Hold for Applause.", "xp":10},
+	{"id": "take_two", "name": "Truth Be Told", "desc": "Craft the Scroll and sail from Brookhollow.", "xp": 10},
+	{"id": "express_service", "name": "Market Watch", "desc": "Evacuate the Bedroom market.", "xp": 10},
+	{"id": "counterweight", "name": "Under the Sand", "desc": "Free Duchess Dazzle and recover the keystone.", "xp": 10},
+	{"id": "every_single_one", "name": "No One Left Behind", "desc": "Bring the convoy home.", "xp": 10},
+	{"id": "house_lights", "name": "City Lights", "desc": "Finish Fallen City.", "xp": 20},
+	{"id":"three_knocks", "name":"Against the Clock", "desc":"Survive the Toy City shower.", "xp":10},
+	{"id":"cheap_seats", "name":"Thread the Needle", "desc":"Reach Brookhollow through the woods.", "xp":10},
 	{"id": "first_pop", "name": "First Pop", "desc": "Pop your first toy.", "xp": 10, "count": "pops", "goal": 1},
 	{"id": "pops_100", "name": "Toy Breaker", "desc": "Pop 100 toys.", "xp": 30, "count": "pops", "goal": 100},
 	{"id": "pops_1000", "name": "Toybox Terror", "desc": "Pop 1,000 toys.", "xp": 60, "count": "pops", "goal": 1000},
