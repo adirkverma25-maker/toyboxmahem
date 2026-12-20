@@ -1497,65 +1497,38 @@ func _b_throwingKnives() -> void:
 	_finalize(Vector3(0, 0.0, -0.22), Vector3(0, -0.02, 0.06), Vector3(0, -0.06, 0.04), Vector3(0, -0.04, 0))
 
 
-func _b_whirligig() -> void:
-	# spin-up minigun: gunmetal receiver, toy-blue panels, a six-barrel cluster that turns (parts.spin), a
-	# yellow-banded ammo box under it and a carry sight on top
+func _b_mortar() -> void:
+	# hand cannon: a fat iron barrel with a flared open mouth (the cannonball is dropped in the muzzle-top, so the
+	# bore stays open and tilts up), brass bands, a wooden carry cradle under it and a shoulder pad
 	var k := GunKit.new()
-	var blue := GunKit.accent("#3a86ff")
-	var yellow := GunKit.accent("#ffd23f")
+	var iron := GunKit.accent("#3b3b4f")
+	var brass := GunKit.mat("brass")
 	var gm := GunKit.mat("gunmetal")
 	var poly := GunKit.mat("polymer")
-	var steel := GunKit.mat("steel")
-	var port := GunKit.mat("port")
-	k.add(self, gm, GunKit.box(0.1, 0.1, 0.34, 0.012), Vector3(0, 0.02, -0.06))
-	k.add(self, blue, GunKit.box(0.104, 0.05, 0.2, 0.012), Vector3(0, 0.04, -0.06))
-	k.add(self, port, GunKit.box(0.004, 0.03, 0.09, 0.001), Vector3(0.052, 0.015, -0.02))
-	k.add(self, gm, GunKit.tube(0.052, 0.14), Vector3(0, 0.02, -0.3))
-	k.add(self, yellow, GunKit.tube(0.054, 0.02), Vector3(0, 0.02, -0.37))
-	# the barrels: six round a core, clamped at both ends; the whole cluster turns
-	var spin := Node3D.new()
-	spin.position = Vector3(0, 0.02, -0.56)
-	add_child(spin)
-	parts.spin = spin
-	for i in 6:
-		var a := float(i) / 6.0 * TAU
-		k.add(spin, steel, GunKit.tube(0.0095, 0.4), Vector3(cos(a) * 0.032, sin(a) * 0.032, 0))
-	k.add(spin, GunKit.mat("dark"), GunKit.tube(0.02, 0.4))
-	k.add(spin, gm, GunKit.tube(0.046, 0.014), Vector3(0, 0, 0.12))
-	k.add(spin, gm, GunKit.tube(0.046, 0.014), Vector3(0, 0, -0.06))
-	k.add(spin, yellow, GunKit.tube(0.048, 0.016), Vector3(0, 0, -0.19))
-	# sights on the sight line (y 0.12)
-	k.add(self, gm, GunKit.box(0.03, 0.05, 0.02, 0.004), Vector3(0, 0.095, 0.08))
-	k.add(self, gm, Geo.torus(0.009, 0.003, 6, 14), Vector3(0, 0.12, 0.08))
-	k.add(self, gm, GunKit.box(0.01, 0.06, 0.012, 0.003), Vector3(0, 0.1, -0.3))
-	k.add(self, GunKit.mat("dot"), Geo.sphere(0.0045, 8, 6), Vector3(0, 0.133, -0.3))
-	# grip and stock
-	k.add(self, poly, GunKit.box(0.058, 0.15, 0.08, 0.016), Vector3(0, -0.115, 0.1), Vector3(-0.32, 0, 0))
-	k.add(self, poly, GunKit.box(0.056, 0.1, 0.16, 0.015), Vector3(0, 0.0, 0.24))
-	k.add(self, yellow, GunKit.box(0.058, 0.02, 0.1, 0.007), Vector3(0, 0.05, 0.24))
-	k.add(self, GunKit.mat("rubber"), GunKit.box(0.058, 0.115, 0.02, 0.008), Vector3(0, -0.005, 0.33))
-	var ch := Node3D.new()
-	add_child(ch)
-	parts.charge = ch
-	k.add(ch, gm, GunKit.box(0.03, 0.014, 0.018, 0.004), Vector3(-0.056, 0.04, -0.1))
-	# the ammo box
-	var mag := Node3D.new()
-	mag.position = Vector3(0, -0.11, -0.04)
-	add_child(mag)
-	parts.mag = mag
-	k.add(mag, GunKit.mat("polymer2"), GunKit.box(0.085, 0.14, 0.14, 0.01))
-	k.add(mag, yellow, GunKit.box(0.088, 0.02, 0.142, 0.006), Vector3(0, -0.04, 0))
-	k.add(mag, yellow, GunKit.box(0.088, 0.02, 0.142, 0.006), Vector3(0, 0.03, 0))
+	var wood := GunKit.accent("#8a5a2b")
+	k.add(self, iron, GunKit.tube(0.085, 0.62), Vector3(0, 0.03, -0.3))
+	k.add(self, gm, GunKit.tube(0.1, 0.1, 16, 0.12), Vector3(0, 0.03, -0.64))
+	for z in [-0.1, -0.3, -0.5]:
+		k.add(self, brass, GunKit.tube(0.09, 0.025), Vector3(0, 0.03, z))
+	k.add(self, GunKit.mat("port"), GunKit.tube(0.07, 0.004), Vector3(0, 0.03, -0.703))
+	# the loading hatch on top, a short open chute the ball drops into
+	k.add(self, gm, GunKit.tube(0.05, 0.07), Vector3(0, 0.12, -0.2), Vector3(0, 0, 0))
+	k.add(self, GunKit.mat("port"), GunKit.box(0.07, 0.004, 0.07, 0.001), Vector3(0, 0.158, -0.2))
+	k.add(self, wood, GunKit.box(0.1, 0.05, 0.4, 0.012), Vector3(0, -0.07, -0.25))
+	k.add(self, gm, GunKit.box(0.03, 0.04, 0.02, 0.004), Vector3(0, 0.15, 0.0))
+	k.add(self, gm, Geo.torus(0.012, 0.003, 6, 16), Vector3(0, 0.18, 0.0))
+	k.add(self, poly, GunKit.box(0.056, 0.15, 0.078, 0.016), Vector3(0, -0.14, 0.02), Vector3(-0.32, 0, 0))
+	k.add(self, poly, GunKit.box(0.1, 0.12, 0.1, 0.02), Vector3(0, 0.0, 0.12))
+	k.add(self, GunKit.mat("rubber"), GunKit.box(0.11, 0.16, 0.025, 0.01), Vector3(0, 0.0, 0.2))
+	# the ball sits in the bore (hidden when empty), `rounds` is what the reload code shows / hides
 	rounds = Node3D.new()
 	rounds.name = "rounds"
-	mag.add_child(rounds)
-	k.round_at(rounds, Vector3(-0.012, 0.085, 0.04), 0.0068, 0.055)
-	k.round_at(rounds, Vector3(0.012, 0.085, 0.04), 0.0068, 0.055)
+	add_child(rounds)
+	k.add(rounds, gm, Geo.sphere(0.065, 12, 9), Vector3(0, 0.12, -0.2))
 	k.bake()
 	real = true
-	casing = "rifle"
-	_eject_at(Vector3(0.054, 0.015, -0.02))
-	_finalize(Vector3(0, 0.02, -0.79), Vector3(0, -0.1, 0.1), Vector3(0, -0.07, -0.22), Vector3(0, -0.12, 0))
+	shell_port = Vector3(0, 0.12, -0.2)
+	_finalize(Vector3(0, 0.03, -0.72), Vector3(0, -0.14, 0.02), Vector3(0, -0.07, -0.3), Vector3(0, -0.16, 0))
 
 
 func _b_roaster() -> void:

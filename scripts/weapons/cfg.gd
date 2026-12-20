@@ -367,23 +367,6 @@ const WEAPONS := {
 		"colors": {"main": "#dfe6ee", "accent": "#ff5d8f", "glow": "#ffffff", "tracer": "#ffffff"},
 		"botRange": [0, 26],
 	},
-	## 2.0 Beta 16.12 (Heavy): a spin-up minigun. The barrels need `spin.time` s of holding the trigger to reach full
-	## speed: it starts firing at `spin.min` of the way up (slowly) and climbs from `spin.from` to `rpm`.
-	"whirligig": {
-		"id": "whirligig", "name": "WHIRLIGIG", "category": "Spin-up minigun", "slotHint": 1,
-		"blurb": "Hold the trigger and the barrels wind up: slow at first, then 900 RPM of toy bullets. 120 rounds, 12 a hit. Let go and it winds down.",
-		"damage": 12, "headMult": 1.4, "pellets": 1, "magSize": 120, "reserve": 240, "rpm": 900, "auto": true,
-		"spin": {"from": 200.0, "time": 1.5, "down": 1.2, "min": 0.3},
-		"reloadTime": 4.2, "effectiveRange": 28, "falloffEnd": 70, "minDamageMult": 0.55,
-		"adsZoom": 1.15, "adsTime": 0.3, "adsMoveMult": 0.5,
-		"projectile": {"kind": "hitscan", "tracer": "heavy"},
-		"spread": {"hip": 3.2, "ads": 1.4, "move": 2.4, "air": 4.0, "bloomPerShot": 0.1, "bloomMax": 3.5, "bloomDecay": 5},
-		"recoil": {"kind": "random", "pitch": 0.28, "pitchGrowth": 0, "pitchMax": 0.28, "yaw": 0.22, "yawGrowth": 0, "yawBias": 0},
-		"recoveryRate": 9, "recoveryDelay": 0.1, "adsRecoilMult": 0.7,
-		"kick": {"back": 0.03, "up": 0.02, "roll": 0.02, "shake": 0.05},
-		"colors": {"main": "#3a86ff", "accent": "#ffd23f", "glow": "#ffb347", "tracer": "#ffd23f"},
-		"casing": "rifle", "botRange": [8, 38],
-	},
 	## 2.0 Beta 16.12 (Heavy): a flamethrower. A short stream (11 m) that sets targets burning; aim (right click) is a
 	## quick jab for 40 instead of zooming.
 	"roaster": {
@@ -401,6 +384,23 @@ const WEAPONS := {
 		"burn": {"dmg": 5.0, "ticks": 5, "interval": 0.4, "range": 11.0, "refresh": true},
 		"jab": {"damage": 40.0, "range": 2.5, "arcDeg": 70.0, "cooldown": 0.55, "knockback": 4.0},
 		"botRange": [0, 10],
+	},
+	## 2.0 Beta 16.13 (Medium): a toy cannon you lug in your hands. One cannonball, dropped into the top to reload.
+	"mortar": {
+		"id": "mortar", "name": "MORTAR", "category": "Hand cannon", "slotHint": 1,
+		"blurb": "A cannon you carry. One heavy ball a shot, 100 direct and up to 60 splash, big arc, and it smashes walls. Reload by dropping a ball in the top.",
+		"damage": 100, "headMult": 1.0, "pellets": 1, "magSize": 1, "reserve": 8, "rpm": 48, "auto": false,
+		"reloadTime": 1.6, "reloadPerShell": 1.2, "shellOpen": 0.2, "shellClose": 0.25,
+		"effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
+		"adsZoom": 1.15, "adsTime": 0.3, "adsMoveMult": 0.55,
+		"projectile": {"kind": "projectile", "visual": "cannonball", "speed": 48, "gravity": 14, "radius": 0.3, "life": 8},
+		"explosion": {"radius": 4.5, "maxDamage": 60, "selfDamageMult": 0.5, "pieceDamage": 900},
+		"spread": {"hip": 0.6, "ads": 0.2, "move": 0.8, "air": 1.5, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 5.0, "pitchGrowth": 0, "pitchMax": 5.0, "yaw": 0.6, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 3.5, "recoveryDelay": 0.1, "adsRecoilMult": 0.9,
+		"kick": {"back": 0.4, "up": 0.2, "roll": 0.1, "shake": 0.4},
+		"colors": {"main": "#3b3b4f", "accent": "#e0a458", "glow": "#ffcf8a", "tracer": "#ffcf8a"},
+		"botRange": [14, 60],
 	},
 }
 
@@ -444,8 +444,8 @@ const WEAPON_SCOPES := {
 	"slugger": ["iron", "dot"],
 	"slipstream": ["iron", "dot", "ring"],
 	"throwingKnives": ["iron", "dot"],
-	"whirligig": ["iron", "dot", "ring"],
 	"roaster": ["iron", "dot"],
+	"mortar": ["iron", "dot"],
 }
 
 ## Every weapon draws its own reticle shape inside whatever scope is fitted.
@@ -453,13 +453,13 @@ const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
 	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
-	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot", "whirligig": "circleDot", "roaster": "dot",
+	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot", "roaster": "dot", "mortar": "boom",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
 	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm",
-	"pike", "slugger", "slipstream", "throwingKnives", "whirligig", "roaster",
+	"pike", "slugger", "slipstream", "throwingKnives", "roaster", "mortar",
 ]
 
 const MOVE := {
@@ -497,15 +497,15 @@ const CLASSES := {
 		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"],
 	},
 	"medium": {
-		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield"],
-		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper", "brickbreaker"],
+		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield", "dualBlades"],
+		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper", "brickbreaker", "mortar"],
 		"abilities": ["shield", "cloak", "vortex", "burst"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"],
 	},
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
-		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger", "whirligig", "roaster"],
+		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger", "roaster"],
 		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"],
 	},
@@ -659,6 +659,11 @@ const MELEE := {
 	## `move` = speed while it's up
 	"riotShield": {"id": "riotShield", "name": "Riot Shield", "damage": 45.0, "range": 2.6, "arcDeg": 80.0, "swing": 0.55, "knockback": 9.0, "color": "#9ecbff",
 		"block": {"hp": 500.0, "regen": 150.0, "delay": 1.2, "broken": 3.0, "arc": 75.0, "move": 0.85, "reflect": 0.5}},
+	## 2.0 Beta 16.13, Mediums: fast two-blade slashes (40, 0.4 s, 3.4 m). Hold aim for `lunge.charge` s and release:
+	## you dash at the nearest enemy in front (within `range`, `arc` deg), grab them for `damage`, and they're stunned and
+	## glitched for `stun` s. `cooldown` between lunges.
+	"dualBlades": {"id": "dualBlades", "name": "Dual Blades", "damage": 40.0, "range": 3.4, "arcDeg": 80.0, "swing": 0.4, "knockback": 3.0, "color": "#9ad1ff",
+		"lunge": {"damage": 20.0, "range": 7.0, "charge": 0.35, "arc": 40.0, "stop": 1.2, "speed": 28.0, "stun": 1.0, "cooldown": 6.0}},
 }
 
 

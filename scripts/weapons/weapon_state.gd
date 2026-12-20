@@ -20,7 +20,6 @@ const RELOAD_BEATS := {
 	"pike": [[0.14, "out"], [0.32, "drop"], [0.54, "in"], [0.82, "charge"]],
 	"slipstream": [[0.12, "out"], [0.3, "drop"], [0.52, "in"], [0.8, "charge"]],
 	"throwingKnives": [[0.2, "out"], [0.6, "in"], [0.9, "charge"]],
-	"whirligig": [[0.12, "out"], [0.35, "drop"], [0.58, "in"], [0.85, "charge"]],
 	"roaster": [[0.12, "out"], [0.3, "drop"], [0.55, "in"], [0.8, "charge"]],
 }
 
@@ -40,9 +39,6 @@ var last_shot := -10.0
 var _queued_until := -1.0
 const BUFFER := 0.2
 var bloom := 0.0
-## spin-up guns (cfg.spin): 0..1, how far the barrels have wound up
-var spin := 0.0
-var _spin_held_at := -10.0
 var recoil_pitch := 0.0
 var recoil_yaw := 0.0
 var lockout := false
@@ -117,8 +113,6 @@ func reload_progress() -> float:
 
 
 func interval() -> float:
-	if cfg.has("spin"):
-		return 60.0 / lerpf(float(cfg.spin.from), float(cfg.rpm), spin)
 	return 60.0 / cfg.rpm
 
 
@@ -198,10 +192,6 @@ func pull_trigger(now: float, pressed: bool, held: bool, infinite: bool) -> int:
 	if cfg.has("burst"):
 		return _pull_burst(now, held, infinite)
 	var wants := held if cfg.auto else pressed
-	if cfg.has("spin") and held and (mag > 0 or infinite) and not reloading:
-		_spin_held_at = now  # winding up (update() does the maths)
-		if spin < float(cfg.spin.min):
-			return 0
 	if not cfg.auto:
 		if pressed and now < next_fire and next_fire - now <= BUFFER:
 			_queued_until = next_fire + 0.02
@@ -343,11 +333,6 @@ func spread(ads: float, moving: float, airborne: bool) -> float:
 
 
 func update(dt: float, now: float) -> void:
-	if cfg.has("spin"):
-		if now - _spin_held_at < 0.12:
-			spin = minf(1.0, spin + dt / float(cfg.spin.time))
-		else:
-			spin = maxf(0.0, spin - dt / float(cfg.spin.down))
 	if equip_t > 0:
 		equip_t = maxf(0, equip_t - dt)
 	bloom = U.move_toward_f(bloom, 0, cfg.spread.bloomDecay * dt * (1.0 if now - last_shot > 0.15 else 0.35))

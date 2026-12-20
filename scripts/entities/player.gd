@@ -329,6 +329,18 @@ func update(dt: float, now: float, carrying := false) -> void:
 		a.blocking = input.act("aim") and a.can_block(now) and now >= a.melee_ready_at
 		if a.blocking and not was_blocking:
 			audio.weapon_switch()
+		var mdef := a.melee_def()
+		if mdef.has("lunge"):
+			# hold aim to wind up, release to lunge at whoever is in front
+			if input.act("aim") and a.stunned_until <= now and now >= a.lunge_ready_at:
+				if a.stab_start < 0:
+					a.stab_start = now
+			elif a.stab_start >= 0:
+				var held_for := now - a.stab_start
+				a.stab_start = -1.0
+				if held_for >= float(mdef.lunge.charge) and Abilities.try_lunge(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
+					vm.melee(mdef.id, mdef.swing)
+					add_trauma(0.2)
 		if not a.blocking and input.act_pressed("fire") and a.stunned_until <= now and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
 			vm.melee(a.melee_def().id, a.melee_def().swing)
 			add_trauma(0.1)

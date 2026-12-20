@@ -638,10 +638,7 @@ func _animate_parts(dt: float, c: Dictionary, rf: float, rv: float) -> void:
 	if p.has("gear") and id != "plasti9":
 		p.gear.rotation.x += dt * (18.0 if firing else 0.4)
 	if p.has("spin"):
-		if ws and ws.cfg.has("spin"):
-			spin_speed = ws.spin * 38.0  # the minigun's barrels turn as fast as it has wound up
-		else:
-			spin_speed = U.damp(spin_speed, 40.0 if firing else 0.0, 8.0 if firing else 2.0, dt)
+		spin_speed = U.damp(spin_speed, 40.0 if firing else 0.0, 8.0 if firing else 2.0, dt)
 		p.spin.rotation.z += spin_speed * dt
 	if p.has("rings"):
 		spin_speed = U.damp(spin_speed, 25.0 if firing else 2.0, 4, dt)
@@ -917,6 +914,9 @@ func _ensure_hand_shell() -> void:
 		var st := GunKit.mat("steel")
 		k.add(hand_shell, st, GunKit.tube(0.008, 0.42), Vector3(0, 0, -0.12))
 		k.add(hand_shell, st, Geo.cone(0.02, 0.07, 8).rotate_basis(Basis(Vector3.RIGHT, -PI / 2)), Vector3(0, 0, -0.36))
+	elif current_id == "mortar":
+		# a cannonball cradled in the hand
+		k.add(hand_shell, GunKit.mat("gunmetal"), Geo.sphere(0.065, 12, 9), Vector3(0, 0, 0))
 	elif current.casing == "shell" or int(Cfg.WEAPONS[current_id].get("shellRounds", 1)) > 1:
 		k.round_at(hand_shell, Vector3(0, 0, 0.03), 0.013, 0.07, true)
 	else:

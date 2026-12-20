@@ -84,6 +84,44 @@ static func try_melee(a: Actor, now: float, deps: Dictionary) -> bool:
 	return true
 
 
+## Dual Blades lunge: dash at the nearest enemy in front, grab them (damage + stun, see Combat.lunge_hit).
+## Returns false (nothing spent) when nobody is in reach.
+static func try_lunge(a: Actor, now: float, deps: Dictionary) -> bool:
+	if not a.alive or now < a.lunge_ready_at or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:
+		return false
+	var md := a.melee_def()
+	if not md.has("lunge"):
+		return false
+	var l: Dictionary = md.lunge
+	var eye := a.eye_pos()
+	var fwd := a.forward()
+	var best = null
+	var best_d := 1e9
+	for o in deps.combat.actors.call():
+		if o == a or not o.alive or not a.is_enemy(o):
+			continue
+		var to: Vector3 = o.chest_pos() - eye
+		var dist := to.length()
+		if dist > float(l.range) or dist < 0.5 or fwd.angle_to(to) > deg_to_rad(float(l.arc)):
+			continue
+		if not deps.phys.los(eye, o.chest_pos(), true):
+			continue
+		if dist < best_d:
+			best_d = dist
+			best = o
+	if best == null:
+		return false
+	a.lunge_ready_at = now + float(l.cooldown)
+	a.melee_ready_at = now + 0.35
+	a.melee_t = md.swing
+	var flat: Vector3 = Vector3(best.pos.x - a.pos.x, 0, best.pos.z - a.pos.z)
+	var dir: Vector3 = flat.normalized() if flat.length() > 0.01 else a.forward()
+	a.start_reel(best.pos - dir * float(l.stop), now, float(l.speed))
+	deps.combat.lunge_hit(a, best, dir)
+	deps.audio.punch(true, _src(a))
+	return true
+
+
 ## Roaster jab (right click with the flamethrower out): a short melee hit, `jab.damage`, any hold of the trigger aside.
 static func try_jab(a: Actor, now: float, jab: Dictionary, deps: Dictionary) -> bool:
 	if not a.alive or now < a.melee_ready_at or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:
