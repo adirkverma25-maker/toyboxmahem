@@ -52,11 +52,11 @@ const RULES := {
 	"K":"Find the injured toys. Tap when each heartbeat peaks.",
 	"L":"Keep up with the survey light. It pauses if it loses your signal.",
 	"V":"Stay in the scan zone and jump over the sweeping red beam.",
-	"R":"Stay in the moving circle for a clean signal.",
+	"R":"No enemies, just her signal. Chase the circle and keep up.",
 	"E":"Stay with the crawler. Destroy leeches to keep it moving.",
-	"D":"Stop red drones from draining the tower. Touch the base to repair it.",
+	"D":"Shoot the leeches off the wheel. Touch the base to repair it.",
 	"S":"Destroy drones. Walk over the glowing fuel cells they drop.",
-	"M":"Avoid the impact circles and shoot down the spotters.",
+	"M":"Nothing to shoot. Run, and stay out of the orange rings.",
 	"H":"Destroy gold scouts and retrieve their flight records. Follow each record to the next signal.",
 	"P":"Break the nest. Return its living core to the transmitter to seal it.",
 	"X":"Stay near the landing light. Clear the lane for the escape pods."
@@ -74,7 +74,7 @@ func _init(s,index: int,part: int) -> void:
 	skill=int(s.data.get("skill",0))
 	rng.seed=317+id*83+stage
 	duration=Ops.duration(id,mode)
-	required={"H":9,"P":7,"S":14,"X":6}.get(mode,0)
+	required={"H":3,"P":3,"S":5,"X":3}.get(mode,0)
 	site=Ops.location(id,stage)
 	target=site
 	root=world.group(Vector3.ZERO)
@@ -174,7 +174,7 @@ func spawn(kind: String) -> void:
 	var ring := 7.0 if kind=="nest" else rng.randf_range(9,15)
 	var pos := floor_at(target+Vector3(cos(angle),0,sin(angle))*ring)
 	if mode in ["H","P"] and kind in ["nest","scout"]:
-		pos=Ops.location(id,(count+1+stage)%6)
+		pos=Ops.location(id,(count+1)%5)
 		if pos.distance_to(site)<6:
 			pos=floor_at(site+Vector3(cos(angle),0,sin(angle))*8)
 		signal_position=pos
@@ -313,10 +313,10 @@ func advance_clock(dt: float,near: bool,attached: int) -> void:
 	match mode:
 		"R":
 			if not near: rate=0
-			var lock := int(progress/18)
+			var lock := int(progress/(5 if twisted else 9))
 			if lock!=last_lock:
 				last_lock=lock
-				target=site if lock==0 else floor_at(site+Vector3(cos(lock*2.4),0,sin(lock*2.4))*4.8)
+				target=site if lock==0 else floor_at(site+Vector3(cos(lock*2.4),0,sin(lock*2.4))*(10 if twisted else 7))
 		"E":
 			if not near or attached>0: rate=0
 			var destination := Ops.location(id,stage+1)
@@ -339,31 +339,64 @@ func advance_clock(dt: float,near: bool,attached: int) -> void:
 				visitors.append(pod)
 	progress+=dt*rate
 
+## Each mission has its own threat: nothing to shoot on the radio chase, only the sky in the meteor front.
 func waves(dt: float) -> void:
 	until_spawn-=dt
 	until_impact-=dt
-	if until_impact<=0 and (mode=="M" or id in [1,7,18,21]):
+	if mode=="M" and until_impact<=0:
 		attack(actor.pos+Vector3(8,24,-5),true)
-		until_impact=2.7 if mode=="M" else 8
-	if until_spawn>0 or units.size()>=5: return
-	until_spawn=6.5 if mode=="S" else 8.5
+		until_impact=1.3 if twisted else 2.5
+	if mode in ["R","M"] or until_spawn>0 or units.size()>=5: return
+	until_spawn=7.0
 	if mode in ["H","P"]:
 		if drops.is_empty() and not carrying and not units.any(func(u): return u.kind in ["scout","nest"]):
 			spawn("scout" if mode=="H" else "nest")
-		spawn("drone")
-	elif mode in ["D","E","X"]:
+		if mode=="P": spawn("drone")
+	elif mode in ["D","E"]:
 		spawn("leech")
-		if units.size()<4: spawn("drone")
+		if twisted: spawn("leech")
+	elif mode=="X":
+		spawn("leech")
+		spawn("scout")
 	else:
 		spawn("drone")
-		if stage>=3 and mode!="S": spawn("scout")
+
+## Halfway through, every mission changes the rule you just got used to.
+const TWISTS := {
+	"R":"You|The signal’s jumping faster. She’s running.",
+	"M":"Snap|The whole cloud’s coming down now. Don’t stop moving!",
+	"D":"Gus|They’re coming two at a time!",
+	"E":"Dina-Mite|The whole swarm’s smelled it. Two at a time!",
+	"X":"Bookseller|Gold ones! They’re diving at the pad!",
+	"S":"Dazzle|Gold scouts, coming for the fuel.",
+	"H":"Courier|They know you’re reading. They’re sending escorts.",
+	"P":"Dazzle|The nest is calling for help.",
+	"B":"Snap|Polarity flip! The needle’s running backwards.",
+	"V":"Dazzle|The beam’s turning the other way, and faster.",
+	"L":"Snap|Wind’s up. The lamp’s swinging wide.",
+	"K":"Gus|This one’s fading. You’ve got a shorter window.",
+	"A":"Snap|They’re launching in pairs!"
+}
+var twisted := false
+
+func twist(s) -> void:
+	if twisted or progress<duration*0.5 or not TWISTS.has(mode): return
+	twisted=true
+	s.say(TWISTS[mode],4)
+	g.audio.countdown(false)
+	g.player.add_trauma(0.25)
+	until_spawn=0
+	if mode=="S":
+		spawn("scout")
+		spawn("scout")
+	if mode=="H": spawn("drone")
 
 func air_raid(s,dt: float) -> bool:
 	until_spawn-=dt
 	if until_spawn<=0 and count<duration:
 		spawn("pod")
 		if count%3==0 and units.size()<5: spawn("drone")
-		until_spawn=8.0
+		until_spawn=4.5 if twisted else 7.0
 		g.audio.countdown(false)
 	move_units(dt)
 	impacts(dt)
@@ -404,7 +437,7 @@ func objective() -> Vector3:
 func tick(s,dt: float,use: bool,cycle: bool) -> bool:
 	var key := GInput.action_name("inspect")
 	var swap := GInput.action_name("ability1" if GInput.using_pad else "weapon2")
-	s.heading.text="%s   /   %d OF %d    •    %s Cycle    %s %s ×%d" % [Ops.LIST[id][2].to_upper(),stage+1,Ops.LIST[id][4].length(),swap,key,SKILLS[skill],energy]
+	s.heading.text="%s    •    %s Cycle    %s %s ×%d" % [Ops.LIST[id][2].to_upper(),swap,key,SKILLS[skill],energy]
 	if mode=="T":
 		if not started:
 			s.heading.text="THE LANTERN LIBRARY"
@@ -429,7 +462,7 @@ func tick(s,dt: float,use: bool,cycle: bool) -> bool:
 		skill=(skill+1)%3
 		s.data.skill=skill
 	if mode=="F":
-		s.heading.text="THE CROSSING   /   %d OF 3   •   %s Cycle   %s %s ×%d"%[stage+1,swap,key,SKILLS[skill],energy]
+		s.heading.text="THE CROSSING   •   %s Cycle   %s %s ×%d"%[swap,key,SKILLS[skill],energy]
 		return flight.tick(self,s,dt,use)
 	if not started:
 		s.goal.text=Ops.NAMES[mode]
@@ -444,7 +477,10 @@ func tick(s,dt: float,use: bool,cycle: bool) -> bool:
 	if mode in LOCAL:
 		return local_tick(s,dt,use,cycle,key,swap)
 	if use: power()
-	if mode=="A": return air_raid(s,dt)
+	if mode=="A":
+		twist(s)
+		return air_raid(s,dt)
+	twist(s)
 	waves(dt)
 	var attached := move_units(dt)
 	impacts(dt)
@@ -483,13 +519,13 @@ func tick(s,dt: float,use: bool,cycle: bool) -> bool:
 			g.fx.tracer(enemy,enemy+Vector3.UP*1.5,"#fe5d47",0.09,0.35)
 	var amount := "%d / %d" % [count,required] if required>0 else "%d%%" % mini(100,progress*100/duration)
 	s.goal.text=Ops.NAMES[mode]+"    "+amount
-	status="Eliminate the drones"
+	status="Watch your back"
 	match mode:
 		"R": status="Signal locked" if near else "Return to the signal"
 		"D": status="Tower %d%%   •   Touch base to repair"%battery
 		"E","X": status="Destroy the leeches" if attached else ("Moving" if near else "Return to the circle")
 		"S": status="Recover fuel" if drops.size()>0 else "Shoot drones for fuel"
-		"M": status="Avoid the orange rings"
+		"M": status="Run! Dodge the orange rings"
 		"P": status="Return the core" if carrying else ("Collect the core" if drops else "Break the nest")
 		"H": status="Recover the record" if drops else "Track the gold scout"
 	s.hint.text=s.bearing(s.point.position-actor.pos)+"    /    "+status+"    /    "+s.gun.to_upper()
@@ -556,10 +592,11 @@ func new_code() -> void:
 	symbol=0
 
 func local_tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> bool:
+	twist(s)
 	var dist := actor.pos.distance_to(target)
 	var done := false
 	var tip := ""
-	s.heading.text=Ops.LIST[id][2].to_upper()+"    /    %d OF 6    /    "%(stage+1)+Ops.NAMES[mode].to_upper()
+	s.heading.text=Ops.LIST[id][2].to_upper()+"    /    "+Ops.NAMES[mode].to_upper()
 	s.goal.text=Ops.NAMES[mode]
 	match mode:
 		"C":
@@ -590,11 +627,11 @@ func local_tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> b
 			done=count>=8
 		"B":
 			# The spinning needle moves faster after each bank is repaired.
-			charge+=dt*(1.0+0.07*int(count/4))
+			charge=fposmod(charge+dt*(-1.35 if twisted else 1.0),5.0)
 			var value := fmod(charge,5.0)
 			carrier.rotation.z=-TAU*value/5.0
 			var ready := value>=2.0 and value<=3.0
-			s.goal.text="Lock at 40–60%%    /    %d%%    /    %d of 24" % [value*20,count]
+			s.goal.text="Lock at 40–60%%    /    %d%%    /    %d of 8" % [value*20,count]
 			tip="%s   %s"%[key,"Lock now!" if ready else "Follow the needle"]
 			if dist>5: tip="Return to the switchboard"
 			elif use:
@@ -605,36 +642,37 @@ func local_tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> b
 				else:
 					charge=0
 					s.say("Radio|Wait for the needle to point down.",1.5)
-			progress=duration*count/24.0
-			done=count>=24
+			progress=duration*count/8.0
+			done=count>=8
 		"K":
 			var survivor: Node3D=route_nodes[count]
 			if dist<=3.3:
 				charge+=dt
 				var hit_window := fmod(charge,4.0)
-				s.goal.text="Pulse %d of 4    /    %d BPM" % [cursor+1,60+int(25*sin(charge))]
-				tip=key+("   Stabilize now!" if hit_window>=2.6 else "   Wait for the pulse")
-				if use and hit_window>=2.6:
+				var opens := 3.1 if twisted else 2.6
+				s.goal.text="Pulse %d of 3    /    %d BPM" % [cursor+1,60+int(25*sin(charge))]
+				tip=key+("   Stabilize now!" if hit_window>=opens else "   Wait for the pulse")
+				if use and hit_window>=opens:
 					cursor+=1
 					charge=0
 					g.audio.countdown(true)
-					survivor.get_child(0).rotation.z=1.08*(1.0-cursor/4.0)
-					if cursor==4:
+					survivor.get_child(0).rotation.z=1.08*(1.0-cursor/3.0)
+					if cursor==3:
 						survivor.hide()
 						count+=1
 						cursor=0
-						done=count==5
+						done=count==3
 						if not done: target=route_nodes[count].position
-			else: tip="Reach the injured toy    /    %d of 5 safe"%count
-			progress=duration*(count*4+cursor)/20.0
+			else: tip="Reach the injured toy    /    %d of 3 safe"%count
+			progress=duration*(count*3+cursor)/9.0
 		"L":
-			var leg := progress/13.5
+			var leg := progress/(duration/5.0)
 			var i := int(leg)%5
 			var start: Vector3=route_nodes[i].position
 			var finish: Vector3=route_nodes[(i+1)%5].position
 			var mid := start.lerp(finish,fmod(leg,1.0))
 			var sideways := (finish-start).normalized().cross(Vector3.UP)
-			target=floor_at(mid+sideways*sin(leg*TAU)*2.25)
+			target=floor_at(mid+sideways*sin(leg*TAU)*(4.5 if twisted else 2.25))
 			carrier.position=target
 			carrier.rotation.y=elapsed*2
 			if dist<4.5: progress+=dt
@@ -643,7 +681,7 @@ func local_tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> b
 			done=progress>=duration
 		"V":
 			carrier.position=target
-			carrier.rotation.y=elapsed*1.55
+			carrier.rotation.y+=dt*(-2.3 if twisted else 1.55)
 			var offset := carrier.to_local(actor.pos)
 			grace-=dt
 			if absf(offset.x)<0.38 and absf(offset.z)<8 and offset.y<0.48 and grace<=0:
@@ -656,10 +694,10 @@ func local_tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> b
 				count+=1
 				target=route_nodes[count%5].position
 				g.audio.countdown(true)
-			progress=duration*(count*10+charge)/100
-			s.goal.text="Sweep %d / 10    •    %d%%" % [mini(count+1,10),charge*10]
+			progress=duration*(count*10+charge)/30
+			s.goal.text="Sweep %d / 3    •    %d%%" % [mini(count+1,3),charge*10]
 			tip="Jump the red beam" if dist<4.5 else "Reach the next scanner"
-			done=count==10
+			done=count==3
 	s.hint.text=s.bearing(target-actor.pos)+"    /    "+tip
 	s.point.position=target
 	circle.position=target+Vector3.UP*0.15

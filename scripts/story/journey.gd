@@ -47,7 +47,6 @@ static func route(i: int) -> Array:
 			["talk","Find Princess Panic at the gate",W.trail(6),"Panic|You made it! I went through the windshield. Snap pulled me out."],
 			["talk","Ask Sergeant Snap about the convoy",W.trail(4,-2),"Snap|A pod opened on the table. Something dragged a girl inside. She dropped a crown."],
 			["gate","Raise the gate",W.trail(2),"Panic|My sister, Duchess Dazzle. She sent a distress call from the Sandpit. Help me get her back."],
-			["swarm","Clear the west trail",W.trail(-39),"Snap|The trail ends at Brookhollow. They’ve taken in everyone who fell.",5],
 			["search","Recover the torn map",W.trail(-93),"Panic|The library is marked in her handwriting."],
 			["exit","Enter Brookhollow",W.trail(-149),"Panic|See that light? That’s home for now."]]
 		2: return [
@@ -57,21 +56,14 @@ static func route(i: int) -> Array:
 			["talk","Enter the Lantern Library",LIBRARY+Vector3(0,0,1.6),"Bolt|A Truth Scroll remembers the shape of a place. Your city. Their ship. Even the prison."],
 			["scroll","Buy the binding and craft the Truth Scroll",LIBRARY,"Bolt|There. Turn it towards the water. That wreck wasn’t on the map before."],
 			["search","Follow the wreck coordinates",valley(FERRY+Vector3(-2,0,-5)),"Panic|A river skiff! It’s missing two engines, the mast and a sail."],
-			["part","Recover the port motor",valley(Vector3(22,0,20)),"Gus|Spin it backwards once. Now it’ll start."],
-			["part","Recover the starboard motor",valley(Vector3(24,0,-4)),"Gus|That’s the other one. Keep it dry."],
-			["part","Collect a mast from the footbridge",valley(Vector3(4,0,-26)),"Snap|The bridge survived. The flagpole didn’t."],
-			["part","Collect a canvas sail",Vector3(-5,0,7),"Panic|You can still see the old market sign on the back."],
+			["part","Haul the skiff’s motor out of the shallows",valley(Vector3(22,0,20)),"Gus|Motor, mast, sail. The villagers carried the rest down while you were gone."],
 			["build","Assemble the skiff",valley(FERRY+Vector3(-3,0,0)),"Snap|The Bedroom is taking refugees. The next wave is heading straight for them."],
 			["sail","Set sail for the Bedroom",valley(FERRY+Vector3(-3,0,3)),"Panic|Cast off!"]]
 		3: return [
 			["talk","Warn the market watch",Vector3(1,0,4),"Dina-Mite|If you can hold the rug, I can get everyone under the bed."],
 			["rescue","Guide the fruit seller to cover",STALLS[0]+Vector3(0,0,2),"Vendor|My children are by the books. Please hurry!","captainClick"],
-			["battle","Stop the first boarding party",Vector3(1,0,1),"Snap|Their second wave is climbing the desk.",4],
-			["rescue","Evacuate the bookseller",STALLS[1]+Vector3(0,0,2),"Bookseller|I’ve got the children. Get the doctor.","boltBuddy"],
-			["rescue","Escort the medic",STALLS[2]+Vector3(0,0,2),"Medic|Everyone’s in. Light the signal!","sparky"],
 			["talk","Mobilize the market guard",Vector3(-3,0,5),"Dina-Mite|On my count. Three, two… now!"],
-			["battle","Hold the rug against the landing party",Vector3(1,0,1),"Panic|They’re falling back to the closet.",6],
-			["battle","Break the alien vanguard",Vector3(1,0,1),"Dina-Mite|The Scroll shows a tunnel to the Sandpit under the toy chest.",7],
+			["battle","Break the alien vanguard",Vector3(1,0,1),"Dina-Mite|The Scroll shows a tunnel to the Sandpit under the toy chest.",8],
 			["exit","Enter the Sandpit tunnel",Vector3(9,0,9),"Panic|Dazzle’s signal is right under us."]]
 		4: return [
 			["search","Read the tracks in the dunes",W.dune(0,12),"Dazzle|I can hear you! It only opens its shell after it strikes."],
@@ -81,30 +73,22 @@ static func route(i: int) -> Array:
 			["exit","Meet the convoy at the breach",W.dune(-16,10),"Snap|Everybody together. Nobody walks back alone."]]
 		5: return [
 			["talk","Rally the rescue party",W.trail(-141),"Dina-Mite|I’ve got the heavy end. Lead on."],
-			["swarm","Protect the convoy",W.trail(-95),"Dazzle|There’s a matching stone under every building.",7],
-			["search","Light the first survey post",W.trail(-55),"Snap|I can see the tower lights from here."],
-			["swarm","Reopen the gate road",W.trail(-14),"Panic|Hear those hammers? Somebody’s already rebuilding.",8],
 			["search","Recover the surveyor’s tools",W.trail(52),"Dina-Mite|Nina and Tim flew those pods. They’re circling back."],
 			["swarm","Defend the keystone",W.trail(98),"Dazzle|The seam is clear. Up the cord!",8],
 			["exit","Climb back to Toy City",W.trail(148),"Snap|They saved the fire station!"]]
 		6: return [
 			["talk","Check the rebuilding plan",Vector3(-9,0,0),"Gus|One building standing. Use the Scroll to match each foundation."],
-			["repair","Rebuild the apartments",Vector3(-18,0,10),"Panic|That blue window was our kitchen.","apartments"],
-			["repair","Raise the hotel",Vector3(14,0,12),"Snap|Look up. Two inbound!","hotel"],
+			["repair","Rebuild the apartments",Vector3(-18,0,10),"Snap|That blue window was Panic’s kitchen. Look up. Two inbound!","apartments"],
 			["duo","Eliminate Nitro Nina and Turbo Tim",Vector3(0,0,8),"Dazzle|The sky’s clear. We can finish this."],
-			["repair","Reopen the department store",Vector3(12,0,0),"Gus|I’ll put the first kettle on.","store"],
-			["repair","Restore the town hall",Vector3(0,0,-12),"Panic|I saved a seat for you by the fountain.","townhall"],
 			["exit","Return the keystone to the plaza",Vector3(0,0,4),"Dazzle|Leave the road to Brookhollow open. They’re family now."]]
 		# Epilogue: the festival that folded the Lantern Library's lanterns. Lamps were landing signals for the
 		# pods in the Bedroom market, so a hill full of lanterns is exactly what the last shell is waiting for.
 		_: return [
 			["talk","Meet Bolt at the fountain",lantern(Vector3(0,0,4.6)),"Bolt|Every lantern in my library was folded here. Tonight Lantern Hills lights them for everyone the shower took."],
-			["talk","Find Dazzle by the Tea House",lantern(Vector3(-12,0,-1.5)),"Dazzle|The Scroll found one more shell. It came down behind the North Shrine, and it hasn’t opened."],
 			["search","Check the lanterns on the north steps",lantern(Vector3(0,0,-12)),"Snap|The paper’s been chewed from the inside. Something is nesting in them."],
 			["swarm","Clear the hatchlings from the north approach",lantern(Vector3(0,0,-15)),"Panic|They go wherever the light is. Just like the pods in the market.",5],
 			["loot","Open the prize stall crate",lantern(Vector3(8,0,5)),"Stallkeeper|First prize: a yo-yo. Throw it hard and it comes back to you.","yoyo"],
-			["search","Climb to the North Shrine",lantern(Vector3(0,0,-21)),"Dazzle|It’s under the sanctuary floor. It isn’t a nest. It’s a beacon, and every lantern we light tells them where to land."],
+			["search","Climb to the North Shrine",lantern(Vector3(0,0,-21)),"Dazzle|The Scroll was right: one last shell, under the sanctuary floor. It isn’t a nest. It’s a beacon, and every lantern we light tells them where to land."],
 			["battle","Hold the North Shrine against the landing party",lantern(Vector3(0,0,-21)),"Dina-Mite|That’s the last of them. Now turn their beacon around.",6],
 			["search","Reverse the beacon with the Truth Scroll",lantern(Vector3(0,0,-22.5)),"Bolt|Printed backwards, the ink says the opposite. Every light on this hill now says: this place is looked after."],
-			["swarm","Clear the south approach for the procession",lantern(Vector3(0,0,14)),"Panic|Everyone’s coming up the hill. Gus, Dina, the whole of Brookhollow. Look at them.",6],
 			["exit","Light the first lantern at the South Shrine",lantern(Vector3(0,0,21.5)),"Panic|For everyone who didn’t make it back. And for everyone who did."]]

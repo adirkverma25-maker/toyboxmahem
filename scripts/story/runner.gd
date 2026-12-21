@@ -83,6 +83,8 @@ func start(game,index: int,checkpoint: int,test := false) -> void:
 	testing=test
 	beat=clampi(checkpoint,0,route.size()-1)
 	travel=not data.cleared.has(index)
+	# -1 (chapter select) resumes this chapter where you left it; it used to restart it and save over your place.
+	if checkpoint<0: checkpoint=int(data.checkpoint) if index==int(data.chapter) and travel else 0
 	# Replays get their own checkpoints so they cannot overwrite first clears.
 	if travel: mission_progress=data.operations
 	if is_instance_valid(g.loading): g.loading.hide()
@@ -318,7 +320,7 @@ func reset_world() -> void:
 		entry=route[beat-1][2]+Vector3(0,0,2 if episode!=5 else -2)
 	if episode==2 and beat==3: entry=Vector3(-5.3,0.15,-20.5)
 	if episode==2 and beat in [4,5]: entry=J.LIBRARY+Vector3(0,0,2.5)
-	if episode==3 and beat in [2,4,5]: entry=SHELTER+Vector3(2,0,0)
+	if episode==3 and beat in [2,3]: entry=SHELTER+Vector3(2,0,0)
 	if episode==3 and beat>0:
 		for i in beat:
 			if route[i][0]=="rescue": world.cast[route[i][4]].position=SHELTER+Vector3(i-2,0,0)
@@ -435,7 +437,7 @@ func prepare() -> void:
 	point.position=step[2]
 	if episode==2:
 		world.ship.visible=beat>=5
-		for node in world.hull: node.visible=beat>=11
+		for node in world.hull: node.visible=beat>=8
 	if kind in ["search","loot","part","stone"]:
 		var chest := world.group(step[2])
 		objective_nodes.append(chest)
@@ -610,6 +612,7 @@ var dial := 0
 var job_time := 0.0
 var courier: Node3D
 const SYMBOLS := ["Moon","Crown","Star","Key"]
+const HOPS := [Vector3(0,0,0),Vector3(5,0,3),Vector3(-4,0,5)]
 const CODE := [1,3,0]
 
 func begin_job() -> void:
@@ -619,9 +622,9 @@ func begin_job() -> void:
 	job_time=0
 	match job:
 		0:
-			say("Snap|Catch the pulse at the top of the dial three times. Listen for my signal.")
+			say("Snap|The coil’s still charged. It hops every time you get close. Grab it three times.")
 		1:
-			say("Gus|Roll the spindle back to the mill door. Stay near it and it’ll follow.")
+			say("Gus|Shove the spindle back to the mill door. It rolls away from you, so get behind it.")
 			courier=world.group(point.position)
 			world.mesh(Geo.cylinder(0.51,0.51,1.2),world.brass,Vector3.UP*0.52,courier).rotation.z=PI/2
 		2:
@@ -637,31 +640,28 @@ func work_job(dt: float,use: bool,cycle: bool) -> void:
 	job_time+=dt
 	match active_job:
 		0:
-			var pulse := (1-cos(job_time*PI))*0.5
-			point.position=at+Vector3.UP*pulse*1.8
-			goal.text="Tune the relay    /    %d of 3 pulses" % sequence
-			hint.text="%s  Catch above 85%%     /     Signal  %d%%" % [button,pulse*100]
-			if distance>4:
-				hint.text="Get closer to the relay    /    %.0f m"%distance
-				return
-			if use and pulse>=0.85:
+			var spot: Vector3=J.valley(J.JOBS[0][1]+HOPS[sequence%3])
+			point.position=spot
+			goal.text="Grab the runaway coil    /    %d of 3" % sequence
+			hint.text="%s  Grab     /     %.0f m" % [button,actor.pos.distance_to(spot)]
+			if use and actor.pos.distance_to(spot)<2.2:
 				sequence+=1
-				job_time=0
 				g.audio.countdown(true)
 			if sequence<3: return
 		1:
 			var door := Vector3(18.8,0,8.4)
-			point.position=door
-			goal.text="Guide the spindle to the mill door"
 			var p := courier.position
-			var gap := p.distance_to(actor.pos)
-			hint.text="Mill    %.0f m     /     Stay within 8 m of the spindle" % p.distance_to(door)
-			if gap>8:
+			var gap := Vector2(p.x-actor.pos.x,p.z-actor.pos.z)
+			point.position=door
+			goal.text="Shove the spindle to the mill door"
+			hint.text="Mill    %.0f m     /     Walk into it from behind" % p.distance_to(door)
+			if gap.length()>9:
 				point.position=p
-				hint.text="Return to the spindle    /    %.0f m"%gap
+				hint.text="Return to the spindle    /    %.0f m"%gap.length()
 				return
-			if gap>0.9:
-				courier.position=J.valley(p.move_toward(actor.pos,dt*4.3))
+			if gap.length()<1.8 and gap.length()>0.05:
+				var push := gap.normalized()*dt*4.6
+				courier.position=J.valley(p+Vector3(push.x,0,push.y))
 				courier.get_child(0).rotate_y(dt*5)
 			if courier.position.distance_to(door)>2.5: return
 			courier.queue_free()
@@ -895,7 +895,7 @@ func defend(dt: float,duo: bool) -> void:
 	support_time-=dt
 	if support_time<=0:
 		support_time=1.15
-		var guard: ToyRig=world.cast["sergeantSnap" if beat<6 else "dinaMite"]
+		var guard: ToyRig=world.cast["dinaMite"]
 		var from := guard.position+Vector3.UP*1.38
 		var to := target.chest_pos()
 		if g.phys.los(from,to,true):

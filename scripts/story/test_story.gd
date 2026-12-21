@@ -105,7 +105,7 @@ func run(g, name: String, shots: String) -> void:
 		var step: Array=s.current()
 		print("[story] ",index,".",s.beat," ",step[0])
 		s.tick(0.01)
-		if shots!="" and ((index==2 and s.beat==3) or (index==4 and s.beat==1) or (index==6 and s.beat==3)):
+		if shots!="" and ((index==2 and s.beat==3) or (index==4 and s.beat==1) or (index==6 and s.beat==2)):
 			if index==2:
 				s.actor.teleport(s.J.LIBRARY+Vector3(0,0,11))
 				s.actor.yaw=0
@@ -186,14 +186,19 @@ func run(g, name: String, shots: String) -> void:
 				if step[0]=="jobs":
 					match s.active_job:
 						0:
+							s.actor.teleport(s.J.SHOP)
 							press(s,"inspect")
-							check(s.sequence==0,"missed pulse")
+							check(s.sequence==0,"coil out of reach")
 							for k in 3:
-								s.tick(0.98)
+								s.tick(0.01)
+								s.actor.teleport(s.point.position)
 								press(s,"inspect")
 						1:
-							for k in 28:
-								s.actor.teleport(s.actor.pos.move_toward(Vector3(18.8,0,8.4),0.42))
+							for k in 300:
+								if s.active_job!=1: break
+								var at: Vector3=s.courier.position
+								var away: Vector3=(at-Vector3(18.8,at.y,8.4)).normalized()
+								s.actor.teleport(at+away*1.2)
 								s.tick(0.1)
 						2:
 							for k in [1,2,1]:
@@ -255,7 +260,9 @@ func play_stage(s,f) -> void:
 			if f.mode=="C" and int(f.reveal/1.25)>=f.sequence.size():
 				cycle=f.symbol!=f.sequence[f.cursor]
 				use=not cycle
-			if f.mode=="B": use=fmod(f.charge,5.0)>=1.6 and fmod(f.charge,5.0)<2.4
+			if f.mode=="B":
+				var next := fposmod(f.charge+dt*(-1.35 if f.twisted else 1.0),5.0)
+				use=next>=2.0 and next<=3.0
 			if f.mode=="K": use=fmod(f.charge,4.0)>=2.6
 			if f.mode=="V": s.actor.teleport(f.target+Vector3.UP)
 		if cycle: give_input(s,"weapon2",true)
