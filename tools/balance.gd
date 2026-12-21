@@ -78,7 +78,8 @@ static func _avg_ttk(t: Dictionary, cls: String, target: int) -> float:
 	var n := 0
 	for id in t:
 		var r: Dictionary = t[id]
-		if r.cls == cls and not r.get("melee", false):
+		# `duelExempt` (the Mortar): a one-ball arcing cannon is not a close-range duel gun
+		if r.cls == cls and not r.get("melee", false) and not Cfg.WEAPONS[id].get("duelExempt", false):
 			sum += r.tb[target]
 			n += 1
 	return sum / maxi(n, 1)

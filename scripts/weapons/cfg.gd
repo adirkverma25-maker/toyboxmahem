@@ -388,11 +388,11 @@ const WEAPONS := {
 	## 2.0 Beta 16.13 (Medium): a toy cannon you lug in your hands. One cannonball, dropped into the top to reload.
 	"mortar": {
 		"id": "mortar", "name": "MORTAR", "category": "Hand cannon", "slotHint": 1,
-		"blurb": "A cannon you carry. One heavy ball a shot, 100 direct and up to 60 splash, big arc, and it smashes walls. Reload by dropping a ball in the top.",
-		"damage": 100, "headMult": 1.0, "pellets": 1, "magSize": 1, "reserve": 8, "rpm": 48, "auto": false,
+		"blurb": "A cannon you carry. One heavy ball a shot, 180 direct and up to 60 splash, big arc, and it smashes walls. Reload by dropping a ball in the top.",
+		"damage": 180, "headMult": 1.0, "pellets": 1, "magSize": 1, "reserve": 8, "rpm": 48, "auto": false,
 		"reloadTime": 1.6, "reloadPerShell": 1.2, "shellOpen": 0.2, "shellClose": 0.25,
 		"effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
-		"adsZoom": 1.15, "adsTime": 0.3, "adsMoveMult": 0.55,
+		"adsZoom": 1.15, "adsTime": 0.3, "adsMoveMult": 0.55, "duelExempt": true,
 		"projectile": {"kind": "projectile", "visual": "cannonball", "speed": 48, "gravity": 14, "radius": 0.3, "life": 8},
 		"explosion": {"radius": 4.5, "maxDamage": 60, "selfDamageMult": 0.5, "pieceDamage": 900},
 		"spread": {"hip": 0.6, "ads": 0.2, "move": 0.8, "air": 1.5, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
