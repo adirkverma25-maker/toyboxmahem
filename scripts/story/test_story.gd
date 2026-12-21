@@ -32,6 +32,17 @@ func run(g, name: String, shots: String) -> void:
 	if index==1: check(s.actor.melee_def().id=="knife" and not s.actor.weapon(),"knife only")
 	if index in [1,4,5]: check(s.actor.pos.y>-3,"terrain")
 	if index==7: check(s.actor.pos.y>-0.5 and s.actor.grounded,"standing on Lantern Hills")
+	if index>0 and index!=3: check(s.talking(),"chapter opens with a talk scene")  # 3 opens with the crossing
+	# story toys turn to face you (a rig's front is +Z)
+	for id in s.world.cast:
+		var rig = s.world.cast[id]
+		if id=="player" or not is_instance_valid(rig) or not rig.is_visible_in_tree() or rig.get_parent()!=s.world: continue
+		var to: Vector3=s.actor.pos-rig.position
+		to.y=0
+		if to.length()<0.5 or to.length()>30: continue
+		var front := Vector3(sin(rig.rotation.y),0,cos(rig.rotation.y))
+		check(front.dot(to.normalized())>0.8,"%s faces you" % id)
+		break
 	if shots!="": await capture(g,shots,"start_"+str(index))
 	if index==0:
 		check(s.actor.cls=="medium" and s.actor.max_health==160 and s.actor.weapon().cfg.id=="atm","opener kit")
@@ -47,8 +58,16 @@ func run(g, name: String, shots: String) -> void:
 		check(s.scene==-1 and s.actor.kills==3,"early quota")
 		s.tick(0.2)
 		check(s.scene==0,"rescue")
-	for i in 240:
+	for i in 400:
 		if s.ending: break
+		if s.talking():
+			talks+=1
+			if shots!="" and talks in [2,4]:
+				for n in 3: s.tick(0.03)
+				await capture(g,shots,"talk_%d_%d"%[index,talks])
+			s.tick(999.0)
+			check(not s.talking(),"talk scene ends")
+			continue
 		if s.scene>=0:
 			for j in 88:
 				g._world_tick(0.25,false)
@@ -85,6 +104,15 @@ func run(g, name: String, shots: String) -> void:
 				s.actor.teleport(active.site)
 				s.tick(0.02)
 				await capture(g,shots,"atlas")
+			if shots!="" and active.mode=="G" and not photographed_raid:
+				photographed_raid=true
+				s.actor.teleport(active.site+Vector3(0,0.2,6))
+				s.actor.yaw=0
+				s.actor.pitch=-0.12
+				for n in 40:
+					g._game_tick(0.05,0.05,false)
+					s.tick(0.05)
+				await capture(g,shots,"raid_pump")
 			if shots!="" and active.stage==0 and not photographed:
 				s.actor.teleport(active.site+Vector3(0,0,4.0))
 				s.actor.yaw=0
@@ -133,11 +161,68 @@ func run(g, name: String, shots: String) -> void:
 					s.tick(2.7)
 					check(s.charge.visible,"Tim telegraph")
 				for enemy in s.enemies: kill(g,enemy)
+				s.tick(0.05)
+				for u in s.brood.units.duplicate(): s.brood.hurt(u,99999)
 			"swarm":
-				for u in s.brood.units.duplicate():
-					if not s.brood.units.has(u): continue
-					s.actor.teleport(u.root.position)
-					g.combat.melee(s.actor,Cfg.MELEE.knife)
+				var kinds := {}
+				for u in s.brood.units: kinds[u.get("kind","hatchling")]=true
+				print("[story] aliens ",kinds.keys())
+				if shots!="" and not s.brood.units.is_empty() and s.brood.units[0].has("kind"):
+					var c: Vector3=s.brood.units[0].root.position
+					s.actor.teleport(c+Vector3(0,0.3,7))
+					for n in 25:
+						var look: Vector3=s.brood.units[0].root.position+Vector3.UP*1.2-s.actor.eye_pos()
+						s.actor.yaw=atan2(-look.x,-look.z)
+						s.actor.pitch=asin(clampf(look.normalized().y,-1,1))
+						s.actor.health=s.actor.max_health
+						g._game_tick(0.03,0.03,false)
+						s.tick(0.03)
+					await capture(g,shots,"aliens_%d_%d"%[index,s.beat])
+				for k in 30:
+					if s.brood.units.is_empty(): break
+					for u in s.brood.units.duplicate():
+						if k==0 and u.has("kind"):
+							check(s.g.phys.capsule_fits(u.root.position+Vector3.UP*0.3,0.3,0.4),"alien spawned in the open")
+						s.actor.teleport(u.root.position+Vector3(0,0.2,1.5))
+						s.brood.hurt(u,99999)
+					s.tick(0.05)
+				aliens+=1
+			"patrol":
+				print("[story] patrol with ",step[4].get("with",[])," to ",step[2])
+				for k in 400:
+					if s.waiting>0 or s.talking() or s.current()!=step: break
+					for u in s.brood.units.duplicate(): s.brood.hurt(u,99999)
+					var p: Vector3=s.actor.pos.move_toward(step[2],2.5)
+					p.y=s.ground_y(p.x,p.z)+0.3
+					s.actor.teleport(p)
+					s.tick(0.1)
+				check(s.patrol_i>0,"patrol ambushed")
+				patrols+=1
+			"camp":
+				camps+=1
+				for c in s.camp_people:
+					check(s.g.phys.capsule_fits(c.rig.position+Vector3.UP*0.3,0.3,0.45),"camp spot for %s is clear" % c.id)
+				check(s.g.phys.capsule_fits(s.camp_fire+Vector3.UP*0.3,0.3,0.45),"campfire is clear")
+				print("[story] camp fire ",s.camp_fire," (asked for ",step[2],")")
+				if shots!="":
+					var eye: Vector3=s.camp_fire+Vector3(0,0,5.5)
+					eye.y=maxf(s.camp_fire.y,s.ground_y(eye.x,eye.z))+0.3
+					s.actor.teleport(eye)
+					s.actor.yaw=0
+					s.actor.pitch=-0.15
+					for n in 6:
+						g._game_tick(0.03,0.03,false)
+						s.tick(0.03)
+					await capture(g,shots,"camp_%d_%d"%[index,s.beat])
+				if not s.camp_people.is_empty():
+					var friend = s.camp_people[0]
+					s.actor.teleport(friend.rig.position+(s.camp_fire-friend.rig.position).normalized()*1.0+Vector3.UP*0.2)
+					press(s,"inspect")
+					check(s.talking() and friend.done,"camp chat")
+					s.tick(999.0)
+				s.actor.teleport(s.camp_fire+Vector3.UP*0.3)
+				press(s,"inspect")
+				check(s.waiting>0 or s.talking(),"rest at the fire")
 			"warden":
 				var unit = s.brood.units.front()
 				s.brood.hurt(unit,2000)
@@ -215,10 +300,17 @@ func run(g, name: String, shots: String) -> void:
 	check(s.ending,"finished")
 	if index==2: check(s.data.flags.has("scroll") and s.data.flags.has("build") and s.data.credits==50+12*s.data.rank,"crafted")
 	print("[campaign-clock] ",index," ",s.data.seconds," ",s.data.to_scroll)
+	print("[story] talks %d camps %d patrols %d alien fights %d" % [talks,camps,patrols,aliens])
 	print("[story] failures=",failures)
 	g.get_tree().quit(failures)
 
 var tested_press_restart := false
+var talks := 0
+var camps := 0
+var patrols := 0
+var aliens := 0
+var shot_leech := false
+var photographed_raid := false
 var photographed := false
 var failures := 0
 
@@ -249,6 +341,19 @@ func play_stage(s,f) -> void:
 		if old_count!=f.count:
 			old_count=f.count
 			delay=1.0
+		if f.mode=="G" and f.started:
+			for u in f.units:
+				if u.kind=="leech" and not s.g.phys.capsule_fits(u.node.position-Vector3.UP*0.3,0.25,0.1):
+					check(false,"leech inside a wall at %s" % u.node.position)
+			if not shot_leech:
+				for u in f.units:
+					if u.kind!="leech" or Vector2(u.node.position.x-f.site.x,u.node.position.z-f.site.z).length()>2.0: continue
+					var eye: Vector3=f.site+Vector3(0,1.6,4.0)
+					var hp: float=u.hp
+					f.fire(s.actor,{"cfg":{"damage":10}},eye,(u.node.position-eye).normalized(),null,0)
+					check(u.hp<hp,"a leech on the pump can be shot")
+					shot_leech=true
+					break
 		s.g.time+=dt
 		s.g.combat.now=s.g.time
 		var use := false

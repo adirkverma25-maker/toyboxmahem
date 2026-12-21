@@ -61,7 +61,7 @@ static func location(index: int,stage: int) -> Vector3:
 		"Q": return W.trail(108-stage*3.5,2.0 if stage%2 else -2.0)
 		"U": return W.trail(-10+stage*9,1.2 if stage%2 else -1.2)
 		"W": return W.dune([0,9,10,2,-6,-12,-19,-15][stage],[-4,-1,8,13,6,-2,3,10][stage])
-		"G": return J.valley(Vector3(0,0,-1))
+		"G": return J.valley(Vector3(-7.6,0,-1.4))  # the village pump beside the well (not on the bridge)
 		"Z": return Vector3(RUG[0][0],0,RUG[0][1])
 		"O": return Vector3(0,0,-2)
 		"Y": return J.lantern(Vector3(0,0,9.5))

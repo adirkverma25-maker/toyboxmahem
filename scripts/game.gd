@@ -1933,7 +1933,7 @@ func _frame(real_dt: float) -> void:
 		# online the match never stops: the pause menu just takes your hands off the controls
 		var blocked := state == "paused"
 		if story:
-			if story.scene >= 0:
+			if story.scene >= 0 or story.talking():
 				if input.pressed("Escape") or input.pad_pressed(GInput.PAD.MENU):
 					pause()
 					return
@@ -2124,9 +2124,10 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 		last_zone = zone.name
 		audio.set_zone(zone.ambience)
 	var inten := m.intensity(actors)
-	if audio.music and audio.music.intensity != inten:
+	# Fallen City picks its own music (story.mood())
+	if audio.music and audio.music.intensity != inten and not story:
 		audio.music.set_intensity(inten)
-	if m.phase == "playing" and m.time_left < 60.05 and m.time_left > 59.95 - dt:
+	if m.phase == "playing" and m.time_left < 60.05 and m.time_left > 59.95 - dt and not story:
 		hud.announce("One minute left!", "", 2)
 	Prof.begin("hud")
 	hud.update(real_dt, now, pl, actors, m, r.camera, zone.name if zone != null else "")

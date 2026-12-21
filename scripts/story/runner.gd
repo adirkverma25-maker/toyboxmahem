@@ -7,6 +7,7 @@ const Brood = preload("res://scripts/story/brood.gd")
 const BOOK = J.BOOK
 const Ops = preload("res://scripts/story/operations.gd")
 const Field = preload("res://scripts/story/field.gd")
+const S = preload("res://scripts/story/scenes.gd")
 var field: Field
 var field_bar: ProgressBar
 var field_wait := 0.0
@@ -118,6 +119,18 @@ func start(game,index: int,checkpoint: int,test := false) -> void:
 	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	for c in [speaker,caption]: bottom.add_child(c)
 	bottom.get_parent().hide()
+	for top_bar in [true,false]:
+		var bar := ColorRect.new()
+		bar.color=Color(0,0,0,0.94)
+		overlay.add_child(bar)
+		overlay.move_child(bar,0)
+		bar.anchor_left=0
+		bar.anchor_right=1
+		bar.anchor_top=0.0 if top_bar else 0.885
+		bar.anchor_bottom=0.115 if top_bar else 1.0
+		bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		bar.hide()
+		bars.append(bar)
 	reset_world()
 
 func panel_at(y: float, offset: float) -> VBoxContainer:
@@ -231,6 +244,16 @@ func reset_world() -> void:
 	g.r.world.add_child(world)
 	brood=Brood.new(g,world)
 	if episode==7: brood.ground=J.Lantern.height
+	brood.height_fn=ground_y
+	brood.structures=episode in [2,3,6,7]
+	allies.clear()
+	camp_people.clear()
+	extra=[]
+	extra_key=""
+	convo.clear()
+	convo_t=0.0
+	convo_next=Callable()
+	for b in bars: b.hide()
 	g.combat.on_fire=brood.fire
 	g.combat.story_slash=brood.slash
 	convoy.clear()
@@ -377,7 +400,7 @@ func battle(count: int, duo: bool) -> void:
 	g._refresh_outlines()
 
 func current() -> Array:
-	return route[beat]
+	return extra if not extra.is_empty() else route[beat]
 
 func next_field() -> bool:
 	var active := Ops.entries(episode,beat)
@@ -428,9 +451,22 @@ func finish_field() -> void:
 	persist()
 
 func prepare() -> void:
-	if next_field(): return
+	if not next_extra(true):
+		if next_field(): return
+		next_extra(false)
 	var step := current()
 	var kind: String=step[0]
+	var key := extra_key if extra_on() else "b%d:%d"%[episode,beat]
+	var before: Array=step[4].get("before",[]) if extra_on() else S.BEFORE.get("%d:%d"%[episode,beat],[])
+	if episode>0 and beat==0 and not extra_on() and not intro_seen:
+		intro_seen=true
+		before=S.INTRO.get(episode,[])+before
+	if not before.is_empty() and not before_seen.has(key):
+		before_seen[key]=true
+		point.hide()
+		converse(before,prepare)
+		return
+	refresh_party(step)
 	resting=false
 	repair_choice=0
 	point.show()
@@ -452,6 +488,7 @@ func prepare() -> void:
 			world.mesh(Geo.sphere(0.4,6,4),world.beacon,Vector3.UP*1.12,chest)
 	if kind in ["battle","duo"]:
 		clear_bots()
+		brood.clear()
 		support_time=0.6
 		strike_time=0
 		reserve_wave=0
@@ -467,14 +504,19 @@ func prepare() -> void:
 			battle(step[4]-reserve_wave,false)
 	if kind=="warden":
 		brood.spawn(1,step[2],true)
-	if kind=="swarm": brood.spawn(step[4],step[2],false)
+	if kind=="swarm":
+		var kinds: Array=step[4].get("kinds",[]) if step[4] is Dictionary else S.swarm(episode,beat,step[4])
+		if kinds.is_empty():
+			brood.spawn(step[4],step[2],false)
+		else:
+			brood.clear()
+			brood.spawn_mix(kinds,step[2])
+	if kind=="camp": make_camp(step)
+	if kind=="patrol":
+		patrol_from=actor.pos
+		patrol_i=0
+		patrol_line=0
 	if kind=="jobs" and data.jobs.size()>=4: advance()
-	if episode==3 and beat==0: say("Radio|The skiff made it through. Find Dina-Mite in the market.")
-	if episode==1 and beat==0: say("You|Panic? … Only the knife made it through.")
-	if episode==6 and kind=="duo": say("Nitro Nina|Tim, sight down the street. I’ll cover the square.")
-	if beat==0 and episode==2: say("Snap|Welcome home. Spend brass at the armory beside the well. The library takes brass too.")
-	if episode==5 and beat==0: say("Snap|Stay with the lights. We’re going back up.")
-	if episode==7 and beat==0: say("Panic|The whole city came out for the festival. Bolt’s waiting by the fountain.")
 
 func persist() -> void:
 	if episode>=int(data.chapter) and not data.cleared.has(episode):
@@ -483,7 +525,7 @@ func persist() -> void:
 	Save.write(data)
 
 func advance() -> void:
-	if waiting>0 or scene>=0: return
+	if waiting>0 or scene>=0 or talking(): return
 	var step := current()
 	if step[0]=="gate" or step[0]=="free": world.gate.hide()
 	if step[0]=="part": data.flags[step[1]]=true
@@ -493,12 +535,18 @@ func advance() -> void:
 		equip(step[4])
 		data.active=gun
 	if step[0] in ["stone","free","build","scroll"]: data.flags[step[0]]=true
-	say(step[3])
+	var lines := talk_lines()
+	if lines.is_empty(): say(step[3])
 	point.hide()
 	for n in objective_nodes: n.queue_free()
 	objective_nodes.clear()
+	camp_people.clear()
 	g.audio.countdown(true)
 	waiting=4.0 if step[3].length()>65 else 2.6
+	if extra_on(): mission_progress[extra_key]=1
+	if not lines.is_empty():
+		waiting=0.35
+		converse(lines)
 
 func finish() -> void:
 	if ending: return
@@ -517,6 +565,7 @@ func finish() -> void:
 func cut(id: int) -> void:
 	scene=id
 	elapsed=0
+	for b in bars: b.show()
 	clear_bots()
 	g.combat.clear()
 	g.hud.show_hud(false)
@@ -737,12 +786,20 @@ func interact() -> void:
 var job_markers := {}
 const SHELTER := Vector3(-9,0,7)
 func walk(dt: float) -> void:
+	var camping: bool=current()[0]=="camp"
 	for i in convoy.size():
+		if camping: break
 		var ally: ToyRig=convoy[i]
 		var dest := W.trail(clampf(actor.pos.z-2.5-i*1.35,-153,151),1.35 if i%2 else -1.35)
-		ally.set_meta("pace",4.0 if ally.position.distance_to(dest)>0.2 else 0.0)
+		var gap := ally.position.distance_to(dest)
+		ally.set_meta("pace",4.0 if gap>0.2 else 0.0)
+		if gap>0.3 and g.time>=float(ally.get_meta("aim_until",0.0)):
+			ally.set_meta("face_at",dest+(dest-ally.position))
+			ally.set_meta("face_until",g.time+0.2)
 		ally.position=ally.position.move_toward(dest,dt*9)
 	for i in escorts.size():
+		escorts[i].set_meta("face_at",escorts[i].position+Vector3(0,0,signf(cos(g.time*0.8+i))))
+		escorts[i].set_meta("face_until",g.time+0.2)
 		escorts[i].position.z=sin(g.time*0.8+i)*3
 
 func tick(dt: float) -> void:
@@ -751,8 +808,12 @@ func tick(dt: float) -> void:
 		data.seconds=float(data.seconds)+dt
 		if episode==2 and not data.flags.has("scroll"): data.to_scroll=data.seconds
 	world.animate(dt,g.time,actor.pos)
+	if g.audio.music: g.audio.music.set_story(mood(dt))
 	if scene>=0:
 		film(dt)
+		return
+	if talking():
+		talk_tick(dt)
 		return
 	g.hud.top_row.hide()
 	g.hud.mini.hide()
@@ -766,6 +827,7 @@ func tick(dt: float) -> void:
 		opener(dt)
 		return
 	walk(dt)
+	follow(dt)
 	if field_wait>0:
 		field_wait-=dt
 		if field_wait<=0: prepare()
@@ -773,7 +835,12 @@ func tick(dt: float) -> void:
 	if waiting>0:
 		waiting-=dt
 		if waiting<=0:
-			if beat+1<route.size():
+			if extra_on():
+				extra=[]
+				extra_key=""
+				persist()
+				prepare()
+			elif beat+1<route.size():
 				beat+=1
 				persist()
 				prepare()
@@ -822,12 +889,18 @@ func tick(dt: float) -> void:
 		if kind=="warden":
 			hint.text="Warden    %d HP     /     %s" % [brood.units[0].hp,"Shell open! Fire!" if brood.open else "Move out of the impact ring"]
 		else:
-			hint.text="%d hatchlings    /    %s  Attack" % [brood.units.size(),GInput.action_name("fire")]
+			hint.text="%d %s    /    %s  Attack" % [brood.units.size(),"aliens left" if brood.units[0].has("kind") else "hatchlings",GInput.action_name("fire")]
 		var nearest: Vector3=brood.units[0].root.position
 		for u in brood.units:
 			if actor.pos.distance_to(u.root.position)<actor.pos.distance_to(nearest): nearest=u.root.position
 		point.position=nearest
 		hint.text+="    /    "+bearing(nearest-actor.pos)
+		return
+	if kind=="camp":
+		camp_tick(dt,use)
+		return
+	if kind=="patrol":
+		patrol_tick(dt)
 		return
 	var target: Vector3=nearest_job() if kind=="jobs" else step[2]
 	var prompt := GInput.action_name("inspect")+"  Interact"
@@ -869,17 +942,31 @@ var charge_direction := Vector3.ZERO
 
 func defend(dt: float,duo: bool) -> void:
 	var alive := enemies.filter(func(a): return a.alive)
-	if alive.is_empty():
+	var haven := J.lantern(Vector3(0,0,-24)) if episode==7 else SHELTER
+	if alive.is_empty() and not duo:
 		if reserve_wave>0:
 			var n := reserve_wave
 			reserve_wave=0
 			clear_bots()
-			battle(n,false)
-			say("Dina-Mite|More pods coming down. Get behind the shrine posts!" if episode==7 else "Dina-Mite|More pods coming down. Move behind the stalls!")
-		else:
-			if is_instance_valid(strike): strike.hide()
-			if is_instance_valid(charge): charge.hide()
-			advance()
+			brood.clear()
+			brood.spawn_mix(S.boarders(n),current()[2],8.0)
+			say("Dina-Mite|The shells are cracking open on the steps! Hold the terrace!" if episode==7 else "Dina-Mite|The shells are opening! Those are the real aliens. Aim for the heads!",4)
+			return
+		if not brood.units.is_empty():
+			brood.update(dt,actor)
+			var near: Vector3=brood.units[0].root.position
+			for u in brood.units:
+				if actor.pos.distance_to(u.root.position)<actor.pos.distance_to(near): near=u.root.position
+			point.position=near+Vector3.UP*2
+			hint.text="%d aliens left    /    %s    /    %s" % [brood.units.size(),"Heal inside the shrine" if episode==7 else "Heal by the green canopy",bearing(near-actor.pos)]
+			if actor.pos.distance_to(haven)<3:
+				actor.health=minf(actor.max_health,actor.health+dt*15)
+			guard_fire(dt)
+			return
+	if alive.is_empty():
+		if is_instance_valid(strike): strike.hide()
+		if is_instance_valid(charge): charge.hide()
+		advance()
 		return
 	var target: Actor=alive.front()
 	for other in alive:
@@ -888,20 +975,10 @@ func defend(dt: float,duo: bool) -> void:
 	if duo:
 		twins(dt)
 		return
-	var haven := J.lantern(Vector3(0,0,-24)) if episode==7 else SHELTER
 	hint.text="%d raiders left    /    %s" % [alive.size()+reserve_wave,"Regroup inside the shrine to heal" if episode==7 else "Regroup by the green canopy to heal"]
 	if actor.pos.distance_to(haven)<3:
 		actor.health=minf(actor.max_health,actor.health+dt*15)
-	support_time-=dt
-	if support_time<=0:
-		support_time=1.15
-		var guard: ToyRig=world.cast["sergeantSnap" if beat<(4 if episode==3 else 6) else "dinaMite"]
-		var from := guard.position+Vector3.UP*1.38
-		var to := target.chest_pos()
-		if g.phys.los(from,to,true):
-			guard.rotation.y=atan2(from.x-to.x,from.z-to.z)
-			g.fx.tracer(from,to,"#65ffcb",0.05,0.19)
-			g.combat.apply_damage(target,null,13,false,to,"plasti9",(to-from).normalized())
+	guard_fire(dt)
 
 ## Nina marks a blast radius. Tim sweeps the lane he sighted a second earlier.
 func twins(dt: float) -> void:
@@ -939,3 +1016,449 @@ func twins(dt: float) -> void:
 			var closest := Geometry3D.get_closest_point_to_segment(p,charge_origin,charge_origin+charge_direction*30)
 			if p.distance_to(closest)<1.25 and g.phys.los(charge_origin,p,true):
 				g.combat.apply_damage(actor,tim,36,false,p,"walloper",charge_direction)
+
+
+# ------------------------------------------------------------------ extras (scenes.gd)
+## An extra step (a camp, a patrol, an alien fight) played before the route's beat. Saved like a mission.
+var extra := []
+var extra_key := ""
+var intro_seen := false
+var before_seen := {}
+
+func extra_on() -> bool:
+	return not extra.is_empty()
+
+func next_extra(first: bool) -> bool:
+	extra=[]
+	extra_key=""
+	var list := S.extras(episode,beat)
+	for i in list.size():
+		var payload: Dictionary=list[i][4]
+		if bool(payload.get("first",false))!=first: continue
+		var k := "x%d.%d.%d" % [episode,beat,i]
+		if int(mission_progress.get(k,0))>0: continue
+		extra=list[i]
+		extra_key=k
+		return true
+	return false
+
+func talk_lines() -> Array:
+	if extra_on(): return current()[4].get("after",[])
+	return S.TALKS.get("%d:%d" % [episode,beat],[])
+
+## Ground height (terrain only) for the chapter's map.
+func ground_y(x: float, z: float) -> float:
+	match episode:
+		1,5: return W.height(x-W.WOODS.x,z)
+		4: return W.height(x-W.WOODS.x,z,true)
+		2: return ArenaValley.height(x,z)
+		7: return J.Lantern.height(x,z)
+	return 0.0
+
+# ------------------------------------------------------------------ music
+var fight_hold := 0.0
+## Fight music only while something is trying to pop you; calm for talks, camps, walking and puzzles; quiet
+## (just the map's ambience) for the sneak.
+func mood(dt: float) -> String:
+	if scene>=0 or talking(): return "calm"
+	var hot := episode==0
+	if field:
+		if field.mode=="Q": return "fight" if field.awake else "quiet"
+		hot = not field.units.is_empty() or field.mode in ["M","A","G","O","W","Z","X","D","U"]
+	elif not route.is_empty():
+		var kind: String=current()[0]
+		hot = hot or kind in ["battle","duo","warden"] or not brood.units.is_empty() or active_job==3
+	if hot: fight_hold=5.0
+	else: fight_hold-=dt
+	return "fight" if fight_hold>0 else "calm"
+
+# ------------------------------------------------------------------ talk scenes
+## A conversation stops the game: letterbox bars, the HUD and your blaster hidden, a stand-in of your toy, and
+## the camera cutting over one shoulder to whoever is speaking. Interact / fire = next line, jump = skip.
+var convo := []
+var convo_t := 0.0
+var convo_next := Callable()
+var stand_in: ToyRig
+var partner: ToyRig
+var shot_from := Vector3.ZERO
+var shot_to := Vector3.ZERO
+var shot_t := 0.0
+var bars := []
+
+func talking() -> bool:
+	return convo_t>0 or not convo.is_empty()
+
+func converse(lines: Array, then := Callable(), with: ToyRig = null) -> void:
+	if lines.is_empty():
+		if then.is_valid(): then.call()
+		return
+	convo=lines.duplicate()
+	convo_next=then
+	convo_t=0.0
+	g.hud.show_hud(false)
+	g.r.set_viewmodel_visible(false)
+	heading.get_parent().get_parent().hide()
+	field_bar.hide()
+	for b in bars: b.show()
+	if not is_instance_valid(stand_in):
+		stand_in=ToyRig.new(Chars.CHARACTERS["player"])
+		world.add_child(stand_in)
+		world.animators.append(stand_in)
+	stand_in.show()
+	stand_in.position=actor.pos
+	partner=with
+	if partner==null:
+		var best := 9.0
+		for id in world.cast:
+			var rig = world.cast[id]
+			if id=="player" or not is_instance_valid(rig) or not rig.is_visible_in_tree(): continue
+			var d: float=rig.position.distance_to(actor.pos)
+			if d<best:
+				best=d
+				partner=rig
+	stand_in.rotation.y=actor.yaw+PI
+	if partner: space_out(partner)
+	if partner:
+		stand_in.set_meta("face_at",partner.position)
+		stand_in.set_meta("face_until",g.time+9999.0)
+	else:
+		stand_in.remove_meta("face_until")
+	line()
+
+func line() -> void:
+	var text: String=convo.pop_front()
+	convo_t=clampf(1.9+text.get_slice("|",1).length()*0.05,2.8,7.5)
+	say(text,convo_t+0.3)
+	var who := text.get_slice("|",0)
+	var rig: ToyRig=null
+	if who=="You": rig=stand_in
+	elif S.SPEAKERS.has(who) and world.cast.has(S.SPEAKERS[who]):
+		var found = world.cast[S.SPEAKERS[who]]
+		if is_instance_valid(found) and found.is_visible_in_tree() and found.position.distance_to(stand_in.position)<15: rig=found
+	if rig and rig!=stand_in and rig!=partner:
+		partner=rig
+		space_out(partner)
+		stand_in.set_meta("face_at",partner.position)
+	# whoever is in the shot looks at you while the line lasts
+	for toy in [rig,partner]:
+		if toy and toy!=stand_in:
+			toy.set_meta("face_at",stand_in.position)
+			toy.set_meta("face_until",g.time+convo_t+0.6)
+	frame(rig)
+
+## Two toys nose to nose make a shot of one face: keep your stand-in a couple
+## of metres from whoever you are talking to (only the stand-in moves, on open ground).
+func space_out(other: ToyRig) -> void:
+	var d := stand_in.position-other.position
+	d.y=0
+	if d.length()>=2.4: return
+	var away := d.normalized() if d.length()>0.05 else Vector3(sin(actor.yaw),0,cos(actor.yaw))
+	for turn in [0.0,0.6,-0.6,1.2,-1.2,PI*0.5,-PI*0.5]:
+		var p: Vector3=other.position+away.rotated(Vector3.UP,turn)*2.4
+		p.y=ground_y(p.x,p.z)
+		if absf(p.y-other.position.y)<0.6 and g.phys.capsule_fits(p+Vector3.UP*0.3,0.3,0.45) and g.phys.los(p+Vector3.UP*1.4,other.position+Vector3.UP*1.4,true):
+			stand_in.position=p
+			return
+
+func frame(rig: ToyRig) -> void:
+	var me := stand_in.position+Vector3.UP*1.45
+	if rig==stand_in and partner:
+		shoulder(partner.position+Vector3.UP*1.45,me)
+	elif rig and rig!=stand_in:
+		shoulder(me,rig.position+Vector3.UP*1.45)
+	else:
+		# the radio, a villager off screen, or you thinking aloud: a slow push in on your toy
+		var front := Vector3(sin(stand_in.rotation.y),0,cos(stand_in.rotation.y))
+		shot_to=me
+		shot_from=me+front*2.4+front.cross(Vector3.UP)*0.7+Vector3.UP*0.3
+	# A post or wall in the way: swing round the speaker to the clearest angle
+	# instead of pulling the camera into their face.
+	var back: Vector3=shot_from-shot_to
+	var best := back
+	var best_room := -1.0
+	for turn in [0.0,0.5,-0.5,1.0,-1.0,1.6,-1.6,2.4,-2.4,PI]:
+		var dir: Vector3=back.rotated(Vector3.UP,turn)
+		var hit: Dictionary=g.phys.raycast(shot_to,dir.normalized(),dir.length(),true)
+		var room: float=dir.length() if hit.is_empty() else hit.dist-0.25
+		if room>=dir.length()*0.9:
+			best=dir
+			best_room=room
+			break
+		if room>best_room:
+			best=dir
+			best_room=room
+	shot_from=shot_to+best.normalized()*clampf(best_room,0.4,best.length())
+	shot_t=0.0
+
+## Over the near toy's shoulder, looking at the far one.
+func shoulder(near: Vector3, far: Vector3) -> void:
+	var d := far-near
+	d.y=0
+	d=d.normalized() if d.length()>0.05 else Vector3.FORWARD
+	shot_from=near-d*1.35+d.cross(Vector3.UP)*0.8+Vector3.UP*0.2
+	shot_to=far+Vector3.DOWN*0.08
+
+func talk_tick(dt: float) -> void:
+	var left := dt
+	if g.input.act_pressed("jump"):
+		convo.clear()
+		convo_t=0.0
+		left=0.0
+	elif g.input.act_pressed("inspect") or g.input.act_pressed("fire"):
+		convo_t=0.0
+		left=0.0
+	while true:
+		convo_t-=left
+		if convo_t>0: break
+		left=-convo_t
+		if convo.is_empty():
+			end_talk()
+			return
+		line()
+	shot_t+=dt
+	var cam: Camera3D=g.r.camera
+	var drift: Vector3=(shot_to-shot_from).normalized()*minf(shot_t,8.0)*0.05
+	if shot_from.distance_to(shot_to)>0.2:
+		cam.global_position=shot_from+drift
+		cam.look_at(shot_to)
+	cam.fov=52
+
+func end_talk() -> void:
+	convo.clear()
+	convo_t=0.0
+	for b in bars: b.hide()
+	if is_instance_valid(stand_in): stand_in.hide()
+	g.hud.show_hud(true)
+	g.r.set_viewmodel_visible(true)
+	g.hud.top_row.hide()
+	g.hud.mini.hide()
+	heading.get_parent().get_parent().show()
+	if field: field_bar.show()
+	say("")
+	var then := convo_next
+	convo_next=Callable()
+	if then.is_valid(): then.call()
+
+# ------------------------------------------------------------------ friends
+## Toys walking with you. They keep a step behind, stand on whatever is under them, and shoot whatever is
+## shooting at you (aliens, field drones, pod raiders).
+var allies := []
+var guard_al := {}
+
+func refresh_party(step: Array) -> void:
+	var ids: Array=S.party(episode,beat).duplicate()
+	if step[0]=="patrol":
+		for id in step[4].get("with",[]):
+			if not ids.has(id): ids.append(id)
+	allies.clear()
+	for id in ids:
+		var rig = world.cast.get(id)
+		if not is_instance_valid(rig):
+			rig=world.person(id,actor.pos+Vector3(randf_range(-2,2),0,2.5))
+		rig.show()
+		allies.append({"rig":rig,"cd":randf_range(0.4,1.2),"follow":true})
+	if episode==5:
+		for rig in convoy: allies.append({"rig":rig,"cd":randf_range(0.4,1.6),"follow":false})
+
+func follow(dt: float) -> void:
+	if allies.is_empty(): return
+	var camping: bool=current()[0]=="camp"
+	var fwd := Vector3(-sin(actor.yaw),0,-cos(actor.yaw))
+	var right := Vector3(cos(actor.yaw),0,-sin(actor.yaw))
+	var n := 0
+	for al in allies:
+		var rig: ToyRig=al.rig
+		if not is_instance_valid(rig): continue
+		if al.follow and not camping:
+			var slot: Vector3=actor.pos-fwd*(2.2+1.3*int(n/2))+right*(1.4 if n%2==0 else -1.4)
+			n+=1
+			var flat := Vector2(slot.x-rig.position.x,slot.z-rig.position.z).length()
+			if flat>22 or rig.position.distance_to(actor.pos)>28:
+				rig.position=Vector3(slot.x,brood.floor_y(Vector3(slot.x,actor.pos.y,slot.z)),slot.z)
+			elif flat>0.7:
+				var sp := minf(7.5,2.5+flat*1.5)
+				var next: Vector3=rig.position.move_toward(Vector3(slot.x,rig.position.y,slot.z),dt*sp)
+				next.y=brood.floor_y(next)
+				rig.position=next
+				rig.set_meta("pace",sp)
+				if g.time>=float(rig.get_meta("aim_until",0.0)):
+					rig.set_meta("face_at",slot)
+					rig.set_meta("face_until",g.time+0.15)
+			else:
+				rig.set_meta("pace",0.0)
+		if not camping: shoot(al,dt)
+
+func shoot(al: Dictionary, dt: float) -> void:
+	al.cd-=dt
+	if al.cd>0: return
+	var rig: ToyRig=al.rig
+	var from: Vector3=rig.position+Vector3.UP*1.3
+	var best := 24.0
+	var pick = null
+	var kind := ""
+	var at := Vector3.ZERO
+	if not brood.boss:
+		for u in brood.units:
+			var p: Vector3=u.root.position+Vector3.UP*(Brood.BOXES[u.kind][0][0] if u.has("kind") else 0.44)
+			var d := from.distance_to(p)
+			if d<best and g.phys.los(from,p,true):
+				best=d
+				pick=u
+				kind="brood"
+				at=p
+	if field:
+		for u in field.units:
+			if u.kind=="target" or u.get("sleep",false): continue
+			var p: Vector3=u.node.position
+			var d := from.distance_to(p)
+			if d<best and g.phys.los(from,p,true):
+				best=d
+				pick=u
+				kind="field"
+				at=p
+	for e in enemies:
+		if not e.alive: continue
+		var p: Vector3=e.chest_pos()
+		var d := from.distance_to(p)
+		if d<best and g.phys.los(from,p,true):
+			best=d
+			pick=e
+			kind="bot"
+			at=p
+	if pick==null:
+		al.cd=0.3
+		return
+	al.cd=float(al.get("every",randf_range(1.0,1.5)))
+	var dmg: float=float(al.get("dmg",7.0 if allies.size()>3 else 12.0))
+	g.fx.tracer(from,at,"#65ffcb",0.05,0.19)
+	g.audio.gunshot("plasti9",from)
+	rig.set_meta("face_at",at)
+	rig.set_meta("face_until",g.time+0.8)
+	rig.set_meta("aim_until",g.time+0.8)
+	match kind:
+		"brood": brood.hurt(pick,dmg,true)
+		"field": field.hit(pick,dmg,true)
+		"bot": g.combat.apply_damage(pick,null,dmg,false,at,"plasti9",(at-from).normalized())
+
+## Snap or Dina-Mite covering you in a market / shrine battle.
+func guard_fire(dt: float) -> void:
+	var guard: ToyRig=world.cast["sergeantSnap" if beat<(4 if episode==3 else 6) else "dinaMite"]
+	if guard_al.get("rig")!=guard: guard_al={"rig":guard,"cd":0.6,"follow":false,"dmg":13.0,"every":1.15}
+	shoot(guard_al,dt)
+
+# ------------------------------------------------------------------ camps
+## A safe place: a fire, everyone sitting round it with something to say (a marker over each toy you haven't
+## talked to), full health, calm music. Interact at the fire to move on when you're ready.
+var camp_people := []
+var camp_fire := Vector3.ZERO
+
+## The nearest place round p with room for a toy (rings out to 4.5 m).
+func clear_spot(p: Vector3, room := 0.42) -> Vector3:
+	for k in 37:
+		var c := p
+		if k>0:
+			var a := k*2.39996
+			c=p+Vector3(cos(a),0,sin(a))*(0.5+0.11*k)
+		c.y=brood.floor_y(Vector3(c.x,p.y,c.z))
+		if g.phys.capsule_fits(c+Vector3.UP*0.3,room,0.5): return c
+	return p
+
+func make_camp(step: Array) -> void:
+	var p: Dictionary=step[4]
+	var fire: Vector3=clear_spot(step[2],0.7)
+	camp_fire=fire
+	objective_nodes.append(world.campfire(fire))
+	camp_people.clear()
+	var chats: Dictionary=p.get("chats",{})
+	var ids: Array=chats.keys()
+	for i in ids.size():
+		var id: String=ids[i]
+		var a := TAU*i/float(ids.size())+0.5
+		var spot := clear_spot(fire+Vector3(cos(a),0,sin(a))*2.5)
+		var rig = world.cast.get(id)
+		if not is_instance_valid(rig): rig=world.person(id,spot)
+		elif not p.get("stay",false): rig.position=spot
+		rig.show()
+		rig.set_meta("pace",0.0)
+		var mark := world.marker(rig.position+Vector3.UP*2.05)
+		objective_nodes.append(mark)
+		camp_people.append({"rig":rig,"id":id,"lines":chats[id],"mark":mark,"done":false})
+	point.position=fire
+
+func camp_tick(dt: float, use: bool) -> void:
+	var step := current()
+	var fire: Vector3=camp_fire
+	actor.health=minf(actor.max_health,actor.health+dt*30)
+	var near := {}
+	var best := 2.8
+	var left := 0
+	for c in camp_people:
+		if not is_instance_valid(c.rig): continue
+		c.mark.position=c.rig.position+Vector3.UP*2.05
+		if not c.done: left+=1
+		var d: float=actor.pos.distance_to(c.rig.position)
+		if d<best:
+			best=d
+			near=c
+	var key := GInput.action_name("inspect")
+	var at_fire := Vector2(actor.pos.x-fire.x,actor.pos.z-fire.z).length()<2.3
+	var rest: String=step[4].get("rest","Rest at the fire")
+	goal.text=step[1]
+	point.position=fire
+	if use and at_fire and (near.is_empty() or best>1.6):
+		interact()
+		return
+	if use and not near.is_empty():
+		var lines: Array=near.lines if not near.done else [near.lines.back()]
+		near.done=true
+		near.mark.hide()
+		converse(lines,Callable(),near.rig)
+		return
+	if not near.is_empty():
+		hint.text="%s  Talk to %s" % [key,Chars.CHARACTERS[near.id].name]
+	elif at_fire:
+		hint.text="%s  %s" % [key,rest]
+	else:
+		hint.text=("%d to talk to    /    " % left if left>0 else "")+rest+"    /    "+bearing(fire-actor.pos)
+
+# ------------------------------------------------------------------ patrols
+## Walk somewhere with friends. Aliens jump out partway; the patrol ends when you arrive with all of them down.
+var patrol_from := Vector3.ZERO
+var patrol_i := 0
+var patrol_line := 0
+const CONTACT := ["Snap|Contact! Get down!","Panic|They’re coming out of the trees!","Snap|Here they come! Stay together!","Dina-Mite|Company!"]
+
+func patrol_tick(dt: float) -> void:
+	var step := current()
+	var p: Dictionary=step[4]
+	var dest: Vector3=step[2]
+	var total := maxf(8.0,Vector2(patrol_from.x-dest.x,patrol_from.z-dest.z).length())
+	var left := Vector2(actor.pos.x-dest.x,actor.pos.z-dest.z).length()
+	var frac := 1.0-left/total
+	var lines: Array=p.get("lines",[])
+	var amb: Array=p.get("ambush",[])
+	while patrol_line<lines.size() and frac>=float(lines[patrol_line][0]):
+		say(lines[patrol_line][1],4.5)
+		patrol_line+=1
+	if brood.units.is_empty() and patrol_i<amb.size() and frac>=float(amb[patrol_i][0]):
+		var ahead := dest-actor.pos
+		ahead.y=0
+		brood.spawn_mix(amb[patrol_i][1],actor.pos+ahead.normalized()*9.0,7.0)
+		say(CONTACT[patrol_i%CONTACT.size()],3)
+		patrol_i+=1
+		g.audio.countdown(false)
+	if not brood.units.is_empty():
+		brood.update(dt,actor)
+		var near: Vector3=brood.units[0].root.position
+		for u in brood.units:
+			if actor.pos.distance_to(u.root.position)<actor.pos.distance_to(near): near=u.root.position
+		point.position=near+Vector3.UP*1.5
+		goal.text=step[1]
+		hint.text="%d aliens    /    Fight together    /    %s" % [brood.units.size(),bearing(near-actor.pos)]
+		return
+	if patrol_i>=amb.size() and left<4.0:
+		advance()
+		return
+	point.position=dest
+	goal.text=step[1]
+	hint.text=bearing(dest-actor.pos)+"    /    Lead the way"

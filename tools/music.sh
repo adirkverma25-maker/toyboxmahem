@@ -29,6 +29,6 @@ for f in assets/music/*/*; do
 done
 echo "$n track(s) converted"
 "$G" --headless --path . --import > /dev/null 2>&1
-for s in menu select loadout settings career results match final; do
+for s in menu select loadout settings career results match final calm; do
 	echo "$s: $(ls assets/music/$s 2>/dev/null | grep -v '\.import$' | tr '\n' ' ')"
 done

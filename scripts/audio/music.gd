@@ -16,8 +16,9 @@ extends Node
 ## the menus call set_screen(Menus.current) every frame (only used out of a match).
 
 const DIR := "res://assets/music/"
-const SLOTS := ["menu", "select", "loadout", "settings", "career", "results", "match", "final"]
-const FALLBACK := {"select": "menu", "loadout": "menu", "settings": "menu", "career": "menu", "results": "menu", "final": "match"}
+const SLOTS := ["menu", "select", "loadout", "settings", "career", "results", "match", "final", "calm"]
+## calm = Fallen City between fights (camps, talks, walking)
+const FALLBACK := {"select": "menu", "loadout": "menu", "settings": "menu", "career": "menu", "results": "menu", "final": "match", "calm": "menu"}
 ## Menus.current -> slot. Screens not listed (loading, in-match screens) keep what's playing.
 const SCREENS := {
 	"main": "menu", "account": "menu", "login": "menu", "epic": "menu",
@@ -84,6 +85,7 @@ func resolve(slot: String) -> String:
 func set_intensity(level: int) -> void:
 	var was := intensity
 	intensity = level
+	story_mood = ""
 	if not _playing:
 		return
 	if level == 0:
@@ -93,6 +95,18 @@ func set_intensity(level: int) -> void:
 		_go("final")
 	elif _set != resolve("final") or was == 0:  # once the final track is on it plays out the match
 		_go("match")
+
+
+## Fallen City picks its own music each frame: "fight" (match tracks), "calm" (the calm folder) or "quiet"
+## (fade out and let the map's ambience play). Only switches when the mood changes.
+var story_mood := ""
+func set_story(mood: String) -> void:
+	if mood == story_mood:
+		return
+	story_mood = mood
+	if not _playing:
+		return
+	_go({"fight": "match", "calm": "calm"}.get(mood, "quiet"))
 
 
 ## Which menu screen is showing (Menus.current); picks that screen's music when out of a match.

@@ -84,10 +84,20 @@ func animate(dt: float, time: float, player: Vector3) -> void:
 		pose.speed = toy.get_meta("pace",0.0)
 		toy.update(dt,pose,time)
 		if toy.get_parent() == self:
-			var d: Vector3 = player-toy.position
-			toy.rotation.y = atan2(d.x,d.z)+PI
+			# A rig's front is +Z (Game._update_rigs uses yaw + PI), so atan2(d.x, d.z) faces d.
+			# Story toys face you unless they were told to look somewhere else for a moment
+			# (meta face_at / face_until: a target they're shooting, where they're walking).
+			var aim := player
+			if toy.has_meta("face_at") and time < float(toy.get_meta("face_until",0.0)):
+				aim = toy.get_meta("face_at")
+			var d: Vector3 = aim-toy.position
+			if Vector2(d.x,d.z).length() > 0.05:
+				toy.rotation.y = lerp_angle(toy.rotation.y,atan2(d.x,d.z),minf(1.0,dt*9))
+	for n in fires:
+		if is_instance_valid(n):
+			n.light_energy = 2.1+0.35*sin(time*13)+0.25*sin(time*7.3)
 	for n in lanterns:
-		n.rotation.y += dt*1.25
+		if is_instance_valid(n): n.rotation.y += dt*1.25
 
 func car(p: Vector3, wreck := false) -> Node3D:
 	var body := group(p)
@@ -115,6 +125,25 @@ func car(p: Vector3, wreck := false) -> Node3D:
 		solid(p+Vector3.UP,Vector3(3,2,4))
 	Merge.flatten_by_material(body)
 	return body
+
+var fires := []
+## A camp: a ring of stones, crossed logs, a flame and a flickering light (no collider; you can sit right by it).
+func campfire(p: Vector3) -> Node3D:
+	var camp := group(p)
+	var stone := Real.mat("rock_04",{"scale":1.2,"tint":"#a39d93"})
+	for i in 9:
+		var a := TAU*i/9
+		mesh(Geo.sphere(0.19,7,5),stone,Vector3(cos(a)*0.62,0.08,sin(a)*0.62),camp).scale=Vector3(1.2,0.7,1)
+	for i in 4:
+		block(Vector3(0,0.16,0),Vector3(0.14,0.14,1.0),wood,camp).rotation=Vector3(0.25,i*PI/4,0)
+	mesh(Geo.cone(0.3,0.75,7),ember,Vector3.UP*0.5,camp)
+	mesh(Geo.cone(0.18,0.5,6),Mats.glow("#ffd27a",3.0),Vector3.UP*0.48,camp)
+	fires.append(lamp(Vector3.UP*1.0,"#ff9b4a",9,2.2,camp))
+	# a log bench on each side
+	for side in [-1,1]:
+		var bench := block(Vector3(side*1.9,0.2,0.6*side),Vector3(0.36,0.36,1.7),wood,camp,0.08)
+		bench.rotation.y=0.5*side
+	return camp
 
 func marker(p: Vector3) -> Node3D:
 	var node := group(p)

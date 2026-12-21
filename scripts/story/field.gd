@@ -139,6 +139,21 @@ func floor_at(p: Vector3) -> Vector3:
 	else: p.y=0
 	return p
 
+## Units fly over roofs, bridges and stalls instead of through them (they used to sit inside the old
+## bridge in Brookhollow where nothing could hit them): the highest surface under a point.
+func top_at(p: Vector3) -> float:
+	var y := floor_at(p).y
+	if mode=="F" or not Ops.LIST[id][0] in [2,3,6,7]: return y
+	var high: float = g.arena.bounds.end.y-0.5
+	var r: Dictionary = g.phys.raycast(Vector3(p.x,high,p.z),Vector3.DOWN,high-y+0.3,true)
+	return maxf(y,r.point.y) if not r.is_empty() else y
+
+## Standing at the pump / generator shakes off the leeches clinging to it.
+func knock_off(dt: float) -> void:
+	for u in units.duplicate():
+		if u.kind=="leech" and Vector2(u.node.position.x-target.x,u.node.position.z-target.z).length()<1.6:
+			hit(u,dt*45,true)
+
 func model(kind: String) -> Node3D:
 	if templates.has(kind):
 		var copy: Node3D=templates[kind].duplicate()
@@ -201,6 +216,7 @@ func spawn(kind: String) -> void:
 		pos=descent(angle,0)-Vector3.UP*1.5
 	if mode=="F": pos=site+Vector3(rng.randf_range(-6,6),0,-14)
 	var node := model(kind)
+	if kind!="pod": pos.y=top_at(pos)
 	node.position=pos+Vector3.UP*1.5
 	units.append({"node":node,"kind":kind,"hp":{"pod":160,"nest":235,"scout":148,"leech":50,"drone":65}[kind],"timer":rng.randf_range(1.5,3.0),"seed":angle,"stuck":0.0})
 
@@ -304,7 +320,11 @@ func move_units(dt: float) -> int:
 			velocity=(orbit-node.position).limit_length(4.1)
 		if u.kind!="nest": node.rotation.y=atan2(-offset.x,-offset.z)
 		var next := floor_at(node.position+velocity*dt)
-		next.y+=1.47+sin(elapsed*2.4+u.seed)*0.29
+		# Look a little ahead so a flyer lifts before it reaches a wall; rise at
+		# once (never through a roof or a deck), sink back down smoothly.
+		var ahead := next+Vector3(velocity.x,0,velocity.z).normalized()*0.9
+		next.y=maxf(top_at(next),top_at(ahead) if mode!="F" else -INF)+1.47+sin(elapsed*2.4+u.seed)*0.29
+		if mode!="F" and next.y<node.position.y: next.y=move_toward(node.position.y,next.y,dt*7.0)
 		node.position=next
 		u.timer-=dt
 		if u.timer<=0 and u.kind!="leech":
@@ -347,6 +367,7 @@ func advance_clock(dt: float,near: bool,attached: int) -> void:
 			var zig := 1.0-absf(fmod(t*6,2)-1)
 			target=floor_at(site.lerp(destination,zig))
 		"D":
+			if near: knock_off(dt)
 			battery=clampf(battery+dt*((7 if near else 0)-attached*5),0,100)
 			if battery<=0: rate=0
 		"S","H","P":
@@ -824,7 +845,7 @@ func special_setup() -> void:
 		"G":
 			device.show()
 			for k in 3:
-				var p := floor_at(site+[Vector3(-4.5,0,1),Vector3(4.5,0,1),Vector3(0,0,-4.5)][k])
+				var p := floor_at(site+[Vector3(-3.2,0,4.2),Vector3(3.6,0,3.2),Vector3(-2.2,0,-1.2)][k])
 				var pad := world.group(p,root)
 				world.mesh(Geo.cylinder(0.9,0.9,0.08,16),world.steel,Vector3.UP*0.04,pad)
 				world.mesh(Geo.torus(0.9,0.05,5,28),world.beacon,Vector3.UP*0.12,pad).rotation.x=PI/2
@@ -848,6 +869,8 @@ func special_setup() -> void:
 			dazzle=ToyRig.new(Chars.CHARACTERS["duchessDazzle"])
 			root.add_child(dazzle)
 			dazzle.position=site+Vector3(1.8,0,0.4)
+			dazzle.rotation.y=PI
+			world.animators.append(dazzle)
 
 func build_turret(pd: Dictionary) -> void:
 	pd.built=true
@@ -958,6 +981,7 @@ func special_tick(s,dt: float) -> bool:
 				spawn("leech")
 				spawn("drone" if wave%2 else "leech")
 			var attached := move_units(dt)
+			if me.distance_to(site)<3.2: knock_off(dt)
 			battery=clampf(battery+dt*((7 if me.distance_to(site)<3.2 else 0)-attached*5),0,100)
 			if battery>0: progress+=dt
 			status_text="Build turrets: stand on the pads    •    %d left"%left if left else "Pump %d%%    •    Touch it to repair"%battery
