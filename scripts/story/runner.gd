@@ -1,94 +1,118 @@
 extends RefCounted
-
 const Save = preload("res://scripts/story/save.gd")
-const Stage = preload("res://scripts/story/stage.gd")
-const BOOK := [preload("res://scripts/story/prologue.gd"), preload("res://scripts/story/chapter_one.gd"),
-	preload("res://scripts/story/chapter_two.gd"), preload("res://scripts/story/chapter_three.gd"),
-	preload("res://scripts/story/chapter_four.gd"), preload("res://scripts/story/chapter_five.gd"),
-	preload("res://scripts/story/finale.gd")]
-const MAPS := ["bedroom","bedroom","rome","toycity","valley","bedroom","bedroom"]
-const HOURS := [21.0,21.2,18.2,0.25,5.7,4.5,6.2]
-const Scenery = preload("res://scripts/story/scenery.gd")
-var scenery: Scenery
-const Showdown = preload("res://scripts/story/showdown.gd")
-var boss: Showdown
-var mission_time := 0.0
-var riding := false
-var escort := 0.0
-var prompt := ""
-
+const J = preload("res://scripts/story/journey.gd")
+const W = preload("res://scripts/story/world.gd")
+const Storm = preload("res://scripts/story/storm.gd")
+const Brood = preload("res://scripts/story/brood.gd")
+const BOOK = J.BOOK
+const Ops = preload("res://scripts/story/operations.gd")
+const Field = preload("res://scripts/story/field.gd")
+var field: Field
+var field_bar: ProgressBar
+var field_wait := 0.0
+var sun_progress := 0.0
+static var pending := []
 static func index_of(value: String) -> int:
-	if value == "finale":
-		return 6
-	return clampi(value.to_int(),0,6)
+	return 6 if value == "finale" else clampi(value.to_int(),0,6)
 
 static func label(index: int) -> String:
-	return "Prologue" if index == 0 else ("Finale" if index == 6 else "Chapter %d" % index)
+	return "Prologue" if index==0 else ("Finale" if index==6 else "Chapter %d" % index)
 
-static var pending := []
 var g
+var actor: Actor
 var episode: int
-var chapter
 var data: Dictionary
-var beat: int
-var step := 0
-var hits := 0
+var route: Array
+var beat := 0
 var scene := -1
 var elapsed := 0.0
-var line := -1
-var stage: Stage
+var ending := false
+var travel := false
+var testing := false
+var award := 0
 var overlay := Control.new()
 var heading: Label
 var goal: Label
-var caption: Label
-var speaker: Label
 var hint: Label
+var speaker: Label
+var caption: Label
 var caption_time := 0.0
+var world: W
+var storm: Storm
+var brood: Brood
+var point: Node3D
+var objective_nodes := []
+var convoy := []
+var escorts := []
+var enemies := []
+var gun := ""
 var waiting := 0.0
-var melee_at := 0.0
-var award := 0
-var ending := false
-var testing := false
-var actor: Actor
+var job := 0
+var inventory := {}
+var offer := 0
+var repair_choice := 0
+var flight_start := Vector3.ZERO
+var fog := {}
+var resting := false
 
-func start(game, index: int, checkpoint: int, test := false) -> void:
-	g = game
-	testing = test
-	episode = index
-	chapter = BOOK[index]
-	data = Save.read()
-	if is_instance_valid(g.loading):
-		g.loading.hide()
-	beat = clampi(checkpoint, 0, chapter.BEATS.size()-1)
-	g.start_match("normal", "training", [{"key":"h:solo","name":"You","team":-1,"shelf":false}])
-	actor = g.player.actor
-	g.menus.training_mode = false
-	g.match_.phase = "playing"
+## Let the sun move across each chapter. Checkpoint loads resume the same light.
+func light_hour() -> float:
+	var span: float=[0.0,7.0,2.6,2.0,1.5,3.0,4.0][episode]
+	var base: float=BOOK[episode].hour
+	if route.is_empty(): return base
+	var fraction := float(beat)/route.size()
+	if field:
+		var segment: float=(field.stage+field.progress/field.duration)/Ops.LIST[field.id][4].length()
+		fraction+=(field_order+segment)/(route.size()*field_count)
+	sun_progress=maxf(sun_progress,clampf(fraction,0,1))
+	return base+span*sun_progress
+
+var mission_progress := {}
+var field_order := 0
+var field_count := 1
+
+func start(game,index: int,checkpoint: int,test := false) -> void:
+	g=game
+	episode=index
+	data=Save.fresh() if test else Save.read()
+	route=J.route(index)
+	testing=test
+	beat=clampi(checkpoint,0,route.size()-1)
+	travel=not data.cleared.has(index)
+	# Replays get their own checkpoints so they cannot overwrite first clears.
+	if travel: mission_progress=data.operations
+	if is_instance_valid(g.loading): g.loading.hide()
+	g.start_match("normal","ffa" if index==0 else "training",[{"key":"h:solo","name":"You","team":-1,"shelf":false}])
+	actor=g.player.actor
+	g.menus.training_mode=false
+	g.pickups.hide()
+	g.match_.phase="playing"
 	g.hud.countdown(null)
-	g.hud.announce_t = 0
+	g.hud.announce_t=0
 	g.hud.announce_box.hide()
-	g.weather.apply(chapter.WEATHER)
-	g.combat.on_fire = fire
-	g.combat.on_gadget = gadget
-	g.combat.on_shield = shield
+	g.weather.apply(BOOK[index].weather)
 	g.ui_layer.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top := panel_at(0.0, 22)
-	heading = UI.label("", UI.BOLD, 17, UI.SUN)
-	goal = UI.label("", UI.DISPLAY, 30)
-	hint = UI.label("", UI.BOLD, 17, UI.TEAL)
-	for c in [heading, goal, hint]:
-		top.add_child(c)
-	var bottom := panel_at(1.0, -115)
-	speaker = UI.label("", UI.BOLD, 18, UI.SUN)
-	caption = UI.label("", UI.BOLD, 24)
-	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for c in [speaker, caption]:
-		bottom.add_child(c)
-	load_beat()
-	if checkpoint < 0:
-		cut(0)
+	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var top := panel_at(0,15)
+	heading=UI.label("",UI.BOLD,16,UI.SUN)
+	goal=UI.label("",UI.DISPLAY,27)
+	hint=UI.label("",UI.BOLD,17,Color("#91efe3"))
+	for c in [heading,goal,hint]: top.add_child(c)
+	field_bar=ProgressBar.new()
+	field_bar.show_percentage=false
+	field_bar.custom_minimum_size=Vector2(0,6)
+	field_bar.add_theme_stylebox_override("fill",UI.slant(UI.TEAL,0.0))
+	field_bar.add_theme_stylebox_override("background",UI.slant(Color("#45475d"),0.0))
+	top.add_child(field_bar)
+	field_bar.hide()
+	var bottom := panel_at(1,-128)
+	speaker=UI.label("",UI.BOLD,17,UI.SUN)
+	caption=UI.label("",UI.BOLD,21)
+	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	for c in [speaker,caption]: bottom.add_child(c)
+	bottom.get_parent().hide()
+	reset_world()
 
 func panel_at(y: float, offset: float) -> VBoxContainer:
 	var panel := UI.panel(UI.slant(Color(UI.INK,0.93),0.06,2,Color(UI.SUN,0.65),Vector4(24,12,24,12)))
@@ -106,523 +130,773 @@ func panel_at(y: float, offset: float) -> VBoxContainer:
 	panel.add_child(box)
 	return box
 
+func say(text: String, seconds := 4.8) -> void:
+	caption_time=seconds
+	speaker.text=text.get_slice("|",0).to_upper()
+	caption.text=text.get_slice("|",1)
+	speaker.get_parent().get_parent().visible=not text.is_empty()
+
 func close() -> void:
-	g.combat.on_fire = Callable()
-	g.combat.on_gadget = Callable()
-	g.combat.on_shield = Callable()
+	if not ending: persist()
+	if field: field.close()
+	g.combat.on_fire=Callable()
+	g.combat.story_slash=Callable()
+	g.pickups.show()
 	g.hud.top_row.show()
 	g.hud.mini.show()
+	g.r.camera.fov=90
 	overlay.queue_free()
-	stage.queue_free()
+	if world:
+		world.queue_free()
+	if not fog.is_empty():
+		for k in fog: g.r.env.environment.set(k,fog[k])
+	g.destruction.reset()
 
-func restart() -> void:
-	if scene >= 0:
-		var id := scene
-		var previous_step := step
-		load_beat()
-		step = previous_step
-		cut(id)
+func clear_bots() -> void:
+	for bot in g.bots:
+		bot.actor.despawn()
+		bot.actor.model.hide()
+		bot.actor.alive=false
+		bot.actor.respawn_at=-1
+	enemies.clear()
+
+func equip(id: String) -> void:
+	gun=id
+	actor.slot=0
+	actor.weapons=[null,null]
+	actor.melee_held=id=="knife"
+	actor.melee_id=id if actor.melee_held else ""
+	actor.stab_start=-1
+	actor.hand=0
+	actor.abilities=[]
+	actor.gadgets=["",""]
+	if actor.melee_held:
+		g.player.vm.set_weapon("")
 	else:
-		load_beat()
-
-func load_beat() -> void:
-	if stage:
-		stage.get_parent().remove_child(stage)
-		stage.queue_free()
-	g.combat.clear()
-	g.arena_events.reset()
-	for b in g.bots:
-		b.actor.despawn()
-		b.actor.alive = false
-		b.actor.model.hide()
-		b.actor.respawn_at = -1
-	var spec: Dictionary = chapter.BEATS[beat]
-	stage = Stage.new()
-	g.r.world.add_child(stage)
-	stage.position = spec.at
-	stage.build(episode,beat,spec.get("wall",false))
-	if episode >= 2:
-		scenery = Scenery.new()
-		scenery.build(stage,episode,spec)
-		stage.cast.boltBuddy.visible = episode >= 4
-	boss = Showdown.new(stage,spec.boss) if spec.has("boss") else null
-	stage.scrap.visible = not data.collectibles.has(episode)
-	stage.cast.player.hide()
-	stage.cast.princessPanic.position = Vector3(4,0,0) if not spec.get("wall",false) else Vector3(2.8,0,-7)
-	stage.cast.boltBuddy.position = Vector3(-4,0,0)
-	var k: Array = spec.kit
-	actor.set_class(k[0])
-	actor.spawn(stage.position+Vector3(0,0.2,7),0,g.time)
-	actor.melee_held = Cfg.MELEE.has(k[1])
-	actor.melee_id = k[1] if actor.melee_held else ""
-	actor.weapons[0] = null
-	actor.slot = 0
-	if not actor.melee_held:
-		actor.give_weapon(k[1],0)
-	actor.abilities = [k[2]]
-	actor.gadgets = [k[3],k[4]]
-	actor.burst_readies = [0.0,0.0]
-	for ab in ["grapple","winch","vortex","hide","rush","rewind","cloak","burst"]:
-		actor.set(ab+"_ready_at",0.0)
-	actor.dash_ready_at = 0
-	actor.shield_ready_at = 0
-	actor.melee_ready_at = 0
-	melee_at = 0
+		if not inventory.has(id):
+			inventory[id]=WeaponState.new(id)
+		actor.weapons[0]=inventory[id]
+		actor.weapon().equip(g.time)
 	g.player.on_spawn()
-	g.player.equip_current(true)
+	if episode>0 and (episode!=1 or beat>=3):
+		data.active=id
+
+func guns() -> Array:
+	var result := ["knife"]
+	if episode==1 and beat<3: return result
+	for id in data.guns:
+		if Cfg.WEAPONS.has(id) and not result.has(id): result.append(id)
+	return result
+
+func respawn(p: Vector3) -> void:
+	actor.set_class("medium" if episode==0 else "light")
+	actor.spawn(p+Vector3.UP*0.45,PI if episode==5 else 0.0,g.time)
+	actor.melee_ready_at=0
+	actor.team=-1 if episode==0 else 0
+	actor.kills=0
+	actor.streak=0
+	if episode==0:
+		equip("atm")
+	else:
+		var valid := guns()
+		equip(data.active if valid.has(data.active) else valid.back())
 	g.hud.set_death("","")
-	step = 0
-	waiting = 0
-	# Replaying an earlier chapter must not overwrite a later checkpoint.
-	if int(data.chapter) <= episode:
-		data.chapter = episode
-		data.checkpoint = beat
-	Save.write(data)
-	objective()
-
-func current() -> Array:
-	return chapter.BEATS[beat].steps[step]
-
-func objective() -> void:
-	hits = 0
-	mission_time = 0
-	riding = false
-	var s := current()
-	stage.target.position = s[2]
-	if episode == 0 and beat == 1 and step == 4:
-		# The lift drops the party on the real north train shelf.
-		actor.spawn(Vector3(-20,21.2,-33),-PI/2,g.time)
-		g.player.on_spawn()
-		stage.target.global_position = Vector3(-12,22,-33)
-		stage.carton.global_position = Vector3(-12,21,-33)
-	stage.target.show()
-	heading.text = "%s    /    %02d    •    %s" % [chapter.TITLE.to_upper(), beat+1, "LOAN KIT   "+Cfg.CLASSES[actor.cls].name.to_upper()]
-	goal.text = s[1]
-	var action := "fire"
-	var verb := "Aim at the gold ring"
-	match s[0]:
-		"walk", "rise", "defend":
-			action = ""
-			verb = "Reach the marker" if s[0] == "walk" else ("Step on your pad" if s[0] == "rise" else "Pop both wind-up toys")
-		"melee":
-			verb = "Move close and swing"
-		"knock":
-			action = "inspect"
-			verb = "Move close and tap twice, then once more"
-		"dash", "shield":
-			action = "ability1"
-			verb = "Use your ability near the ring"
-		"shot":
-			pass
-		"charge":
-			verb = "Hold until fully drawn, then release at the ring"
-		"zip":
-			action = "revive"
-			verb = "Face the parcel and grab the cable"
-			prepare_zip()
-		"escort":
-			action = ""
-			escort = 0
-			verb = "Move with Bolt to the chute"
-		"choice":
-			action = "inspect"
-			verb = "Stand on either pad and confirm"
-			scenery.options.show()
-			stage.target.hide()
-		"supply":
-			action = ""
-			verb = "Wait beneath the parachute"
-		"cloak","grapple","winch","rush","vortex","hide","rewind","burst":
-			action = "ability1"
-			verb = {"cloak":"Cloak before the red stripe","grapple":"Aim for the wall above the ring","winch":"Aim at the collector","rush":"Rush through the ring","vortex":"Hold at the chair","hide":"Activate Iron Hide","rewind":"Return to your earlier position","burst":"Trigger both pulses by the ring"}[s[0]]
-			if s[0] == "winch":
-				g.combat.last_winch = null
-				spawn_ushers(1)
-			if s[0] == "burst":
-				spawn_ushers(2)
-		_:
-			action = "gadget" if actor.gadgets[0] == s[0] else "gadget2"
-			verb = "Equip near the ring, then use "+GInput.action_name("fire")
-	hint.text = (GInput.action_name(action)+"    " if action != "" else "")+verb
-	prompt = hint.text
-	if s[0] == "defend" or (s[0] == "motionSensor" and chapter.BEATS[beat].get("wall",false)):
-		spawn_ushers(2 if s[0] == "defend" else 1)
-	if s[0] == "rise":
-		for d in g.combat._deployed:
-			if d.kind == "pad":
-				stage.target.global_position = d.pos + Vector3.UP*1.6
-	if s.size() > 5:
-		var center := stage.position + Vector3(s[2].x,0.1,s[2].z)
-		g.arena_events.start({"show":s[5],"x":center.x,"y":center.y,"z":center.z,"yaw":0,"seed":7})
-
-func spawn_ushers(count: int) -> void:
-	for i in count:
-		if i >= g.bots.size():
-			g._make_bot(["blockhead","turboTim"][i],false,g._world_dict(),false)
-		var bot: Bot = g.bots[i]
-		bot.passive = current()[0] == "winch"
-		bot.set_class("light")
-		bot.custom = {"cls":"light","gun":"plasti9"}
-		bot.melee_pref = false
-		bot.actor.model.show()
-		g._respawn(bot.actor,true,{"pos":stage.position+Vector3(-2+i*4,0.3,-7),"yaw":PI})
-		bot.actor.name = "Usher "+str(i+1)
-	g._refresh_outlines()
-
-func say(text: String) -> void:
-	if text.begins_with("Radio|"):
-		text = "Window voices|Left! Our left! The one with the pigeon!" if data.choices.get("channel","open") == "open" else "Bolt|Left at the pigeon. I can hear it complaining."
-	speaker.text = text.get_slice("|",0).to_upper()
-	caption.text = text.get_slice("|",1)
-	caption_time = 3.6
-	speaker.get_parent().get_parent().show()
-
-func cut(id: int) -> void:
-	scene = id
-	if boss:
-		boss.body.hide()
-		boss.warning.hide()
-	elapsed = 0
-	line = -1
-	stage.target.hide()
-	stage.scrap.hide()
-	stage.cast.player.show()
-	stage.props.hide()
-	stage.wheel.hide()
-	stage.shoe.visible = episode == 0 and id == 0
-	stage.cast.princessPanic.position = Vector3(1.6,0,0)
-	stage.cast.boltBuddy.position = Vector3.ZERO
-	stage.carton.position = Vector3.ZERO if id == 1 else Vector3(3,0,-3)
-	if scenery:
-		scenery.options.hide()
-		scenery.gate.hide()
-		stage.cast.boltBuddy.visible = episode >= 4 or (episode == 3 and id == 1)
-		if episode == 6:
-			scenery.bell.position = Vector3(0,0.65,0.62)
-	if id > 0:
-		g.combat.clear()
-		g.arena_events.reset()
-		for b in g.bots:
-			b.actor.model.hide()
-	if episode == 1 and id == 1:
-		stage.fringe.hide()
-		stage.block(Vector3(0,0.35,0.8),Vector3(0.36,0.7,0.18),stage.gold).rotation.z = 0.6
-		stage.sign_at("TAKE TWO",Vector3(0,1.25,0),0.005)
-	if scenery:
-		scenery.scene(stage,episode,id)
-	g.hud.show_hud(false)
-	g.r.set_viewmodel_visible(false)
-	heading.text = "HOLD FOR APPLAUSE    /    "+label(episode).to_upper()
-	goal.text = chapter.SCENES[id][0]
-	hint.text = GInput.action_name("jump")+"    Skip scene"
-	camera(0.0)
-
-func camera(dt: float) -> void:
-	elapsed += dt
-	var lines: Array = chapter.SCENES[scene]
-	var i := int(elapsed/3.4)
-	if i >= lines.size()-1:
-		finish_scene()
-		return
-	if i != line:
-		line = i
-		say(lines[i+1])
-		if episode == 0 and ((scene == 0 and i == 5) or (scene == 1 and i in [1,3])):
-			g.audio.story_knock()
-			speaker.text += "     ▪  ▪  ▬"
-	var t := elapsed/(3.4*(lines.size()-1))
-	if Settings.get_v("reducedMotion"):
-		t = 0.5
-	var cam: Camera3D = g.r.camera
-	var angle := 1.0 if scene == 0 else -1.0
-	cam.global_position = stage.position+Vector3(angle*(1.1-2.2*t),1.7+0.7*t,4.6-0.8*t)
-	if scenery:
-		scenery.perform(stage,episode,t*12)
-		cam.global_position = stage.position+Vector3(angle*sin((t-0.5)*2.4)*1.6,1.55+0.75*t,5.25-t*0.7)
-	cam.look_at(stage.position+Vector3(0,1,0))
-	if episode == 1 and scene == 0:
-		stage.carton.position = Vector3(0,5.0-5.0*smoothstep(0,4,elapsed),-3)
-	if episode == 1 and scene == 1:
-		stage.cast.princessPanic.arm_l.rotation.x = -1.4*smoothstep(0,3,elapsed)
-	stage.cast.player.arm_r.rotation.x = -1.6+sin(elapsed*3)*0.15
-	stage.cast.princessPanic.head.rotation.y = sin(elapsed)*0.35
-	if episode == 0:
-		if scene == 0:
-			stage.shoe.rotation.z = -1.3*smoothstep(0.0,3.0,elapsed)
-			stage.shoe.position.x = -0.7*smoothstep(0.0,3.0,elapsed)
-			stage.cast.boltBuddy.rotation.z = PI*(1-smoothstep(0,3,elapsed))
-			stage.cast.boltBuddy.position.y = 1.8*(1-smoothstep(0,3,elapsed))
-		else:
-			stage.carton.position.z = -6*t
-			stage.cast.boltBuddy.position = stage.carton.position-Vector3.UP*0.55
-			stage.cast.boltBuddy.visible = t < 0.65
-
-func finish_scene() -> void:
-	if ending:
-		return
-	if scenery and scenery.performance:
-		scenery.performance.hide()
-	if scene == 3:
-		scene = -1
-		stage.cast.player.hide()
-		g.hud.show_hud(true)
-		g.r.set_viewmodel_visible(true)
-		caption_time = 0
-		step += 1
-		objective()
-		return
-	if scene > 0:
-		ending = true
-		if not data.cleared.has(episode):
-			award = chapter.COINS
-			data.cleared.append(episode)
-			if not testing:
-				Progress.grant(award)
-		if int(data.chapter) <= episode:
-			data.chapter = mini(episode+1,BOOK.size()-1)
-			data.checkpoint = -1
-		Save.write(data)
-		if not testing:
-			Achievements.unlock(["three_knocks","cheap_seats","take_two","express_service","counterweight","every_single_one","house_lights"][episode])
-		return
-	scene = -1
-	if boss:
-		boss.body.show()
-	stage.cast.player.hide()
-	stage.cast.princessPanic.position = Vector3(4,0,0)
-	stage.cast.boltBuddy.position = Vector3(-4,0,0)
-	stage.cast.boltBuddy.rotation.z = 0
-	stage.props.show()
-	stage.wheel.show()
-	stage.shoe.hide()
-	if scenery:
-		scenery.gate.visible = current()[0] == "cloak"
-		scenery.reel.position = Vector3(-5.55,2,-8)
-		scenery.bell.position = Vector3(0,1,-8)
-	stage.target.show()
-	stage.scrap.visible = not data.collectibles.has(episode)
 	g.hud.show_hud(true)
 	g.r.set_viewmodel_visible(true)
-	caption_time = 0
-	objective()
-
-func fire(a, ws, origin, dir, _m, _s) -> void:
-	if a != actor or scene >= 0 or waiting > 0 or current()[0] not in ["shot","charge"] or ws.id != chapter.BEATS[beat].kit[1]:
-		return
-	if boss and not boss.vulnerable:
-		return
-	if current()[0] == "charge" and ws.last_charge < 0.9:
-		say("Panic|Let the spring wind all the way.")
-		return
-	var delta: Vector3 = stage.target.global_position-origin
-	if delta.dot(dir)>0 and delta.cross(dir).length()<0.9 and g.phys.los(origin,stage.target.global_position,true):
-		advance()
-
-func gadget(a, id, _o, _d) -> void:
-	if id == "bounceBurst":
-		id = "burst"
-	if a == actor and scene < 0 and waiting <= 0 and current()[0] == id:
-		if id == "portal":
-			hits = 1 if g.combat.has_portal_mark(a) else 0
-		if id == "remoteCharge":
-			hits = 1 if _d == Vector3.ZERO else 0
-		if actor.pos.distance_to(stage.target.global_position)<5:
-			advance()
-		else:
-			if id == "shield":
-				actor.shield_ready_at = g.time+1
-			else:
-				actor.gadget_ready_at = g.time+1
-			say("Panic|Get closer to the gold ring.")
-
-func shield(a, _yaw) -> void:
-	gadget(a,"shield",null,null)
-
-func advance() -> void:
-	if waiting > 0 or scene >= 0:
-		return
-	hits += 1
-	stage.wheel.rotation.z += TAU/8
-	if stage.pads.size() and step in [0,1,3]:
-		stage.pads[mini(step,2)].hide()
-	if stage.bubbles.size() and step < 2:
-		stage.bubbles[step].hide()
-	if current()[0] == "airBlaster":
-		stage.foam.hide()
-	if current()[0] == "knock":
-		g.audio.impact("wood",stage.target.global_position,1.6)
-	elif hits >= current()[3]:
-		g.audio.countdown(true)
-	else:
-		g.audio.ui_click()
-	if hits < current()[3]:
-		return
-	if current()[0] == "remoteCharge":
-		scenery.collapse = 0
-		g.audio.collapse_land(stage.target.global_position)
-	if current()[0] == "cloak":
-		scenery.gate.hide()
-	say(current()[4])
-	stage.target.hide()
-	if current()[0] == "melee":
-		stage.fringe.hide()
-	waiting = 1.4
-
-func tick(dt: float) -> void:
-	if scene >= 0:
-		if g.input.act_pressed("jump"):
-			finish_scene()
-		else:
-			camera(dt)
-		return
-	if scenery:
-		scenery.update(dt)
-	g.arena_events.update(dt,0,true)
 	g.hud.top_row.hide()
 	g.hud.mini.hide()
-	caption_time -= dt
-	speaker.get_parent().get_parent().visible = caption_time > 0
-	var on_shelf := episode == 0 and beat == 1 and step == 4
-	if on_shelf and actor.pos.y < 20:
-		actor.teleport(Vector3(-20,21.2,-33))
-	var on_cable: bool = current()[0] == "zip"
-	if on_cable and actor.pos.y < 7.5 and actor.zip == null:
-		prepare_zip()
-	if not actor.alive or (not on_cable and actor.pos.y < stage.position.y-1):
-		load_beat()
-		say("Panic|Back on your feet. We’ve got this.")
-		return
-	if waiting > 0:
-		waiting -= dt
-		if waiting <= 0:
-			if episode == 6 and beat == 3 and step == 2:
-				cut(3)
-			elif step+1 < chapter.BEATS[beat].steps.size():
-				step += 1
-				objective()
-			elif beat+1 < chapter.BEATS.size():
-				beat += 1
-				load_beat()
-			else:
-				cut(2 if episode == 6 and data.choices.get("ending") == "train" else 1)
-		return
-	var diff := stage.target.global_position-actor.eye_pos()
-	var distance := diff.length()
-	stage.stamp.text = str(int(current()[3])-hits) if current()[3]>1 else "●"
-	stage.target.rotation.y = atan2(-diff.x,-diff.z)
-	if current()[0] in ["dash","shield","walk","rise","knock","melee"] or Cfg.GADGETS.has(current()[0]):
-		var side := actor.forward().cross(diff.normalized()).y
-		var cue := "   •   %d m" % ceili(distance)
-		if actor.forward().dot(diff.normalized()) < 0.35 and distance > 2:
-			cue = "   •   Turn "+("left" if side > 0 else "right")
-		hint.text = hint.text.get_slice("   •   ",0)+cue
-	stage.scrap.rotation.y += dt
-	if stage.scrap.visible and actor.pos.distance_to(stage.scrap.global_position)<1.9:
-		data.collectibles.append(episode)
-		Save.write(data)
-		stage.scrap.hide()
-		say("Scrap found|"+chapter.SCRAP)
-		caption_time = 7
-	for b in g.bots:
-		b.actor.respawn_at = -1
-		if b.actor.alive and b.actor.pos.y < stage.position.y-1:
-			b.actor.teleport(stage.position+Vector3(1,0.3,-7))
-	if boss:
-		boss.tick(dt,g,actor,current()[0])
-		if current()[0] in ["shot","charge"]:
-			hint.text = prompt if boss.vulnerable else "Leave the red lane   /   "+boss.readout.text
-	mission_time += dt
-	match current()[0]:
-		"choice":
-			choose()
-		"zip":
-			var cable := step-1
-			if actor.zip == null and actor.pos.distance_to(g.traversal.zips[cable].a) > 5 and not riding:
-				prepare_zip()
-			if actor.zip != null and actor.zip.line == cable:
-				riding = true
-			if riding and distance < 4:
-				actor.end_zip()
-				advance()
-			elif riding and actor.zip == null:
-				prepare_zip()
-		"escort":
-			if distance < 3.3:
-				escort = minf(1.0,escort+dt/8.0)
-			var p := Vector3(3*sin(escort*TAU),0,5-12*escort)
-			stage.carton.position = p
-			stage.target.position = p+Vector3.UP*1.6
-			if escort >= 1:
-				advance()
-		"cloak":
-			if actor.pos.z < stage.position.z+0.45 and not actor.cloaked:
-				actor.teleport(stage.position+Vector3(0,0.2,5))
-				say("Director|Again! The camera caught you.")
-			elif distance < 2 and actor.cloaked:
-				advance()
-		"grapple":
-			if actor.grapple != null:
-				advance()
-		"winch":
-			if g.combat.last_winch != null:
-				advance()
-			elif not g.bots[0].actor.alive:
-				spawn_ushers(1)
-		"rush":
-			if actor.rush_t > 0 and distance < 3:
-				advance()
-		"vortex":
-			if actor.vortex_until > g.time:
-				advance()
-		"hide":
-			if actor.hide_until > g.time:
-				advance()
-		"rewind":
-			if actor.rewind_ready_at > g.time:
-				advance()
-		"supply":
-			if actor.buffs.power > g.time:
-				advance()
-			elif mission_time > 43:
-				objective()
-		"dash":
-			if actor.dashing and distance < 3:
-				advance()
-		"melee":
-			if actor.melee_ready_at > melee_at:
-				melee_at = actor.melee_ready_at
-				if distance <= actor.melee_def().range and actor.forward().dot(diff.normalized())>0.6:
-					advance()
-		"walk":
-			if distance < 2:
-				advance()
-		"knock":
-			if distance < 3 and g.input.act_pressed("inspect"):
-				advance()
-		"rise":
-			if actor.pos.y > stage.position.y+4:
-				advance()
-		"defend":
-			if hits < 2-g.bots.filter(func(b): return b.actor.alive).size():
-				advance()
 
-func prepare_zip() -> void:
-	var cable: Dictionary = g.traversal.zips[step-1]
-	riding = false
-	actor.end_zip()
-	actor.teleport(cable.a + Vector3.UP*0.1)
-	actor.yaw = atan2(-cable.d.x,-cable.d.z)
-	actor.pitch = 0
-	stage.carton.global_position = cable.b+Vector3.UP*0.3
-	stage.target.global_position = cable.b+Vector3.UP*1.4
+func reset_world() -> void:
+	if field: field.close()
+	field=null
+	field_wait=0
+	field_bar.hide()
+	clear_bots()
+	g.combat.clear()
+	g.arena_events.reset()
+	g.collapse.clear()
+	g.debris.clear()
+	g.fx.clear()
+	g.destruction.reset()
+	if world:
+		world.get_parent().remove_child(world)
+		world.queue_free()
+	world=W.new()
+	g.r.world.add_child(world)
+	brood=Brood.new(g,world)
+	g.combat.on_fire=brood.fire
+	g.combat.story_slash=brood.slash
+	convoy.clear()
+	escorts.clear()
+	objective_nodes.clear()
+	point=world.marker(Vector3.ZERO)
+	point.hide()
+	scene=-1
+	elapsed=0
+	waiting=0
+	active_job=-1
+	job_markers.clear()
+	inventory.clear()
+	repair_choice=0
+	say("")
+	if episode==0:
+		storm=Storm.new(g,world)
+		respawn(J.start_at(0))
+		battle(8,false)
+		say("Emergency band|South road is closing. Stay alive for thirty seconds. Three eliminations for extraction.")
+		return
+	if episode in [1,4,5]:
+		world.terrain(episode==4)
+		var env: Environment = g.r.env.environment
+		if fog.is_empty():
+			for k in ["fog_enabled","fog_density","fog_light_color","fog_depth_begin","fog_depth_end"]:
+				fog[k]=env.get(k)
+		env.fog_enabled=true
+		env.fog_density=1.0
+		env.fog_depth_begin=12 if episode==4 else 2
+		env.fog_depth_end=89 if episode==4 else 39
+		env.fog_light_color=Color("#efcda2" if episode==4 else "#799d93")
+	match episode:
+		1:
+			world.car(W.trail(141,2.5),true)
+			world.person("princessPanic",W.trail(5,1))
+			world.person("sergeantSnap",W.trail(4,-2))
+			if beat>8: world.gate.hide()
+		2:
+			world.library(J.LIBRARY)
+			world.person("sergeantSnap",route[0][2])
+			world.person("gearboxGus",route[1][2])
+			world.stall(J.SHOP+Vector3(0,0,1.2),"ARMORY","#3c8174")
+			world.skiff(J.valley(J.FERRY))
+			for i in J.JOBS.size():
+				if not data.jobs.has(i): job_markers[i]=world.marker(J.valley(J.JOBS[i][1]))
+		3:
+			world.canopy(true)
+			world.person("dinaMite",Vector3(1,0,4))
+			world.stall(SHELTER+Vector3(0,0,-1.7),"SHELTER","#277e67")
+			world.person("sergeantSnap",Vector3(-3,0,5))
+			for i in 3:
+				world.stall(J.STALLS[i],["ORCHARD","BOOKS","FIRST AID"][i],["#cf3549","#4c67b7","#25a481"][i])
+				var id: String = ["captainClick","boltBuddy","sparky"][i]
+				world.person(id,J.STALLS[i]+Vector3(0,0,2))
+			for i in 10:
+				var civil := ToyRig.new(Chars.CHARACTERS[Chars.ALL_BOTS[i]])
+				world.add_child(civil)
+				civil.position=Vector3(-7+i*1.6,0,0)
+				world.animators.append(civil)
+				civil.set_meta("pace",3.0)
+				escorts.append(civil)
+		4:
+			world.person("duchessDazzle",W.dune(0,-15))
+			world.gate=world.group(W.dune(0,-13))
+			for i in 9: world.block(Vector3(i*0.48-2,1.7,0),Vector3(0.12,3.6,0.12),world.brass,world.gate)
+			if beat>2: world.gate.hide()
+		5:
+			world.gate.hide()
+			for id in ["princessPanic","sergeantSnap","dinaMite","duchessDazzle","boltBuddy"]:
+				convoy.append(world.person(id,W.trail(-146-convoy.size(),convoy.size()%2*2-1)))
+		6:
+			world.person("gearboxGus",Vector3(-9,0,0))
+			for k in range(beat,route.size()):
+				if route[k][0]=="repair": g.destruction.collapse(route[k][4],0)
+	var entry := J.start_at(episode)
+	if beat>0:
+		entry=route[beat-1][2]+Vector3(0,0,2 if episode!=5 else -2)
+	if episode==2 and beat==3: entry=Vector3(-5.3,0.15,-20.5)
+	if episode==2 and beat in [4,5]: entry=J.LIBRARY+Vector3(0,0,2.5)
+	if episode==3 and beat in [2,4,5]: entry=SHELTER+Vector3(2,0,0)
+	if episode==3 and beat>0:
+		for i in beat:
+			if route[i][0]=="rescue": world.cast[route[i][4]].position=SHELTER+Vector3(i-2,0,0)
+	if episode==4 and beat==1: entry=W.dune(0,15)
+	respawn(entry)
+	if field==null:
+		for index in Ops.entries(episode,beat):
+			var part := int(mission_progress.get(str(index),0))
+			if part>0 and part<Ops.LIST[index][4].length():
+				actor.teleport(Ops.location(index,part)+Vector3.UP*0.6)
+				break
+	if episode==2 and beat==0:
+		actor.yaw=-0.38
+	if episode in [1,5]:
+		var facing := W.trail(entry.z+(-8 if episode==1 else 8))-entry
+		actor.yaw=atan2(-facing.x,-facing.z)
+	prepare()
 
-func choose() -> void:
-	var options: Array = chapter.BEATS[beat].choice
-	var pos := actor.pos-stage.position
-	var slot := 0 if pos.x < 0 else 1
-	var near := absf(absf(pos.x)-3)<2 and absf(pos.z+3)<1.6
-	hint.text = prompt if not near else GInput.action_name("inspect")+"    Confirm "+str(options[slot+1])
-	if near and g.input.act_pressed("inspect"):
-		data.choices[options[0]] = options[slot+3]
-		Save.write(data)
+func restart() -> void:
+	reset_world()
+
+func battle(count: int, duo: bool) -> void:
+	var roster := ["nitroNina","turboTim"] if duo else ["blockhead","mechaMax","rexRampage","sparky","gearboxGus","captainClick","boltBuddy","dinaMite"]
+	var positions := [Vector3(-5,0,-7),Vector3(6,0,-5),Vector3(-9,0,4),Vector3(10,0,6),Vector3(-6,0,-12),Vector3(4,0,-10),Vector3(-10,0,10),Vector3(11,0,12)]
+	for i in count:
+		if i>=g.bots.size(): g._make_bot(roster[i],false,g._world_dict(),false)
+		var b: Bot = g.bots[i]
+		b.passive=false
+		b.set_class("heavy" if duo else ("medium" if i%3==1 else "light"))
+		b.melee_pref=false
+		b.custom={"cls":b.cls,"gun":("foamFury" if i==0 else "walloper") if duo else ("atm" if b.cls=="medium" else "plasti9")}
+		b.actor.team=-1 if episode==0 else 1
+		var pos: Vector3 = positions[i]
+		if episode==3:
+			pos=Vector3(-6+3*i,0,-3 if reserve_wave>0 else 2)
+			if pos.distance_to(actor.pos)<5: pos.z=6
+
+		g._respawn(b.actor,true,{"pos":pos+Vector3.UP*0.4,"yaw":PI})
+		b.actor.spawn_protect_until=g.time+0.35
+		if episode!=0:
+			b.actor.abilities=[]
+			b.actor.gadgets=["",""]
+		if duo:
+			b.actor.health=520
+			b.actor.max_health=520
+		elif episode!=0:
+			b.actor.name="Pod raider %02d" % (i+1)
+			b.actor.model.set_team("#f54469")
+		enemies.append(b.actor)
+	g._refresh_outlines()
+
+func current() -> Array:
+	return route[beat]
+
+func next_field() -> bool:
+	var active := Ops.entries(episode,beat)
+	for index in active:
+		var part := int(mission_progress.get(str(index),0))
+		if part>=Ops.LIST[index][4].length(): continue
+		field_order=active.find(index)
+		field_count=active.size()
+		field=Field.new(self,index,part)
+		point.visible=field.mode!="F"
+		field_bar.show()
+		field_bar.value=0
+		return true
+	return false
+
+func finish_field() -> void:
+	var index := field.id
+	var part := field.stage+1
+	mission_progress[str(index)]=part
+	if field.mode=="F" and part==Ops.LIST[index][4].length():
+		actor.teleport(J.start_at(episode)+Vector3.UP*0.3)
+		actor.yaw=0
+		actor.pitch=0
+	field.close()
+	field=null
+	field_bar.hide()
+	point.hide()
+	g.combat.on_fire=brood.fire
+	g.combat.story_slash=brood.slash
+	actor.health=actor.max_health
+	g.audio.countdown(true)
+	if part==Ops.LIST[index][4].length():
+		var replay: bool=data.cleared.has(episode)
+		if not replay:
+			data.rank=int(data.rank)+1
+			data.credits=int(data.credits)+12
+		say(Ops.LIST[index][6],5)
+		goal.text=Ops.LIST[index][2]+"   /   Clear"
+		hint.text="Replay complete" if replay else "+12 brass    •    Field rank %d"%data.rank
+		field_wait=5
+	else:
+		goal.text="Checkpoint saved"
+		hint.text="Next    /    "+Ops.NAMES[Ops.LIST[index][4][part]]
+		field_wait=1.5
+		if Ops.LIST[index][4]=="FFF":
+			field_wait=0
+			prepare()
+	persist()
+
+func prepare() -> void:
+	if next_field(): return
+	var step := current()
+	var kind: String=step[0]
+	resting=false
+	repair_choice=0
+	point.show()
+	point.position=step[2]
+	if episode==2:
+		world.ship.visible=beat>=5
+		for node in world.hull: node.visible=beat>=11
+	if kind in ["search","loot","part","stone"]:
+		var chest := world.group(step[2])
+		objective_nodes.append(chest)
+		world.block(Vector3.UP*0.3,Vector3(1.27,0.6,0.8),world.steel,chest,0.08)
+		world.block(Vector3.UP*0.57,Vector3(1.31,0.07,0.86),world.beacon,chest)
+		if kind=="loot":
+			var model := WeaponModel.build(step[4])
+			chest.add_child(model)
+			model.position.y=0.94
+			model.rotation.y=PI/2
+		if kind=="stone":
+			world.mesh(Geo.sphere(0.4,6,4),world.beacon,Vector3.UP*1.12,chest)
+	if kind in ["battle","duo"]:
+		clear_bots()
+		support_time=0.6
+		strike_time=0
+		reserve_wave=0
+		if kind=="duo":
+			strike=world.mesh(Geo.torus(3.5,0.11,6,42),world.ember,Vector3.ZERO)
+			strike.rotation.x=PI/2
+			strike.hide()
+			charge=world.block(Vector3.ZERO,Vector3(0.08,0.08,30),world.beacon)
+			charge.hide()
+			battle(2,true)
+		else:
+			reserve_wave=int(step[4])/2
+			battle(step[4]-reserve_wave,false)
+	if kind=="warden":
+		brood.spawn(1,step[2],true)
+	if kind=="swarm": brood.spawn(step[4],step[2],false)
+	if kind=="jobs" and data.jobs.size()>=4: advance()
+	if episode==3 and beat==0: say("Radio|The skiff made it through. Find Dina-Mite in the market.")
+	if episode==1 and beat==0: say("You|Panic? … Only the knife made it through.")
+	if episode==6 and kind=="duo": say("Nitro Nina|Tim, sight down the street. I’ll cover the square.")
+	if beat==0 and episode==2: say("Snap|Welcome home. Spend brass at the armory beside the well. The library takes brass too.")
+	if episode==5 and beat==0: say("Snap|Stay with the lights. We’re going back up.")
+
+func persist() -> void:
+	if episode>=int(data.chapter) and not data.cleared.has(episode):
+		data.chapter=episode
+		data.checkpoint=beat
+	Save.write(data)
+
+func advance() -> void:
+	if waiting>0 or scene>=0: return
+	var step := current()
+	if step[0]=="gate" or step[0]=="free": world.gate.hide()
+	if step[0]=="part": data.flags[step[1]]=true
+	if step[0]=="repair": g.destruction.restore_structure(step[4])
+	if step[0]=="loot":
+		if not data.guns.has(step[4]): data.guns.append(step[4])
+		equip(step[4])
+		data.active=gun
+	if step[0] in ["stone","free","build","scroll"]: data.flags[step[0]]=true
+	say(step[3])
+	point.hide()
+	for n in objective_nodes: n.queue_free()
+	objective_nodes.clear()
+	g.audio.countdown(true)
+	waiting=4.0 if step[3].length()>65 else 2.6
+
+func finish() -> void:
+	if ending: return
+	ending=true
+	if not data.cleared.has(episode):
+		award=BOOK[episode].COINS
+		data.cleared.append(episode)
+		if not testing:
+			Progress.grant(award)
+			Achievements.unlock(BOOK[episode].badge)
+	if int(data.chapter)<=episode:
+		data.chapter=mini(episode+1,6)
+		data.checkpoint=0
+	Save.write(data)
+
+func cut(id: int) -> void:
+	scene=id
+	elapsed=0
+	clear_bots()
+	g.combat.clear()
+	g.hud.show_hud(false)
+	g.r.set_viewmodel_visible(false)
+	hint.text=GInput.action_name("jump")+"    Skip"
+	heading.text="FALLEN CITY"
+	goal.text=["Over the edge","The crossing","The lights come back"][id]
+	if scene==0:
+		actor.teleport(Vector3(0,1,9))
+		storm.rescue()
+	elif scene==1:
+		flight_start=world.ship.position
+	else:
+		g.destruction.reset()
+		world.canopy(false)
+		for i in 5:
+			world.person(["princessPanic","duchessDazzle","dinaMite","sergeantSnap","player"][i],Vector3(i*1.7-3.4,0,4.2))
+
+func film(dt: float) -> void:
+	elapsed+=dt
+	var cam: Camera3D=g.r.camera
+	var text := ""
+	match scene:
+		0: text=storm.film(elapsed,dt)
+		1:
+			world.ship.position=flight_start+Vector3(0,elapsed*1.65,-elapsed*3.2)
+			world.ship.rotation.z=sin(elapsed*1.2)*0.09
+			cam.global_position=world.ship.position+Vector3(11,7,11-elapsed)
+			cam.look_at(world.ship.position+Vector3.UP*2)
+			text="Panic|The map is changing. That row of lights is the Bedroom market."
+		2:
+			cam.global_position=Vector3(sin(elapsed*0.35)*6,2+elapsed*0.93,10+elapsed*1.4)
+			cam.look_at(Vector3(0,1.1+elapsed*0.24,3))
+			text="Panic|There’s something missing." if elapsed<3 else ("Dazzle|What?" if elapsed<5 else "Panic|The sound of everybody arguing about where to put the fountain.")
+	say(text)
+	if elapsed>=[22.0,8.0,11.0][scene] or g.input.act_pressed("jump"): finish()
+
+func opener(dt: float) -> void:
+	elapsed+=dt
+	storm.shower(dt,true)
+	heading.text="TOY CITY    /    FREE FOR ALL    /    MEDIUM    +160    /    ATM"
+	goal.text="Stay alive    %04.1f s      •      %d / 3 eliminations" % [maxf(0,30-elapsed),actor.kills]
+	hint.text="Avoid impact rings. Extraction requires both goals."
+	for enemy in enemies:
+		if not enemy.alive and enemy.respawn_at<=g.time: g._respawn(enemy)
+	if elapsed>=30 and actor.alive:
+		if actor.kills>=3:
+			cut(0)
+		else:
+			restart()
+			say("Emergency band|Extraction missed. Get three eliminations before time runs out.")
+
+func armory(use: bool,cycle: bool) -> void:
+	if cycle: offer=(offer+1)%J.ARMS.size()
+	var id: String=J.ARMS.keys()[offer]
+	var owned: bool=data.guns.has(id)
+	var cost: int=J.ARMS[id]
+	goal.text="Armory    /    "+Cfg.WEAPONS[id].name
+	hint.text="%s  Next     %s  %s     •     Walk away to leave" % [GInput.action_name("ability1" if GInput.using_pad else "weapon2"),GInput.action_name("inspect"),"Equip" if owned else "Buy for %d brass"%cost]
+	if use:
+		if not owned:
+			if data.credits<cost+(0 if data.flags.has("scroll") else 50):
+				say("Gus|Earn brass at the green markers. Save fifty for the Scroll.")
+				return
+			data.credits-=cost
+			data.guns.append(id)
+		equip(id)
+		persist()
+		say("Gus|It’s yours. Keep it with you on the crossing.")
+
+## A job starts at a green beacon. Its second stage stays selected until completion.
+var active_job := -1
+var sequence := 0
+var dial := 0
+var job_time := 0.0
+var courier: Node3D
+const SYMBOLS := ["Moon","Crown","Star","Key"]
+const CODE := [1,3,0]
+
+func begin_job() -> void:
+	active_job=job
+	sequence=0
+	dial=0
+	job_time=0
+	match job:
+		0:
+			say("Snap|Catch the pulse at the top of the dial three times. Listen for my signal.")
+		1:
+			say("Gus|Roll the spindle back to the mill door. Stay near it and it’ll follow.")
+			courier=world.group(point.position)
+			world.mesh(Geo.cylinder(0.51,0.51,1.2),world.brass,Vector3.UP*0.52,courier).rotation.z=PI/2
+		2:
+			say("Archivist|First what a queen wears. Then what unlocks a door. Last, the light that follows you home.")
+		3:
+			say("Panic|The ink is alive. Cut the hatchlings out before you take it.")
+			brood.spawn(7,point.position,false,true)
+
+func work_job(dt: float,use: bool,cycle: bool) -> void:
+	var button := GInput.action_name("inspect")
+	var at := J.valley(J.JOBS[active_job][1])
+	var distance := actor.pos.distance_to(at)
+	job_time+=dt
+	match active_job:
+		0:
+			var pulse := (1-cos(job_time*PI))*0.5
+			point.position=at+Vector3.UP*pulse*1.8
+			goal.text="Tune the relay    /    %d of 3 pulses" % sequence
+			hint.text="%s  Catch above 85%%     /     Signal  %d%%" % [button,pulse*100]
+			if distance>4:
+				hint.text="Get closer to the relay    /    %.0f m"%distance
+				return
+			if use and pulse>=0.85:
+				sequence+=1
+				job_time=0
+				g.audio.countdown(true)
+			if sequence<3: return
+		1:
+			var door := Vector3(18.8,0,8.4)
+			point.position=door
+			goal.text="Guide the spindle to the mill door"
+			var p := courier.position
+			var gap := p.distance_to(actor.pos)
+			hint.text="Mill    %.0f m     /     Stay within 8 m of the spindle" % p.distance_to(door)
+			if gap>8:
+				point.position=p
+				hint.text="Return to the spindle    /    %.0f m"%gap
+				return
+			if gap>0.9:
+				courier.position=J.valley(p.move_toward(actor.pos,dt*4.3))
+				courier.get_child(0).rotate_y(dt*5)
+			if courier.position.distance_to(door)>2.5: return
+			courier.queue_free()
+		2:
+			if cycle: dial=(dial+1)%SYMBOLS.size()
+			goal.text="Seal    /    Queen’s headwear · Door opener · Night light"
+			hint.text="%s  %s     /     %s  Stamp     /     %d of 3" % [GInput.action_name("ability1" if GInput.using_pad else "weapon2"),SYMBOLS[dial],button,sequence]
+			if distance>4:
+				hint.text="Return to the seal    /    %.0f m"%distance
+				return
+			if use:
+				if dial==CODE[sequence]:
+					sequence+=1
+					g.audio.countdown(true)
+				else:
+					sequence=0
+					say("Archivist|Smooth out the wax. Start with the queen.")
+			if sequence<3: return
+		3:
+			brood.update(dt,actor)
+			goal.text="Purge the meteor ink"
+			hint.text="%d hatchlings left"%brood.units.size()
+			if not brood.units.is_empty():
+				point.position=brood.units[0].root.position
+				return
+	active_job=-1
+	data.jobs.append(job)
+	data.credits+=40
+	job_markers[job].hide()
+	persist()
+	say(J.JOBS[job][2]+"   +40 brass")
+	if data.jobs.size()==4:
 		advance()
+	else:
+		point.position=nearest_job()
+
+func nearest_job() -> Vector3:
+	var best := INF
+	for i in J.JOBS.size():
+		if data.jobs.has(i): continue
+		var dist := actor.pos.distance_to(J.valley(J.JOBS[i][1]))
+		if dist<best:
+			best=dist
+			job=i
+	goal.text="%s    /    %d of 4 recovered" % [J.JOBS[job][0],data.jobs.size()]
+	return J.valley(J.JOBS[job][1])
+
+const PIECES := {"store":"Shopfront","apartments":"Window","hotel":"Canopy","townhall":"Clock"}
+func interact() -> void:
+	var step := current()
+	match step[0]:
+		"rescue":
+			resting=true
+			return
+		"jobs":
+			begin_job()
+			return
+		"scroll":
+			if not data.flags.has("scroll"):
+				if data.credits<50 or data.jobs.size()<4: return
+				data.credits-=50
+		"build":
+			for part in route:
+				if part[0]=="part" and not data.flags.has(part[1]): return
+		"repair":
+			if not data.flags.has("scroll") or not data.flags.has("stone"): return
+			if PIECES.keys()[repair_choice]!=step[4]:
+				say("Gus|Check the shape in the Scroll. Try another piece.")
+				return
+	advance()
+	persist()
+
+var job_markers := {}
+const SHELTER := Vector3(-9,0,7)
+func walk(dt: float) -> void:
+	for i in convoy.size():
+		var ally: ToyRig=convoy[i]
+		var dest := W.trail(clampf(actor.pos.z-2.5-i*1.35,-153,151),1.35 if i%2 else -1.35)
+		ally.set_meta("pace",4.0 if ally.position.distance_to(dest)>0.2 else 0.0)
+		ally.position=ally.position.move_toward(dest,dt*9)
+	for i in escorts.size():
+		escorts[i].position.z=sin(g.time*0.8+i)*3
+
+func tick(dt: float) -> void:
+	if ending: return
+	if not data.cleared.has(episode):
+		data.seconds=float(data.seconds)+dt
+		if episode==2 and not data.flags.has("scroll"): data.to_scroll=data.seconds
+	world.animate(dt,g.time,actor.pos)
+	if scene>=0:
+		film(dt)
+		return
+	g.hud.top_row.hide()
+	g.hud.mini.hide()
+	caption_time-=dt
+	if caption_time<=0: speaker.get_parent().get_parent().hide()
+	if not actor.alive:
+		restart()
+		say("Radio|Try again. Stay alive for the full thirty seconds." if episode==0 else "Radio|Back at the checkpoint. You’ve still got your gear.")
+		return
+	if episode==0:
+		opener(dt)
+		return
+	walk(dt)
+	if field_wait>0:
+		field_wait-=dt
+		if field_wait<=0: prepare()
+		return
+	if waiting>0:
+		waiting-=dt
+		if waiting<=0:
+			if beat+1<route.size():
+				beat+=1
+				persist()
+				prepare()
+			elif episode==2: cut(1)
+			elif episode==6: cut(2)
+			else: finish()
+		return
+	var use: bool=g.input.act_pressed("inspect")
+	var cycle: bool=g.input.act_pressed("weapon2") or g.input.act_pressed("ability1")
+	if (not field or not field.atlas) and (g.input.act_pressed("weapon1") or g.input.act_pressed("swap")):
+		var options := guns()
+		equip(options[(options.find(gun)+1)%options.size()])
+		persist()
+	if field:
+		if field.tick(self,dt,use,cycle):
+			finish_field()
+		else:
+			field_bar.value=100.0*field.progress/field.duration
+		return
+	var step := current()
+	var kind: String=step[0]
+	heading.text="%s    /    %02d · %02d     /     %s  Gear    %s" % [BOOK[episode].TITLE.to_upper(),beat+1,route.size(),GInput.action_name("swap" if GInput.using_pad else "weapon1"),gun.to_upper()]
+	goal.text=step[1]
+	if episode==2:
+		heading.text+="    /    %d BRASS"%data.credits
+		if active_job>=0:
+			work_job(dt,use,cycle)
+			return
+		if actor.pos.distance_to(J.SHOP)<1.8 and beat>0:
+			armory(use,cycle)
+			return
+	if kind in ["battle","duo"]:
+		defend(dt,kind=="duo")
+		return
+	if kind in ["warden","swarm"]:
+		brood.update(dt,actor)
+		if brood.units.is_empty():
+			advance()
+			return
+		if kind=="warden" and not brood.anchors.is_empty():
+			point.position=brood.anchors[0].gem.global_position
+			goal.text="Shatter the crystals    /    %d left"%brood.anchors.size()
+			hint.text="Jump the red beams and shockwaves    /    "+bearing(point.position-actor.pos)
+			return
+		if kind=="warden":
+			hint.text="Warden    %d HP     /     %s" % [brood.units[0].hp,"Shell open! Fire!" if brood.open else "Move out of the impact ring"]
+		else:
+			hint.text="%d hatchlings    /    %s  Attack" % [brood.units.size(),GInput.action_name("fire")]
+		var nearest: Vector3=brood.units[0].root.position
+		for u in brood.units:
+			if actor.pos.distance_to(u.root.position)<actor.pos.distance_to(nearest): nearest=u.root.position
+		point.position=nearest
+		hint.text+="    /    "+bearing(nearest-actor.pos)
+		return
+	var target: Vector3=nearest_job() if kind=="jobs" else step[2]
+	var prompt := GInput.action_name("inspect")+"  Interact"
+	if kind=="scroll": prompt=GInput.action_name("inspect")+"  Bind   /   50 brass"
+	if kind=="repair":
+		if cycle: repair_choice=(repair_choice+1)%PIECES.size()
+		prompt="Scroll   %s     /    %s  %s     /    %s  Fit" % [PIECES[step[4]],GInput.action_name("ability1" if GInput.using_pad else "weapon2"),PIECES.values()[repair_choice],GInput.action_name("inspect")]
+	if kind=="rescue" and resting:
+		var npc: ToyRig=world.cast[step[4]]
+		target=SHELTER
+		prompt="Lead the vendor to shelter"
+		if npc.position.distance_to(actor.pos)>12:
+			target=npc.position
+			prompt="Go back for the vendor"
+		else:
+			npc.position=npc.position.move_toward(actor.pos,dt*4.6)
+			npc.set_meta("pace",4.6)
+			if npc.position.distance_to(SHELTER)<3:
+				npc.set_meta("pace",0.0)
+				advance()
+				return
+	point.position=target
+	var d := target-actor.pos
+	hint.text=bearing(d)+"    /    "+(prompt if d.length()<3.7 or resting else "Follow the beacon")
+	if use and d.length()<3.7 and not resting: interact()
+
+func bearing(d: Vector3) -> String:
+	var angle := wrapf(atan2(-d.x,-d.z)-actor.yaw,-PI,PI)
+	var arrow := "↑" if absf(angle)<0.35 else ("←" if angle>0 else "→")
+	return "%s  %.0f m" % [arrow,d.length()]
+
+var reserve_wave := 0
+var support_time := 0.0
+var strike_time := 0.0
+var strike: Node3D
+var charge: Node3D
+var charge_origin := Vector3.ZERO
+var charge_direction := Vector3.ZERO
+
+func defend(dt: float,duo: bool) -> void:
+	var alive := enemies.filter(func(a): return a.alive)
+	if alive.is_empty():
+		if reserve_wave>0:
+			var n := reserve_wave
+			reserve_wave=0
+			clear_bots()
+			battle(n,false)
+			say("Dina-Mite|More pods coming down. Move behind the stalls!")
+		else:
+			if is_instance_valid(strike): strike.hide()
+			if is_instance_valid(charge): charge.hide()
+			advance()
+		return
+	var target: Actor=alive.front()
+	for other in alive:
+		if other.pos.distance_squared_to(actor.pos)<target.pos.distance_squared_to(actor.pos): target=other
+	point.position=target.pos+Vector3.UP*2
+	if duo:
+		twins(dt)
+		return
+	hint.text="%d raiders left    /    Regroup by the green canopy to heal" % (alive.size()+reserve_wave)
+	if actor.pos.distance_to(SHELTER)<3:
+		actor.health=minf(actor.max_health,actor.health+dt*15)
+	support_time-=dt
+	if support_time<=0:
+		support_time=1.15
+		var guard: ToyRig=world.cast["sergeantSnap" if beat<6 else "dinaMite"]
+		var from := guard.position+Vector3.UP*1.38
+		var to := target.chest_pos()
+		if g.phys.los(from,to,true):
+			guard.rotation.y=atan2(from.x-to.x,from.z-to.z)
+			g.fx.tracer(from,to,"#65ffcb",0.05,0.19)
+			g.combat.apply_damage(target,null,13,false,to,"plasti9",(to-from).normalized())
+
+## Nina marks a blast radius. Tim sweeps the lane he sighted a second earlier.
+func twins(dt: float) -> void:
+	var nina: Actor=enemies[0]
+	var tim: Actor=enemies[1]
+	hint.text="Nina    %d HP       /       Tim    %d HP" % [maxi(0,nina.health),maxi(0,tim.health)]
+	var prev := strike_time
+	strike_time+=dt
+	if strike_time>=7: strike_time=0
+	if nina.alive and prev<1.3 and strike_time>=1.3:
+		strike.position=actor.pos+Vector3.UP*0.12
+		strike.show()
+	if strike.visible:
+		hint.text+="     /     Leave the ring!"
+		if not nina.alive: strike.hide()
+		elif strike_time>=3.1:
+			strike.hide()
+			g.fx.explosion(strike.position,Vector3.UP,["#c31d55","#ff9152","#ffcc73"],false)
+			g.audio.collapse_land(strike.position)
+			if actor.pos.distance_to(strike.position)<3.5:
+				g.combat.apply_damage(actor,nina,34,false,actor.pos,"block",Vector3.UP)
+	if tim.alive and prev<4 and strike_time>=4:
+		charge_origin=tim.chest_pos()
+		charge_direction=(actor.chest_pos()-charge_origin).normalized()
+		charge.position=charge_origin+charge_direction*15
+		charge.look_at(charge_origin)
+		charge.show()
+	if charge.visible:
+		hint.text+="     /     Sidestep!"
+		if not tim.alive: charge.hide()
+		elif strike_time>=5.4:
+			charge.hide()
+			g.fx.tracer(charge_origin,charge_origin+charge_direction*30,"#7acfff",0.32,0.28)
+			var p := actor.chest_pos()
+			var closest := Geometry3D.get_closest_point_to_segment(p,charge_origin,charge_origin+charge_direction*30)
+			if p.distance_to(closest)<1.25 and g.phys.los(charge_origin,p,true):
+				g.combat.apply_damage(actor,tim,36,false,p,"walloper",charge_direction)

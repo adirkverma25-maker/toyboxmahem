@@ -61,6 +61,7 @@ var on_remote_reel := Callable()
 var last_winch: Actor = null
 ## online: (shooter, ws, origin, dir, muzzle, spread) for every real (not replayed) trigger pull
 var on_fire := Callable()
+var story_slash := Callable()
 ## online: (a, yaw) when a Mesh Shield goes up (see Abilities.try_shield)
 var on_shield := Callable()
 ## authority of whatever is being resolved right now
@@ -1484,6 +1485,8 @@ func _stick_arrow(point: Vector3, d: Vector3, color: String) -> void:
 ## Walls and props in the way take a chip too. Returns the toys that got hit.
 func melee(attacker: Actor, def := {}) -> Array:
 	var md: Dictionary = def if not def.is_empty() else attacker.melee_def()
+	if story_slash.is_valid():
+		story_slash.call(attacker,md)
 	var eye := attacker.eye_pos()
 	var fwd := attacker.forward()
 	var flat_f := Vector3(fwd.x, 0, fwd.z).normalized()
