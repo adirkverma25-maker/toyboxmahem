@@ -3,7 +3,7 @@
 import { Matchmaker } from './worker.js';
 
 const base = (process.argv[2] || 'ws://127.0.0.1:8787').replace(/\/+$/, '');
-const V = 145;
+const V = 146;
 const room = 'T' + Math.random().toString(36).slice(2, 7).toUpperCase();
 
 function client(role, name, code = room) {
@@ -86,7 +86,7 @@ try {
     host.send({t: 'list', ...ticket, free: 2});
     await host.next(m => m.t === 'listed');
     check((await lookup({protected: true})).role === 'host', 'protected pool stays separate');
-    check((await lookup({map: 'valley'})).role === 'host', 'honor selected map');
+    check((await lookup({map: 'lantern'})).role === 'host', 'honor selected map');
     check((await lookup({mode: 'duo'})).role === 'host', 'honor selected mode');
     check((await lookup({mode: 'quick'})).room === room, 'quick play finds a room');
     check((await lookup()).room === room, 'mode search finds a room');

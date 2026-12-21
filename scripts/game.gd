@@ -530,7 +530,7 @@ func _autotest() -> void:
 			await get_tree().process_frame
 		var bad := 0
 		var shot_i := 0
-		var blds: Dictionary = {"rome": ArenaRome.BUILDINGS, "valley": ArenaValley.BUILDINGS}.get(Maps.selected().id, ArenaToyCity.BUILDINGS)
+		var blds: Dictionary = {"rome": ArenaRome.BUILDINGS, "valley": ArenaValley.BUILDINGS, "lantern": Maps.Lantern.BUILDINGS}.get(Maps.selected().id, ArenaToyCity.BUILDINGS)
 		for key in blds:
 			var d: Dictionary = blds[key]
 			var levels := [0.0, 3.6]
@@ -642,6 +642,24 @@ func _autotest() -> void:
 						_shot(shots + "/inside_%s_%d.png" % [key, li])
 					shot_i += 1
 		print("[interiors] %d failures" % bad)
+		get_tree().quit()
+		return
+	if screen == "postcards":
+		# Capture map art with the menu camera and no gameplay HUD.
+		menus.hide_menus()
+		if is_instance_valid(loading): loading.hide()
+		r.set_menu_blur(false)
+		set_process(false)
+		weather.relight()
+		r.camera.fov = 62
+		for i in map.get("views", []).size():
+			var shot: Array = map.views[i]
+			r.camera.look_at_from_position(shot[0], shot[1], Vector3.UP)
+			_world_tick(0.1, false)
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			if shots != "":
+				_shot(shots + "/postcard_%s_%d.png" % [map.id, i])
 		get_tree().quit()
 		return
 	if screen == "views":

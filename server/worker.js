@@ -12,7 +12,7 @@
 // Clients connect to /ws?room=<CODE> and then send {t:"hello", v, name, room, role}. The host can send
 // {t:"kick", id} to remove a guest.
 
-const PROTOCOL_VERSION = 145;
+const PROTOCOL_VERSION = 146;
 const MAX_HUMANS = 8;
 const IDLE_KICK_MS = 30_000;
 
@@ -202,7 +202,7 @@ function raw(ws, s) {
 
 // Only a room's connected host can publish it. No player names or account IDs enter the directory.
 const capacities = { ffa: 15, tdm: 8, gemrun: 12, duo: 10, takeover: 8, conquest: 9 };
-const maps = ['bedroom', 'rome', 'toycity', 'valley'];
+const maps = ['bedroom', 'rome', 'toycity', 'valley', 'lantern'];
 function directory(env, message) {
   const stub = env.MATCHES.get(env.MATCHES.idFromName('public'));
   return stub.fetch('https://directory/internal', {method: 'POST', body: JSON.stringify(message)});

@@ -1,11 +1,25 @@
 class_name Maps
 ## The maps: builder, background life, jump pads + ziplines, objective spots, sky.
 
-const MAP_ORDER := ["bedroom", "rome", "toycity", "valley"]
+const Lantern = preload("res://scripts/world/arena_lantern.gd")
+const Petals = preload("res://scripts/world/lantern_ambient.gd")
+const MAP_ORDER := ["bedroom", "rome", "toycity", "valley", "lantern"]
 
 
 static func get_map(id: String) -> Dictionary:
 	match id:
+		"lantern":
+			return {
+				"id":"lantern", "name":"Lantern Hills",
+				"blurb":"An Edo-era festival beneath cherry blossoms. Hold the fountain court or take the lantern paths to the twin shrines.",
+				"loading":"Lighting the paper lanterns", "build":Lantern.build,
+				"ambient":func(_arena,_phys,_fx,audio): return Petals.new(audio),
+				"pads":Lantern.PADS,"zips":Lantern.ZIPS,"hillSites":Lantern.sites(),
+				"sectors":Lantern.sectors(),"homes":[0,3,1],"highY":5.6,"blockDrops":false,
+				"sky":{"background":"#87b5dc","fog":["#f2d7cf",80.0,200.0],"env":.58,"exposure":.98,"hemi":["#ffe7cc","#887956",.9]},
+				"menuCam":{"r":32.0,"h":23.0},"views":Lantern.VIEWS,
+				"ffaIntro":"Take the tea house roof, cross the shrine lines or slip through the pagodas.",
+			}
 		"valley":
 			return {
 				"id": "valley", "name": "Brookhollow",
