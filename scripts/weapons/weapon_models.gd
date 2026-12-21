@@ -125,6 +125,10 @@ static func star_shape(outer: float, inner: float) -> PackedVector2Array:
 	return pts
 
 
+## sideways offset of the second Twin Tacks pistol (model units)
+const TWIN_GAP := -0.68
+
+
 func _finalize(muzzle_p: Vector3, right: Vector3, left: Vector3, ads: Vector3) -> void:
 	muzzle.position = muzzle_p
 	add_child(muzzle)
@@ -1529,6 +1533,85 @@ func _b_mortar() -> void:
 	real = true
 	shell_port = Vector3(0, 0.12, -0.2)
 	_finalize(Vector3(0, 0.03, -0.72), Vector3(0, -0.14, 0.02), Vector3(0, -0.07, -0.3), Vector3(0, -0.16, 0))
+
+
+func _b_twinTacks() -> void:
+	# two stubby tack pistols, the second one a mirror held in the left hand
+	var k := GunKit.new()
+	var pink := GunKit.accent("#ff5d8f")
+	var yellow := GunKit.accent("#ffd23f")
+	var gm := GunKit.mat("gunmetal")
+	var poly := GunKit.mat("polymer")
+	var port := GunKit.mat("port")
+	for x in [0.0, TWIN_GAP]:
+		k.add(self, pink, GunKit.box(0.055, 0.07, 0.24, 0.016), Vector3(x, 0.02, -0.08))
+		k.add(self, gm, GunKit.box(0.05, 0.03, 0.22, 0.008), Vector3(x, -0.02, -0.07))
+		k.add(self, GunKit.mat("steel"), GunKit.tube(0.012, 0.05), Vector3(x, 0.025, -0.22))
+		k.add(self, yellow, GunKit.tube(0.018, 0.014), Vector3(x, 0.025, -0.245))
+		k.add(self, port, GunKit.box(0.057, 0.008, 0.06, 0.002), Vector3(x, 0.03, -0.02))
+		k.add(self, yellow, Geo.sphere(0.008, 8, 6), Vector3(x, 0.065, -0.18))
+		k.add(self, gm, GunKit.box(0.02, 0.018, 0.012, 0.003), Vector3(x, 0.062, 0.02))
+		k.add(self, poly, GunKit.box(0.048, 0.13, 0.065, 0.016), Vector3(x, -0.085, 0.04), Vector3(-0.28, 0, 0))
+		k.add(self, yellow, GunKit.box(0.052, 0.02, 0.07, 0.006), Vector3(x, -0.155, 0.06), Vector3(-0.28, 0, 0))
+		k.add(self, gm, GunKit.box(0.01, 0.008, 0.07, 0.003), Vector3(x, -0.05, -0.02))
+	k.bake()
+	_finalize(Vector3(0, 0.025, -0.26), Vector3(0, -0.09, 0.05), Vector3(TWIN_GAP, -0.09, 0.05), Vector3(0, -0.07, 0))
+
+
+func _b_yoyo() -> void:
+	# the disc resting on the throwing hand (hidden while it's out), string loop round a finger
+	var k := GunKit.new()
+	var blue := GunKit.accent("#3a86ff")
+	var gold := GunKit.accent("#ffbe0b")
+	var steel := GunKit.mat("steel")
+	var disc := Node3D.new()
+	disc.position = Vector3(0, 0.0, -0.12)
+	add_child(disc)
+	parts.disc = disc
+	var side := Vector3(0, 0, PI / 2)
+	for x in [-0.035, 0.035]:
+		k.add(disc, blue, Geo.cylinder(0.09, 0.09, 0.045, 24), Vector3(x, 0, 0), side)
+		k.add(disc, gold, Geo.cylinder(0.045, 0.045, 0.05, 16), Vector3(x * 1.1, 0, 0), side)
+	k.add(disc, steel, Geo.cylinder(0.02, 0.02, 0.04, 10), Vector3.ZERO, side)
+	k.add(self, GunKit.mat("dark"), Geo.torus(0.022, 0.004, 6, 16), Vector3(0, -0.07, -0.02))
+	k.bake()
+	_finalize(Vector3(0, 0.0, -0.2), Vector3(0, -0.09, -0.06), Vector3(-0.55, -0.3, 0.1), Vector3(0, 0, 0))
+
+
+func _b_clockwork() -> void:
+	# wind-up repeater: brass drum with gear teeth, a long barrel, wooden stock and a side crank
+	var k := GunKit.new()
+	var brass := GunKit.mat("brass")
+	var gm := GunKit.mat("gunmetal")
+	var steel := GunKit.mat("steel")
+	var wood := GunKit.accent("#8d6a3f")
+	var gold := GunKit.accent("#d4af37")
+	k.add(self, wood, GunKit.box(0.085, 0.1, 0.3, 0.02), Vector3(0, 0.01, -0.06))
+	k.add(self, brass, GunKit.tube(0.085, 0.12, 20), Vector3(0, -0.02, -0.26))
+	for i in 10:
+		var ang := TAU * i / 10.0
+		k.add(self, brass, GunKit.box(0.022, 0.022, 0.09, 0.004), Vector3(cos(ang) * 0.092, -0.02 + sin(ang) * 0.092, -0.26), Vector3(0, 0, ang))
+	k.add(self, gm, GunKit.tube(0.026, 0.42), Vector3(0, 0.03, -0.52))
+	for z in [-0.42, -0.62]:
+		k.add(self, gold, GunKit.tube(0.033, 0.025), Vector3(0, 0.03, z))
+	k.add(self, gm, GunKit.tube(0.036, 0.05), Vector3(0, 0.03, -0.74))
+	k.add(self, GunKit.mat("port"), GunKit.tube(0.022, 0.004), Vector3(0, 0.03, -0.767))
+	k.add(self, gm, GunKit.rail(0.16), Vector3(0, 0.068, -0.02))
+	k.add(self, gm, GunKit.box(0.008, 0.04, 0.008, 0.002), Vector3(0, 0.09, -0.6))
+	k.add(self, gold, Geo.sphere(0.006, 8, 6), Vector3(0, 0.114, -0.6))
+	k.add(self, gm, Geo.torus(0.011, 0.003, 6, 14), Vector3(0, 0.104, 0.04))
+	k.add(self, wood, GunKit.box(0.056, 0.14, 0.075, 0.016), Vector3(0, -0.095, 0.08), Vector3(-0.32, 0, 0))
+	k.add(self, wood, GunKit.box(0.06, 0.1, 0.18, 0.02), Vector3(0, -0.015, 0.18))
+	k.add(self, GunKit.mat("rubber"), GunKit.box(0.062, 0.115, 0.022, 0.008), Vector3(0, -0.015, 0.28))
+	var crank := Node3D.new()
+	crank.position = Vector3(-0.075, 0.01, -0.04)
+	add_child(crank)
+	parts.crank = crank
+	k.add(crank, steel, Geo.cylinder(0.02, 0.02, 0.05, 10), Vector3.ZERO, Vector3(0, 0, PI / 2))
+	k.add(crank, steel, GunKit.box(0.012, 0.09, 0.016, 0.004), Vector3(-0.025, 0.04, 0))
+	k.add(crank, gold, Geo.cylinder(0.016, 0.016, 0.05, 10), Vector3(-0.05, 0.08, 0), Vector3(0, 0, PI / 2))
+	k.bake()
+	_finalize(Vector3(0, 0.03, -0.78), Vector3(0, -0.09, 0.08), Vector3(0, -0.07, -0.26), Vector3(0, -0.105, 0))
 
 
 func _b_roaster() -> void:

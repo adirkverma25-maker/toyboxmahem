@@ -622,6 +622,8 @@ func _think(now: float) -> void:
 	# weapon choice by distance
 	if target and _target_visible:
 		_choose_weapon(target.pos.distance_to(a.pos), now)
+	if ws:
+		ws.auto_crank = true
 	if ws and ws.mag <= 0 and not ws.is_energy():
 		var other = a.weapons[1 if a.slot == 0 else 0]
 		if _target_visible and other and other.mag > 0 and p.aggression > 0.4:

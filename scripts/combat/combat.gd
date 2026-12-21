@@ -4,7 +4,7 @@ extends Node3D
 ## (port of src/combat/Combat.ts, solo/host path).
 ## Events: damage, kill, shot, explosion, hit (see Game for the payload keys).
 
-const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8, "harpoon": 24, "bigslug": 24, "tknife": 40, "cannonball": 16}
+const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8, "harpoon": 24, "bigslug": 24, "tknife": 40, "cannonball": 16, "yoyo": 24}
 const STUCK := 40
 const PAINT := ["#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#8338ec", "#ff8c42"]
 
@@ -170,6 +170,7 @@ func _init(p: Phys, effects: Effects, aud, ev: Emitter, actor_list: Callable, lo
 		"bigslug": Geo.capsule(0.07, 0.2, 4, 10).rotate_basis(Basis(Vector3.RIGHT, PI / 2)).to_mesh(white_std.call(0.35, "#ffb347", 0.8)),
 		# a spinning throwing knife, tip +Z
 		"cannonball": Geo.sphere(0.2, 14, 10).to_mesh(white_std.call(0.4)),
+		"yoyo": Geo.cylinder(0.16, 0.16, 0.1, 16).rotate_basis(Basis(Vector3.FORWARD, PI / 2)).to_mesh(white_std.call(0.3)),
 		"tknife": knife_geometry().to_mesh(white_std.call(0.25)),
 	}
 	for k in PROJ_POOL:
@@ -470,11 +471,13 @@ func _spawn_projectile(shooter: Actor, cfg: Dictionary, origin: Vector3, d: Vect
 	p.cfg = cfg
 	p.traveled = 0.0
 	p.hits = {}
+	p.back = false
 	p.power = power * (pow(charge, cfg.charge.curve) if cfg.has("charge") else 1.0)
 	match spec.visual:
 		"arrow", "harpoon": p.color = cfg.colors.accent
 		"tknife": p.color = "#e8edf3"
 		"cannonball": p.color = "#555566"
+		"yoyo": p.color = cfg.colors.main
 		"crayon": p.color = U.pick(PAINT)
 		"bubble": p.color = U.pick(["#e0aaff", "#9be7ff", "#ffc6ff", "#caffbf"])
 		_: p.color = cfg.colors.tracer
@@ -489,6 +492,10 @@ func _spawn_projectile(shooter: Actor, cfg: Dictionary, origin: Vector3, d: Vect
 	var vmm: MultiMesh = _mm[spec.visual]
 	vmm.visible_instance_count = maxi(vmm.visible_instance_count, p.idx + 1)
 	p.whistle = audio.whistle(origin) if spec.visual == "crayon" else null
+	if spec.visual == "yoyo":
+		var cord := {"from": shooter, "to": null, "end": origin, "t": 0.0, "life": 9.0, "proj": p, "born": now, "rope": true}
+		_chains.append(cord)
+		p.rope = cord
 	if spec.visual == "harpoon":
 		# the line pays out behind it (and reels the toy in on a hit: see _hook)
 		var rope := {"from": shooter, "to": null, "end": origin, "t": 0.0, "life": 9.0, "proj": p, "born": now, "rope": true}
@@ -577,7 +584,9 @@ func update(dt: float) -> void:
 		p.life -= dt
 		var done := false
 		var cfg: Dictionary = p.cfg
-		if seg_len > 1e-5:
+		if p.visual == "yoyo":
+			done = _move_yoyo(p, step)
+		elif seg_len > 1e-5:
 			var d := step / seg_len
 			var prev: Vector3 = p.prev
 			var world := phys.raycast(prev, d, seg_len + p.radius)
@@ -678,6 +687,10 @@ func update(dt: float) -> void:
 			p.active = false
 			if p.visual == "harpoon":
 				_rope_done(p, null)
+			elif p.visual == "yoyo" and p.get("rope") != null:
+				p.rope.proj = null
+				p.rope.life = 0.0
+				p.rope = null
 			if p.whistle:
 				p.whistle.stop()
 			p.whistle = null
@@ -693,10 +706,12 @@ func update(dt: float) -> void:
 			"bolt": stretch = 1 + minf(3, sp * 0.02)
 			"slug", "bullet": stretch = 1 + minf(6, sp * 0.02)
 			"bigslug": stretch = 1 + minf(1.0, sp * 0.006)
-			"tknife", "cannonball": stretch = 1.0
+			"tknife", "cannonball", "yoyo": stretch = 1.0
 			_: stretch = 1 + minf(1.2, sp * 0.008)
 		var sz := U.rand(0.9, 1.1) if p.visual == "bubble" else 1.0
 		var b := _face(vel / maxf(1e-4, sp)).scaled_local(Vector3(sz, sz, stretch * sz))
+		if p.visual == "yoyo":
+			b = b * Basis(Vector3.RIGHT, (now - float(p.born)) * 40.0)
 		if p.visual == "tknife":
 			b = b * Basis(Vector3.RIGHT, (now - float(p.born)) * 28.0)
 		_write(buf, p.idx, Transform3D(b, (p.pos as Vector3) + (p.offset as Vector3)))
@@ -709,6 +724,50 @@ func update(dt: float) -> void:
 		(_mm[k] as MultiMesh).visible_instance_count = top.get(k, 0)
 	_auth = "full"
 	_flush_claims()
+
+
+## Yo-Yo Slinger: out to `boomerang.range` (or the first wall), then home to the hand. It passes through toys, and
+## can hit each one once on the way out and once on the way back. True = it's caught.
+func _move_yoyo(p: Dictionary, step: Vector3) -> bool:
+	var cfg: Dictionary = p.cfg
+	var shooter: Actor = p.shooter
+	if shooter == null or not shooter.alive:
+		return true
+	if p.back:
+		var home := shooter.chest_pos() - (p.pos as Vector3)
+		if home.length() < maxf(0.8, step.length()):
+			return true
+		p.vel = home.normalized() * float(cfg.projectile.speed)
+		step = home.normalized() * step.length()
+	var seg := step.length()
+	if seg < 1e-5:
+		return false
+	var d := step / seg
+	var prev: Vector3 = p.pos
+	var wt := INF
+	if not p.back:
+		var world := phys.raycast(prev, d, seg + p.radius)
+		if not world.is_empty():
+			wt = world.dist
+			_hit_piece(world, cfg.damage * p.power)
+			audio.impact(world.mat, world.point, 0.6)
+	var hit := _trace_actors(prev, d, minf(seg, wt), shooter, p.radius, p.hits)
+	var shield := barriers.trace(prev, d, minf(minf(seg + p.radius, wt), hit.t if not hit.is_empty() else INF), shooter)
+	if not shield.is_empty():
+		_hit_barrier(shield.b, prev + d * shield.t, cfg.damage * p.power)
+		wt = 0.0
+	elif not hit.is_empty():
+		var target: Actor = hit.actor
+		p.hits[target.id] = true
+		shooter.shots_hit += 1
+		apply_damage(target, shooter, cfg.damage * p.power, false, prev + d * hit.t, cfg.id, d)
+	if wt == INF:
+		p.pos = prev + step
+		p.traveled += seg
+	if not p.back and (wt != INF or p.traveled >= float(cfg.boomerang.range)):
+		p.back = true
+		p.hits = {}
+	return false
 
 
 func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:

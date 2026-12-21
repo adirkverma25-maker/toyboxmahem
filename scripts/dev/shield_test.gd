@@ -219,6 +219,43 @@ static func run(g: Node, shots: String) -> void:
 	ok(lok and is_equal_approx(h0 - dummy.health, 20.0), "the lunge grabs for 20 (%.0f)" % (h0 - dummy.health))
 	ok(dummy.stunned_until > g.time + 0.8 and dummy.glitched_until > g.time + 0.8, "and stuns + glitches them for a second")
 	ok(not Abilities.try_lunge(me, g.time, kdeps), "then it needs its cooldown")
+	# --- Yo-Yo Slinger: hits going out and again coming home
+	me.set_class("light")
+	me.melee_held = false
+	me.give_weapon("yoyo", 0)
+	me.hand = 0
+	var yo: WeaponState = me.weapon()
+	_fresh(dummy)
+	dummy.teleport(me.pos + nfwd * 6.0)
+	await g.get_tree().process_frame
+	var yeye := me.eye_pos()
+	var ydir := (dummy.chest_pos() - yeye).normalized()
+	g.combat._burns.clear()  # the Roaster check leaves a burn ticking
+	h0 = dummy.health
+	g.combat.fire(me, yo, yeye, ydir, yeye, 0.0, "full")
+	for i in 240:
+		await g.get_tree().process_frame
+		if not g.combat._projectiles.any(func(q): return q.active and q.visual == "yoyo"):
+			break
+	ok(is_equal_approx(h0 - dummy.health, 110.0), "the yo-yo hits out and back (%.0f)" % (h0 - dummy.health))
+	ok(not g.combat._projectiles.any(func(q): return q.active and q.visual == "yoyo"), "and comes home")
+	# --- Clockwork: each crank winds in 10
+	var cw := WeaponState.new("clockwork")
+	cw.mag = 0
+	ok(cw.start_reload(), "Clockwork starts a crank")
+	for i in 30:
+		cw.update(1.0 / 60.0, 0.0)
+	ok(is_equal_approx(cw.mag, 10.0) and not cw.reloading, "one crank is 10 rounds (%.0f)" % cw.mag)
+	cw.start_reload()
+	cw.start_reload()
+	for i in 60:
+		cw.update(1.0 / 60.0, 0.0)
+	ok(is_equal_approx(cw.mag, 30.0), "a press while cranking queues the next (%.0f)" % cw.mag)
+	cw.auto_crank = true
+	cw.start_reload()
+	for i in 120:
+		cw.update(1.0 / 60.0, 0.0)
+	ok(is_equal_approx(cw.mag, 60.0), "bots crank to full (%.0f)" % cw.mag)
 	var far: float = g.combat._falloff(Cfg.WEAPONS.slugger, 40.0)
 	ok(is_equal_approx(far, 0.3), "the slug only does 30%% past 35 m")
 	print("[shield] %d failures" % fails)

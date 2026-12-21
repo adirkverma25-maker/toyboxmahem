@@ -278,7 +278,7 @@ func update(dt: float, now: float, carrying := false) -> void:
 	if knife_out and not _knife_was:
 		vm.knife_draw(Finishes.selected("knife"))
 	_knife_was = knife_out
-	var ads_held := input.act("aim") and a.alive and not knife_out and not (ws and ws.cfg.has("jab")) and a.hand == 0 and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
+	var ads_held := input.act("aim") and a.alive and not knife_out and not (ws and (ws.cfg.has("jab") or ws.cfg.has("noAds"))) and a.hand == 0 and not (ws and ws.reloading and not ws.cfg.has("reloadPerShell"))
 	it.ads = ads_held
 	if ws:
 		a.ads = clampf(a.ads + (dt / ws.ads_time() if ads_held else -dt / (ws.ads_time() * 0.8)), 0, 1)
@@ -365,7 +365,7 @@ func update(dt: float, now: float, carrying := false) -> void:
 		was_drawing = cw.drawing()
 		if res == -1 and input.act_pressed("fire"):
 			audio.empty()
-			if cw.can_start_reload():
+			if cw.can_start_reload() and not cw.cfg.has("crank"):
 				cw.start_reload()
 		var moving := clampf(a.speed / Cfg.MOVE.walkSpeed, 0, 1.4)
 		spread_deg = cw.spread(a.ads, moving, not a.grounded)
@@ -394,7 +394,7 @@ func update(dt: float, now: float, carrying := false) -> void:
 				auto_reload_at = now + 0.3
 		if auto_reload_at > 0 and now >= auto_reload_at:
 			auto_reload_at = 0
-			if a.weapon() == cw and cw.mag <= 0:
+			if a.weapon() == cw and cw.mag <= 0 and not cw.cfg.has("crank"):
 				cw.start_reload()
 		# recoil recovery (frame-rate independent, after a short delay)
 		if now - cw.last_shot > cw.cfg.recoveryDelay:

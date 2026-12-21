@@ -338,7 +338,11 @@ func on_fire(id: String, ads: bool, reduced: bool) -> void:
 	kick_rot[1] += cfg.kick.up * 32 * k * mot
 	kick_roll[1] += U.rand(-1, 1) * cfg.kick.roll * 30 * mot
 	flash_t = 0.045
-	flash.visible = id != "throwingKnives"  # a thrown knife has no muzzle flash
+	if id == "twinTacks" and current:
+		# left, right, left...
+		current.muzzle.position.x = WeaponModel.TWIN_GAP - current.muzzle.position.x
+		flash.position = current.muzzle.position
+	flash.visible = id != "throwingKnives" and id != "yoyo"  # a thrown knife has no muzzle flash
 	var s := U.rand(0.8, 1.25) * (1.6 if id == "crayonCannon" or id == "bubbleBlaster" or id == "sizzler" else (0.8 if id == "rapidRascal" else 1.0))
 	flash.basis = Basis(Vector3.BACK, randf() * PI).scaled_local(Vector3.ONE * s)
 	flash_mat.albedo_color = U.col(cfg.colors.glow)
@@ -461,6 +465,8 @@ func update(dt: float, c: Dictionary) -> void:
 			var rp := _rev_pose(ws)
 			tilt = [rp.x, rp.y, rp.z]
 		match current_id if not m.real else "":
+			"twinTacks": tilt = [-0.7, 0.0, 0.0]
+			"clockwork": tilt = [0.2, 0.35, -0.5]
 			"crayonCannon": tilt = [0.5, -0.2, 0.2]
 			"bubbleBlaster": tilt = [0.15, 0.3, -0.7]
 			"thunderspring": tilt = [0.2, 0.25, 0.5]
@@ -544,6 +550,15 @@ func update(dt: float, c: Dictionary) -> void:
 	else:
 		hand_l.position = lg
 		hand_l.rotation = Vector3.ZERO
+	# Yo-Yo Slinger: the disc is gone while it's out
+	if parts.has("disc") and ws:
+		(parts.disc as Node3D).visible = c.now >= ws.next_fire - 0.05
+	# Clockwork: the left hand goes round with the crank
+	if parts.has("crank") and ws:
+		var turn: float = TAU * ws.reload_t / float(ws.cfg.crank.time) if ws.reloading else 0.0
+		(parts.crank as Node3D).rotation.x = -turn
+		if ws.reloading:
+			hand_l.position = (parts.crank as Node3D).position + Vector3(-0.04, cos(turn) * 0.07, -sin(turn) * 0.07)
 	# ammo indicators
 	if ws:
 		m.update_ammo_indicator(ws.mag / ws.cfg.magSize, ws.mag)

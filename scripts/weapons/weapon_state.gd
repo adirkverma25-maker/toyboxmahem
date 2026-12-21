@@ -32,6 +32,9 @@ var reload_t := 0.0
 var _shell_phase := "open"
 var _shell_timer := 0.0
 var _beat_idx := 0
+## crank reloads (Clockwork): a press while cranking queues the next turn; bots keep cranking by themselves
+var _crank_queued := false
+var auto_crank := false
 var next_fire := 0.0
 var shot_index := 0
 var last_shot := -10.0
@@ -109,6 +112,8 @@ func reload_progress() -> float:
 		return 0.0
 	if cfg.has("reloadPerShell"):
 		return clampf(mag / cfg.magSize, 0, 1)
+	if cfg.has("crank"):
+		return clampf((mag + float(cfg.crank.rounds) * reload_t / float(cfg.crank.time)) / cfg.magSize, 0, 1)
 	return clampf(reload_t / cfg.reloadTime, 0, 1)
 
 
@@ -147,8 +152,12 @@ func can_start_reload() -> bool:
 
 
 func start_reload() -> bool:
+	if reloading and cfg.has("crank"):
+		_crank_queued = true
+		return false
 	if not can_start_reload():
 		return false
+	_crank_queued = false
 	cancel_draw()
 	reloading = true
 	_burst_left = 0
@@ -158,6 +167,8 @@ func start_reload() -> bool:
 	_shell_timer = float(cfg.get("shellOpen", 0.25))
 	if cfg.has("reloadPerShell"):
 		_beat("open")
+	if cfg.has("crank"):
+		_beat("charge")
 	return true
 
 
@@ -204,7 +215,7 @@ func pull_trigger(now: float, pressed: bool, held: bool, infinite: bool) -> int:
 	if mag <= 0 and not infinite:
 		return -1
 	if reloading:
-		if cfg.has("reloadPerShell") and mag > 0:
+		if (cfg.has("reloadPerShell") or cfg.has("crank")) and mag > 0:
 			cancel_reload()
 		elif not infinite:
 			return 0
@@ -376,6 +387,21 @@ func update(dt: float, now: float) -> void:
 					on_reload_done.call()
 		return
 	reload_t += dt
+	if cfg.has("crank"):
+		if reload_t >= float(cfg.crank.time):
+			var n := mini(int(cfg.crank.rounds), mini(int(cfg.magSize - mag), reserve))
+			mag += n
+			reserve -= n
+			_beat("shell")
+			reload_t = 0
+			if (_crank_queued or auto_crank) and mag < cfg.magSize and reserve > 0:
+				_crank_queued = false
+				_beat("charge")
+			else:
+				reloading = false
+				if on_reload_done.is_valid():
+					on_reload_done.call()
+		return
 	var beats: Array = RELOAD_BEATS.get(id, [])
 	var f: float = reload_t / cfg.reloadTime
 	while _beat_idx < beats.size() and f >= beats[_beat_idx][0]:

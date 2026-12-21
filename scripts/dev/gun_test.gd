@@ -70,6 +70,8 @@ static func run(g, only := "") -> void:
 		var t0: float = g.time
 		var frames := 0
 		while ws.reloading and frames < 1500:
+			if ws.cfg.has("crank"):
+				g.input._pressed[Binds.kb["reload"][0]] = true
 			await tree.process_frame
 			frames += 1
 			var f: float = ws.reload_progress() if not ws.cfg.has("reloadPerShell") else (g.time - t0) / (float(ws.cfg.get("shellOpen", 0.25)) + float(ws.cfg.reloadPerShell) * ceilf(float(ws.cfg.magSize) / int(ws.cfg.get("shellRounds", 1))) + float(ws.cfg.get("shellClose", 0.3)))

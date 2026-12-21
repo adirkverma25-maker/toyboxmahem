@@ -402,6 +402,51 @@ const WEAPONS := {
 		"colors": {"main": "#3b3b4f", "accent": "#e0a458", "glow": "#ffcf8a", "tracer": "#ffcf8a"},
 		"botRange": [14, 60],
 	},
+	## 2.0 Beta 16.14: Twin Tacks and Yo-Yo Slinger (Light), Clockwork (Heavy).
+	"twinTacks": {
+		"id": "twinTacks", "name": "TWIN TACKS", "category": "Akimbo pistols", "slotHint": 1,
+		"blurb": "Two little pistols, one in each hand. Fast, light hits, no sights: point and hold.",
+		"damage": 17, "headMult": 1.4, "pellets": 1, "magSize": 32, "reserve": 192, "rpm": 720, "auto": true,
+		"reloadTime": 1.8, "effectiveRange": 12, "falloffEnd": 30, "minDamageMult": 0.55, "noAds": true,
+		"adsZoom": 1.0, "adsTime": 0.12, "adsMoveMult": 1.0,
+		"projectile": {"kind": "hitscan", "tracer": "dart"},
+		"spread": {"hip": 2.4, "ads": 2.4, "move": 0.8, "air": 1.4, "bloomPerShot": 0.1, "bloomMax": 2.0, "bloomDecay": 6},
+		"recoil": {"kind": "random", "pitch": 0.45, "pitchGrowth": 0, "pitchMax": 0.45, "yaw": 0.3, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 10, "recoveryDelay": 0.05, "adsRecoilMult": 1.0,
+		"kick": {"back": 0.05, "up": 0.03, "roll": 0.03, "shake": 0.05},
+		"colors": {"main": "#ff5d8f", "accent": "#ffd23f", "glow": "#ffe1a8", "tracer": "#ffe1a8"},
+		"botRange": [0, 16],
+	},
+	"yoyo": {
+		"id": "yoyo", "name": "YO-YO SLINGER", "category": "Return thrower", "slotHint": 1,
+		"blurb": "Fling it out and it snaps back to you. 55 a hit, and it can catch the same toy going out and coming home.",
+		"damage": 55, "headMult": 1.0, "pellets": 1, "magSize": 1, "reserve": 0, "rpm": 70, "auto": false, "infiniteAmmo": true,
+		"reloadTime": 0.0, "effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1, "noAds": true,
+		"adsZoom": 1.0, "adsTime": 0.12, "adsMoveMult": 1.0,
+		"projectile": {"kind": "projectile", "visual": "yoyo", "speed": 32, "gravity": 0, "radius": 0.3, "life": 3.0},
+		"boomerang": {"range": 13.0},
+		"spread": {"hip": 0, "ads": 0, "move": 0, "air": 0, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 0.2, "pitchGrowth": 0, "pitchMax": 0.2, "yaw": 0.05, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 10, "recoveryDelay": 0.05, "adsRecoilMult": 1.0,
+		"kick": {"back": 0.05, "up": 0.03, "roll": 0.02, "shake": 0.03},
+		"colors": {"main": "#3a86ff", "accent": "#ffbe0b", "glow": "#bde0fe", "tracer": "#bde0fe"},
+		"botRange": [0, 12],
+	},
+	"clockwork": {
+		"id": "clockwork", "name": "CLOCKWORK", "category": "Crank-fed repeater", "slotHint": 1,
+		"blurb": "60 rounds of light, quick fire. Reload by cranking: every press of reload winds in 10 more.",
+		"damage": 14, "headMult": 1.4, "pellets": 1, "magSize": 60, "reserve": 240, "rpm": 660, "auto": true,
+		"reloadTime": 2.7, "crank": {"rounds": 10, "time": 0.45},
+		"effectiveRange": 18, "falloffEnd": 42, "minDamageMult": 0.55,
+		"adsZoom": 1.2, "adsTime": 0.24, "adsMoveMult": 0.7,
+		"projectile": {"kind": "hitscan", "tracer": "dart"},
+		"spread": {"hip": 2.2, "ads": 0.9, "move": 1.0, "air": 2.0, "bloomPerShot": 0.07, "bloomMax": 2.4, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 0.4, "pitchGrowth": 0, "pitchMax": 0.4, "yaw": 0.25, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 9, "recoveryDelay": 0.06, "adsRecoilMult": 0.8,
+		"kick": {"back": 0.05, "up": 0.03, "roll": 0.02, "shake": 0.06},
+		"colors": {"main": "#8d6a3f", "accent": "#d4af37", "glow": "#ffd98a", "tracer": "#ffd98a"},
+		"botRange": [0, 24],
+	},
 }
 
 ## Scopes. style: none (gun's own sights), reticle (small optic + lit reticle), overlay (full scope picture),
@@ -446,6 +491,9 @@ const WEAPON_SCOPES := {
 	"throwingKnives": ["iron", "dot"],
 	"roaster": ["iron", "dot"],
 	"mortar": ["iron", "dot"],
+	"twinTacks": ["iron"],
+	"yoyo": ["iron"],
+	"clockwork": ["iron", "dot", "ring"],
 }
 
 ## Every weapon draws its own reticle shape inside whatever scope is fitted.
@@ -453,13 +501,13 @@ const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
 	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
-	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot", "roaster": "dot", "mortar": "boom",
+	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot", "roaster": "dot", "mortar": "boom", "twinTacks": "circleDot", "yoyo": "dot", "clockwork": "brick",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
 	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm",
-	"pike", "slugger", "slipstream", "throwingKnives", "roaster", "mortar",
+	"pike", "slugger", "slipstream", "throwingKnives", "roaster", "mortar", "twinTacks", "yoyo", "clockwork",
 ]
 
 const MOVE := {
@@ -492,7 +540,7 @@ const MOVE := {
 const CLASSES := {
 	"light": {
 		"name": "Light", "health": 110.0, "speed": 1.1, "melee": "sword", "melees": ["sword", "knife"],
-		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives"],
+		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives", "twinTacks", "yoyo"],
 		"abilities": ["dash", "grapple", "rewind"],
 		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"],
 	},
@@ -505,7 +553,7 @@ const CLASSES := {
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
-		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger", "roaster"],
+		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger", "roaster", "clockwork"],
 		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"],
 	},

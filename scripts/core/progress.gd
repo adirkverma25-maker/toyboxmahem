@@ -23,7 +23,7 @@ const WEAPON_PRICES := {
 	"harpoon": 1100,
 	"repeater": 1400,
 	"pike": 1300, "slugger": 1200, "slipstream": 1100, "throwingKnives": 1000,
-	"roaster": 1500, "mortar": 1400,
+	"roaster": 1500, "mortar": 1400, "twinTacks": 1000, "yoyo": 1100, "clockwork": 1300,
 }
 ## guns that used to be free starters (taken back once by `_load` unless a claimed playstyle gave them)
 const OLD_STARTERS := ["jackBlaster"]
