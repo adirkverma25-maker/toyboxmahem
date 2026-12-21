@@ -35,5 +35,5 @@ awk '
 END {
     for (key in stages) count++
     printf "%d chapters, %d stages, simulated seconds to Scroll %.1f and ending %.1f\n", chapters, count, scroll, total
-    if (chapters != 8 || count != 15) exit 1  # one stage per task
+    if (chapters != 8 || count != 85) exit 1  # 27 missions x 3 stages (6 x 2) + 7 set pieces
 }' "$scratch"/chapter-*.log

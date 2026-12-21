@@ -105,7 +105,7 @@ func run(g, name: String, shots: String) -> void:
 		var step: Array=s.current()
 		print("[story] ",index,".",s.beat," ",step[0])
 		s.tick(0.01)
-		if shots!="" and ((index==2 and s.beat==3) or (index==4 and s.beat==1) or (index==6 and s.beat==2)):
+		if shots!="" and ((index==2 and s.beat==3) or (index==4 and s.beat==1) or (index==6 and s.beat==3)):
 			if index==2:
 				s.actor.teleport(s.J.LIBRARY+Vector3(0,0,11))
 				s.actor.yaw=0

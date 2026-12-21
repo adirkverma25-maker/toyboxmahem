@@ -117,8 +117,8 @@ func tick(f,s,dt: float,use: bool) -> bool:
 			s.g.player.add_trauma(0.33)
 			s.say("Snap|We missed that marker. I’ll find another approach.",2)
 		next_gate()
-	f.progress=f.duration*passed/8.0
-	s.goal.text=NAMES[stage]+"    %d / 8"%passed
+	f.progress=f.duration*passed/10.0
+	s.goal.text=NAMES[stage]+"    %d / 10"%passed
 	var direction := "Steady" if absf(lane-shift)<5.2 else ("← Move left" if lane<shift else "Move right →")
 	s.hint.text="%s   /   Gate in %.1f s   /   %d fighters" % [direction,10-approach,f.units.size()]
-	return passed>=8 and a.alive
+	return passed>=10 and a.alive

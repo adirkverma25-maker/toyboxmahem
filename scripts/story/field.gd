@@ -6,6 +6,7 @@ const Flight = preload("res://scripts/story/crossing.gd")
 var flight: Flight
 const Ops = preload("res://scripts/story/operations.gd")
 const W = preload("res://scripts/story/world.gd")
+const LanternMap = preload("res://scripts/world/arena_lantern.gd")
 var g
 var world: W
 var actor: Actor
@@ -59,7 +60,14 @@ const RULES := {
 	"M":"Nothing to shoot. Run, and stay out of the orange rings.",
 	"H":"Destroy gold scouts and retrieve their flight records. Follow each record to the next signal.",
 	"P":"Break the nest. Return its living core to the transmitter to seal it.",
-	"X":"Stay near the landing light. Clear the lane for the escape pods."
+	"X":"Stay near the landing light. Clear the lane for the escape pods.",
+	"Q":"Stay out of the red rings. Crouch if you must cross one, and don’t shoot near them.",
+	"G":"Stand on each pad to build a turret, then keep the leeches off the pump.",
+	"Z":"It rests at every corner. Stay close, or it repairs itself.",
+	"W":"Run for each light. The cave-in is right behind you.",
+	"U":"Walk into the stone to lift it. Firing drops it.",
+	"O":"Shoot the three red cores under the ship. Keep moving: the bombs follow you.",
+	"Y":"Hit the ducks before they drop. Dazzle is shooting them too."
 }
 
 func _init(s,index: int,part: int) -> void:
@@ -74,7 +82,7 @@ func _init(s,index: int,part: int) -> void:
 	skill=int(s.data.get("skill",0))
 	rng.seed=317+id*83+stage
 	duration=Ops.duration(id,mode)
-	required={"H":3,"P":3,"S":5,"X":3}.get(mode,0)
+	required={"H":6,"P":5,"S":10,"X":5}.get(mode,0)
 	site=Ops.location(id,stage)
 	target=site
 	root=world.group(Vector3.ZERO)
@@ -112,19 +120,22 @@ func _init(s,index: int,part: int) -> void:
 	circle.scale=Vector3.ONE*radius()
 	s.point.position=site
 	s.say(Ops.LIST[id][3] if part==0 else "Field radio|"+RULES[mode],6)
+	if mode in SPECIAL: special_setup()
 
 func close() -> void:
+	if holding: actor.speed_bonus=bonus0
 	if is_instance_valid(atlas): atlas.queue_free()
 	if is_instance_valid(root): root.queue_free()
 
 func radius() -> float:
-	return {"R":4.2,"E":6.0,"D":3.2,"X":7.0}.get(mode,10.0)
+	return {"R":4.2,"E":6.0,"D":3.2,"X":7.0,"Q":2.6,"G":2.2,"Z":3.0,"W":2.8,"U":2.5,"O":4.0,"Y":1.5}.get(mode,10.0)
 
 func floor_at(p: Vector3) -> Vector3:
 	if mode=="F": p.y=site.y
 	elif Ops.LIST[id][0] in [1,5]: p.y=W.height(p.x-W.WOODS.x,p.z)
 	elif Ops.LIST[id][0]==4: p.y=W.height(p.x-W.WOODS.x,p.z,true)
 	elif Ops.LIST[id][0]==2: p.y=ArenaValley.height(p.x,p.z)
+	elif Ops.LIST[id][0]==7: p.y=LanternMap.height(p.x,p.z)
 	else: p.y=0
 	return p
 
@@ -134,6 +145,11 @@ func model(kind: String) -> Node3D:
 		root.add_child(copy)
 		copy.show()
 		return copy
+	if kind in ["target","core","runner"]:
+		var made := special_model(kind)
+		templates[kind]=made
+		made.hide()
+		return model(kind)
 	var body := world.group(Vector3.ZERO,root)
 	var glow := Mats.glow("#ffb122" if kind=="scout" else "#ff2642",2.1)
 	var hull := Mats.metal("#a47a31" if kind=="scout" else "#473c5b",0.42)
@@ -188,17 +204,22 @@ func spawn(kind: String) -> void:
 	node.position=pos+Vector3.UP*1.5
 	units.append({"node":node,"kind":kind,"hp":{"pod":160,"nest":235,"scout":148,"leech":50,"drone":65}[kind],"timer":rng.randf_range(1.5,3.0),"seed":angle,"stuck":0.0})
 
-func hit(u: Dictionary,damage: float) -> void:
+func hit(u: Dictionary,damage: float,quiet := false) -> void:
 	if not units.has(u): return
 	var p: Vector3=u.node.position
 	u.hp-=damage*(1.0+minf(0.36,rank*0.018))
-	g.hud.hit("kill" if u.hp<=0 else "hit")
+	if not quiet: g.hud.hit("kill" if u.hp<=0 else "hit")
 	g.fx.hit_spark(p,"#ff8241",false,false)
 	if u.hp>0: return
 	kills+=1
 	if u.kind=="pod":
 		count+=1
 		progress=count
+	if u.kind in ["target","core"]: count+=1
+	if u.kind=="core":
+		g.player.add_trauma(0.4)
+		g.audio.collapse_land(p)
+	if u.has("ring") and is_instance_valid(u.ring): u.ring.queue_free()
 	if kills%4==0: energy=mini(4,energy+1)
 	if (mode in ["P","H"] and u.kind in ["scout","nest"]) or (mode=="S" and count+drops.size()<required):
 		var base := floor_at(p)
@@ -206,7 +227,7 @@ func hit(u: Dictionary,damage: float) -> void:
 		world.mesh(Geo.cylinder(0.21,0.21,0.55,8),world.beacon,Vector3.UP*0.5,cell)
 		world.mesh(Geo.torus(0.39,0.035,5,20),world.brass,Vector3.UP*0.5,cell)
 		drops.append(cell)
-	g.fx.explosion(p,Vector3.UP,["#f22f42","#ffad35","#756e99"],false)
+	if u.kind!="target": g.fx.explosion(p,Vector3.UP,["#f22f42","#ffad35","#756e99"],false)
 	u.node.queue_free()
 	units.erase(u)
 
@@ -218,13 +239,15 @@ func slash(a: Actor,md: Dictionary) -> void:
 
 func fire(a,ws,origin,dir,_m,spread) -> void:
 	if a!=actor: return
+	if mode=="Q": heard=true
+	if mode=="U" and holding: drop_stone()
 	var nearest := INF
 	var unit := {}
 	var ray: Vector3=U.cone_direction(dir,deg_to_rad(spread))
 	for u in units:
 		var p: Vector3=u.node.position
 		var t: float = (p-origin).dot(ray)
-		if t<=0 or t>=nearest or p.distance_to(origin+ray*t)>(1.15 if u.kind=="nest" else 0.71): continue
+		if t<=0 or t>=nearest or p.distance_to(origin+ray*t)>{"nest":1.15,"core":0.95,"runner":1.0,"target":0.62}.get(u.kind,0.71): continue
 		if not g.phys.los(origin,p,true): continue
 		nearest=t
 		unit=u
@@ -256,7 +279,7 @@ func move_units(dt: float) -> int:
 	var attached := 0
 	for u in units:
 		var node: Node3D=u.node
-		if pulse>0 or u.kind=="pod": continue
+		if pulse>0 or u.kind in ["pod","core","target","runner"] or u.get("sleep",false): continue
 		var dest := target if u.kind=="leech" else actor.pos
 		var offset := dest-node.position
 		offset.y=0
@@ -341,6 +364,7 @@ func advance_clock(dt: float,near: bool,attached: int) -> void:
 
 ## Each mission has its own threat: nothing to shoot on the radio chase, only the sky in the meteor front.
 func waves(dt: float) -> void:
+	if mode in SPECIAL: return
 	until_spawn-=dt
 	until_impact-=dt
 	if mode=="M" and until_impact<=0:
@@ -375,7 +399,14 @@ const TWISTS := {
 	"V":"Dazzle|The beam’s turning the other way, and faster.",
 	"L":"Snap|Wind’s up. The lamp’s swinging wide.",
 	"K":"Gus|This one’s fading. You’ve got a shorter window.",
-	"A":"Snap|They’re launching in pairs!"
+	"A":"Snap|They’re launching in pairs!",
+	"Q":"Snap|They’re stirring. Their light’s getting wider. Quiet!",
+	"G":"Gus|Here comes the big wave!",
+	"Z":"Panic|It’s heading for the bookshelf! Faster!",
+	"W":"Dazzle|It’s speeding up! Run!",
+	"U":"Dina-Mite|Drones! Put it down if you have to, then grab it again!",
+	"O":"Snap|It’s angry. Watch the bombs!",
+	"Y":"Dazzle|Moving targets now. Keep up!"
 }
 var twisted := false
 
@@ -427,6 +458,7 @@ func air_raid(s,dt: float) -> bool:
 	return count>=duration and actor.alive
 
 func objective() -> Vector3:
+	if mode in SPECIAL: return goal_point
 	if not drops.is_empty():
 		return drops[0].position
 	if mode in ["H","P"]:
@@ -437,7 +469,7 @@ func objective() -> Vector3:
 func tick(s,dt: float,use: bool,cycle: bool) -> bool:
 	var key := GInput.action_name("inspect")
 	var swap := GInput.action_name("ability1" if GInput.using_pad else "weapon2")
-	s.heading.text="%s    •    %s Cycle    %s %s ×%d" % [Ops.LIST[id][2].to_upper(),swap,key,SKILLS[skill],energy]
+	s.heading.text="%s   /   %d OF %d    •    %s Cycle    %s %s ×%d" % [Ops.LIST[id][2].to_upper(),stage+1,Ops.LIST[id][4].length(),swap,key,SKILLS[skill],energy]
 	if mode=="T":
 		if not started:
 			s.heading.text="THE LANTERN LIBRARY"
@@ -462,7 +494,7 @@ func tick(s,dt: float,use: bool,cycle: bool) -> bool:
 		skill=(skill+1)%3
 		s.data.skill=skill
 	if mode=="F":
-		s.heading.text="THE CROSSING   •   %s Cycle   %s %s ×%d"%[swap,key,SKILLS[skill],energy]
+		s.heading.text="THE CROSSING   /   %d OF 2   •   %s Cycle   %s %s ×%d"%[stage+1,swap,key,SKILLS[skill],energy]
 		return flight.tick(self,s,dt,use)
 	if not started:
 		s.goal.text=Ops.NAMES[mode]
@@ -480,6 +512,9 @@ func tick(s,dt: float,use: bool,cycle: bool) -> bool:
 	if mode=="A":
 		twist(s)
 		return air_raid(s,dt)
+	if mode in SPECIAL:
+		twist(s)
+		return special_tick(s,dt)
 	twist(s)
 	waves(dt)
 	var attached := move_units(dt)
@@ -596,7 +631,7 @@ func local_tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> b
 	var dist := actor.pos.distance_to(target)
 	var done := false
 	var tip := ""
-	s.heading.text=Ops.LIST[id][2].to_upper()+"    /    "+Ops.NAMES[mode].to_upper()
+	s.heading.text=Ops.LIST[id][2].to_upper()+"    /    %d OF %d    /    "%[stage+1,Ops.LIST[id][4].length()]+Ops.NAMES[mode].to_upper()
 	s.goal.text=Ops.NAMES[mode]
 	match mode:
 		"C":
@@ -611,7 +646,7 @@ func local_tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> b
 			else:
 				if cycle: symbol=(symbol+1)%4
 				s.goal.text="Repeat   %d / %d     •     %s" % [cursor+1,sequence.size(),MARKS[symbol]]
-				tip="%s   Change    /    %s   Enter    /    %d of 8 codes" % [swap,key,count]
+				tip="%s   Change    /    %s   Enter    /    %d of 6 codes" % [swap,key,count]
 				if use:
 					if sequence[cursor]==symbol:
 						cursor+=1
@@ -623,15 +658,15 @@ func local_tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> b
 						reveal=0
 						cursor=0
 						s.say("Radio|That signal didn’t match. Listen again.",2)
-			progress=duration*count/8.0
-			done=count>=8
+			progress=duration*count/6.0
+			done=count>=6
 		"B":
 			# The spinning needle moves faster after each bank is repaired.
 			charge=fposmod(charge+dt*(-1.35 if twisted else 1.0),5.0)
 			var value := fmod(charge,5.0)
 			carrier.rotation.z=-TAU*value/5.0
 			var ready := value>=2.0 and value<=3.0
-			s.goal.text="Lock at 40–60%%    /    %d%%    /    %d of 8" % [value*20,count]
+			s.goal.text="Lock at 40–60%%    /    %d%%    /    %d of 16" % [value*20,count]
 			tip="%s   %s"%[key,"Lock now!" if ready else "Follow the needle"]
 			if dist>5: tip="Return to the switchboard"
 			elif use:
@@ -642,8 +677,8 @@ func local_tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> b
 				else:
 					charge=0
 					s.say("Radio|Wait for the needle to point down.",1.5)
-			progress=duration*count/8.0
-			done=count>=8
+			progress=duration*count/16.0
+			done=count>=16
 		"K":
 			var survivor: Node3D=route_nodes[count]
 			if dist<=3.3:
@@ -661,10 +696,10 @@ func local_tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> b
 						survivor.hide()
 						count+=1
 						cursor=0
-						done=count==3
+						done=count==4
 						if not done: target=route_nodes[count].position
-			else: tip="Reach the injured toy    /    %d of 3 safe"%count
-			progress=duration*(count*3+cursor)/9.0
+			else: tip="Reach the injured toy    /    %d of 4 safe"%count
+			progress=duration*(count*3+cursor)/12.0
 		"L":
 			var leg := progress/(duration/5.0)
 			var i := int(leg)%5
@@ -694,11 +729,361 @@ func local_tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> b
 				count+=1
 				target=route_nodes[count%5].position
 				g.audio.countdown(true)
-			progress=duration*(count*10+charge)/30
-			s.goal.text="Sweep %d / 3    •    %d%%" % [mini(count+1,3),charge*10]
+			progress=duration*(count*10+charge)/60
+			s.goal.text="Sweep %d / 6    •    %d%%" % [mini(count+1,6),charge*10]
 			tip="Jump the red beam" if dist<4.5 else "Reach the next scanner"
-			done=count==3
+			done=count==6
 	s.hint.text=s.bearing(target-actor.pos)+"    /    "+tip
 	s.point.position=target
 	circle.position=target+Vector3.UP*0.15
 	return done
+
+
+# ------------------------------------------------------------------ set pieces
+## Each of these is played exactly once in the story.
+const SPECIAL := ["Q","G","Z","W","U","O","Y"]
+const SIGHT := 3.0
+const BUILD := 1.5
+const RUNNER_HP := 1100.0
+const DUCKS := 15
+var goal_point := Vector3.ZERO
+var path := []
+var front := -12.0
+var noise := 0.0
+var awake := false
+var heard := false
+var pads := []
+var turrets := []
+var stone: Node3D
+var holding := false
+var bonus0 := 1.0
+var start_gap := 1.0
+var boss: Node3D
+var cave: Node3D
+var cave_t := 0.0
+var dazzle: ToyRig
+var rival := 0
+var rival_t := 2.5
+var last_pos := Vector3.ZERO
+
+func add_unit(kind: String,pos: Vector3,hp: float) -> Dictionary:
+	var node := model(kind)
+	node.position=pos
+	var u := {"node":node,"kind":kind,"hp":hp,"timer":rng.randf_range(1.5,3.0),"seed":rng.randf()*TAU,"stuck":0.0}
+	units.append(u)
+	return u
+
+func special_model(kind: String) -> Node3D:
+	var body := world.group(Vector3.ZERO,root)
+	match kind:
+		"target":
+			world.block(Vector3.ZERO,Vector3(0.9,0.6,0.08),Mats.plastic("#ffd23f"),body,0.05)
+			world.mesh(Geo.torus(0.22,0.05,5,20),Mats.glow("#ff3d5a",2.0),Vector3(0,0,0.06),body)
+			world.block(Vector3(0,-0.7,0),Vector3(0.06,0.8,0.06),world.wood,body)
+		"core":
+			world.mesh(Geo.sphere(0.6,12,8),Mats.glow("#ff2642",2.6),Vector3.ZERO,body)
+			world.mesh(Geo.torus(0.78,0.06,5,24),world.brass,Vector3.ZERO,body)
+		"runner":
+			world.mesh(Geo.sphere(0.6,12,8),Mats.metal("#473c5b",0.42),Vector3.ZERO,body).scale=Vector3(1,0.7,1)
+			world.mesh(Geo.torus(0.66,0.05,5,24),Mats.glow("#ffb122",2.2),Vector3.ZERO,body).rotation.x=PI/2
+			world.block(Vector3(0,-0.62,0),Vector3(0.55,0.4,0.4),Mats.plastic("#f5f2e8"),body,0.04)
+			world.block(Vector3(0,-0.62,0.21),Vector3(0.3,0.08,0.02),Mats.glow("#ff3d5a",1.6),body)
+	Merge.flatten_by_material(body)
+	return body
+
+func special_setup() -> void:
+	device.hide()
+	goal_point=site
+	last_pos=actor.pos
+	match mode:
+		"Q","W","U":
+			for k in 8: path.append(floor_at(Ops.location(id,k)))
+			target=path[0]
+			if mode=="Q":
+				for k in 7:
+					var a: Vector3=path[k]
+					var b: Vector3=path[k+1]
+					var side := (b-a).normalized().cross(Vector3.UP)*(2.4 if k%2 else -2.4)
+					var spot := floor_at(a.lerp(b,0.55)+side)
+					var u := add_unit("nest",spot+Vector3.UP*1.3,235)
+					u["sleep"]=true
+					var ring := world.mesh(Geo.torus(SIGHT,0.05,5,40),world.ember,spot+Vector3.UP*0.14,root)
+					ring.rotation.x=PI/2
+					u["ring"]=ring
+			if mode=="U":
+				stone=world.group(path[0],root)
+				world.mesh(Geo.sphere(0.45,6,4),world.beacon,Vector3.UP*0.5,stone)
+				world.lamp(Vector3.UP*0.9,"#44ebcb",3,1.0,stone)
+				bonus0=actor.speed_bonus
+				start_gap=Vector2(path[0].x-path[7].x,path[0].z-path[7].z).length()
+			if mode=="W":
+				cave=world.group(path[0],root)
+				for i in 7:
+					world.mesh(Geo.sphere(1.4,8,6),world.coal if i%2 else Mats.std("#c9a473",1.0),Vector3((i-3)*1.3,0.8+(i%3)*0.9,0),cave)
+				world.lamp(Vector3.UP*2,"#ff7134",8,1.6,cave)
+		"G":
+			device.show()
+			for k in 3:
+				var p := floor_at(site+[Vector3(-4.5,0,1),Vector3(4.5,0,1),Vector3(0,0,-4.5)][k])
+				var pad := world.group(p,root)
+				world.mesh(Geo.cylinder(0.9,0.9,0.08,16),world.steel,Vector3.UP*0.04,pad)
+				world.mesh(Geo.torus(0.9,0.05,5,28),world.beacon,Vector3.UP*0.12,pad).rotation.x=PI/2
+				pads.append({"node":pad,"built":false,"t":0.0})
+		"Z":
+			for p in Ops.RUG: path.append(floor_at(Vector3(p[0],0,p[1])))
+			var u := add_unit("runner",path[0]+Vector3.UP*1.3,RUNNER_HP)
+			u["leg"]=1
+			u["rest"]=1.0
+		"O":
+			boss=world.group(site+Vector3.UP*10,root)
+			var hull := world.mesh(Geo.sphere(4,20,10),Mats.metal("#3a3350",0.5),Vector3.ZERO,boss)
+			hull.scale=Vector3(1,0.32,1)
+			world.mesh(Geo.torus(4.1,0.12,6,48),Mats.glow("#ff2642",2.2),Vector3.ZERO,boss).rotation.x=PI/2
+			world.mesh(Geo.sphere(1.2,12,8),Mats.glow("#ffb122",2.0),Vector3(0,-1.1,0),boss)
+			world.lamp(Vector3.DOWN*2,"#ff4060",16,2.2,boss)
+			for k in 3:
+				var u := add_unit("core",boss.position,450)
+				u["slot"]=k
+		"Y":
+			dazzle=ToyRig.new(Chars.CHARACTERS["duchessDazzle"])
+			root.add_child(dazzle)
+			dazzle.position=site+Vector3(1.8,0,0.4)
+
+func build_turret(pd: Dictionary) -> void:
+	pd.built=true
+	g.audio.countdown(true)
+	var t := world.group(pd.node.position,root)
+	world.mesh(Geo.cylinder(0.32,0.45,0.7,10),world.steel,Vector3.UP*0.35,t)
+	world.block(Vector3(0,0.95,-0.3),Vector3(0.16,0.16,0.8),world.brass,t)
+	world.mesh(Geo.sphere(0.3,10,6),world.beacon,Vector3.UP*0.95,t)
+	turrets.append({"node":t,"cd":0.4})
+
+## The distance you have run along the path (the cave-in chases this).
+func along_me() -> float:
+	var done := maxi(count-1,0)
+	var base := 0.0
+	for k in done: base+=path[k].distance_to(path[k+1])
+	var a: Vector3=path[done]
+	var b: Vector3=target
+	var seg := a.distance_to(b)
+	if seg<0.01: return base
+	return base+seg*clampf((actor.pos-a).dot(b-a)/(seg*seg),0,1)
+
+func along(d: float) -> Vector3:
+	if d<=0: return path[0]+(path[0]-path[1]).normalized()*(-d)
+	for k in path.size()-1:
+		var seg: float=path[k].distance_to(path[k+1])
+		if d<=seg: return floor_at(path[k].lerp(path[k+1],d/seg))
+		d-=seg
+	return path.back()
+
+func drop_stone() -> void:
+	holding=false
+	actor.speed_bonus=bonus0
+	stone.position=floor_at(actor.pos)
+	s_ref.say("You|Dropped it! Grab it again.",2)
+
+var s_ref
+
+func drones(cap: int,every: float) -> void:
+	if until_spawn>0: return
+	until_spawn=every
+	if units.filter(func(u): return u.kind=="drone").size()<cap: spawn("drone")
+
+func special_tick(s,dt: float) -> bool:
+	s_ref=s
+	var me := actor.pos
+	var status_text := ""
+	until_spawn-=dt
+	until_impact-=dt
+	match mode:
+		"Q":
+			var seen := false
+			for u in units:
+				if not u.get("sleep",false): continue
+				var r := SIGHT*(1.35 if twisted else 1.0)
+				u.ring.scale=Vector3.ONE*(r/SIGHT)
+				if Vector2(me.x-u.node.position.x,me.z-u.node.position.z).length()<r: seen=true
+			if seen: noise+=dt*(12.0 if actor.crouching else 40.0)
+			else: noise=maxf(0,noise-dt*18)
+			if heard:
+				heard=false
+				noise+=35
+			if noise>=100 and not awake:
+				awake=true
+				for u in units:
+					if u.get("sleep",false):
+						u.sleep=false
+						u.ring.queue_free()
+						u.erase("ring")
+				spawn("drone")
+				spawn("drone")
+				s.say("Snap|They’re awake! Run for it!",3)
+			if me.distance_to(target)<2.6 and count<path.size():
+				count+=1
+				g.audio.countdown(true)
+				if count<path.size(): target=path[count]
+			progress=duration*count/float(path.size())
+			goal_point=target
+			if awake: status_text="They’re awake! Keep moving"
+			else: status_text="Noise %d%%    •    %s" % [mini(100,int(noise)),"Crouch!" if seen else "Stay out of the red rings"]
+		"G":
+			target=site
+			goal_point=site
+			var left := 0
+			for pd in pads:
+				if pd.built: continue
+				left+=1
+				if goal_point==site: goal_point=pd.node.position
+				if Vector2(me.x-pd.node.position.x,me.z-pd.node.position.z).length()<2.0:
+					pd.t+=dt
+					if pd.t>=BUILD: build_turret(pd)
+			for tr in turrets:
+				tr.cd-=dt
+				if tr.cd>0: continue
+				var best := {}
+				var bd := 14.0
+				for u in units:
+					var d: float=tr.node.position.distance_to(u.node.position)
+					if d<bd:
+						bd=d
+						best=u
+				if best:
+					tr.cd=0.55
+					var from: Vector3=tr.node.position+Vector3.UP*0.95
+					g.fx.tracer(from,best.node.position,"#65ffcb",0.05,0.19)
+					hit(best,24,true)
+			if until_spawn<=0 and units.size()<7:
+				until_spawn=3.6 if twisted else 5.5
+				spawn("leech")
+				spawn("drone" if wave%2 else "leech")
+			var attached := move_units(dt)
+			battery=clampf(battery+dt*((7 if me.distance_to(site)<3.2 else 0)-attached*5),0,100)
+			if battery>0: progress+=dt
+			status_text="Build turrets: stand on the pads    •    %d left"%left if left else "Pump %d%%    •    Touch it to repair"%battery
+		"Z":
+			var runner := units.filter(func(u): return u.kind=="runner")
+			if runner.is_empty():
+				progress=duration
+			else:
+				var u: Dictionary=runner[0]
+				if pulse<=0:
+					u.rest-=dt
+					if u.rest<=0:
+						var dest: Vector3=path[u.leg]+Vector3.UP*1.3
+						u.node.position=u.node.position.move_toward(dest,dt*(6.0 if twisted else 5.0))
+						if u.node.position.distance_to(dest)<0.2:
+							u.leg=(u.leg+1)%path.size()
+							u.rest=1.4 if twisted else 2.2
+				u.node.rotation.y+=dt*4
+				var gap := me.distance_to(u.node.position)
+				if gap>22: u.hp=minf(RUNNER_HP,u.hp+dt*40)
+				progress=duration*clampf(1.0-u.hp/RUNNER_HP,0,0.99)
+				goal_point=floor_at(u.node.position)
+				status_text="Don’t lose it! It’s repairing itself" if gap>22 else ("It stopped. Fire!" if u.rest>0 else "Chase it!")
+			drones(2,9.0)
+			move_units(dt)
+		"W":
+			if me.distance_to(target)<2.8 and count<path.size():
+				count+=1
+				g.audio.countdown(true)
+				if count<path.size(): target=path[count]
+			var mine := along_me()
+			front=minf(front+dt*(4.1 if twisted else 3.1),mine+0.5)
+			var at := along(front)
+			cave.position=at
+			cave.rotation.y+=dt*0.6
+			cave_t-=dt
+			if mine-front<2.5 and cave_t<=0:
+				cave_t=0.5
+				g.combat.apply_damage(actor,null,14,false,actor.pos,"block",Vector3.UP)
+				g.player.add_trauma(0.3)
+			if until_impact<=0:
+				until_impact=1.0 if twisted else 1.6
+				attack(me+Vector3(rng.randf_range(-3,3),16,rng.randf_range(-3,3)),false)
+				g.fx.explosion(at+Vector3.UP,Vector3.UP,["#c9a473","#8a6d4a","#e8d3a8"],false)
+			progress=duration*count/float(path.size())
+			goal_point=target
+			status_text="RUN! It’s right behind you" if mine-front<5 else "Next light    •    cave-in %.0f m behind" % (mine-front)
+		"U":
+			var dest: Vector3=path.back()
+			if not holding and me.distance_to(stone.position)<1.6:
+				holding=true
+				actor.speed_bonus=bonus0*0.5
+				g.audio.countdown(true)
+			if holding: stone.position=me+Vector3.UP*2.3
+			var left := Vector2(stone.position.x-dest.x,stone.position.z-dest.z).length()
+			progress=duration*clampf(1.0-left/start_gap,0,0.99)
+			if holding and left<2.5:
+				progress=duration
+				holding=false
+				actor.speed_bonus=bonus0
+			goal_point=dest if holding else floor_at(stone.position)
+			if until_spawn<=0 and units.size()<4:
+				until_spawn=5.0
+				spawn("drone")
+				if twisted: spawn("drone")
+			move_units(dt)
+			status_text="Carrying: firing drops it" if holding else "Pick up the keystone"
+		"O":
+			var spin := elapsed*(0.5 if twisted else 0.3)
+			boss.position=site+Vector3(cos(elapsed*0.22)*6,10,sin(elapsed*0.22)*6)
+			boss.rotation.y=spin
+			for u in units:
+				if u.kind!="core": continue
+				var a: float=u.slot*TAU/3+spin
+				u.node.position=boss.position+Vector3(cos(a)*3.2,-1.4,sin(a)*3.2)
+			if count<3 and until_impact<=0:
+				until_impact=1.4 if twisted else 2.4
+				attack(boss.position+Vector3.DOWN*1.5,true)
+			if count>=3 and boss.visible:
+				boss.hide()
+				for k in 4: g.fx.explosion(boss.position+Vector3(k-1.5,0,0)*2,Vector3.UP,["#ff2942","#fe762c","#fff489"],false)
+				g.player.add_trauma(0.8)
+			drones(3,8.0)
+			move_units(dt)
+			progress=duration*count/3.0
+			goal_point=floor_at(boss.position)
+			status_text="%d cores left    •    Dodge the bombs" % (3-count)
+		"Y":
+			goal_point=site
+			var live := units.filter(func(u): return u.kind=="target")
+			if until_spawn<=0 and live.size()<3:
+				until_spawn=0.85
+				for attempt in 6:
+					var p := site+Vector3(rng.randf_range(-5,5),rng.randf_range(1.0,3.2),-rng.randf_range(5,9))
+					if not g.phys.los(site+Vector3.UP*1.6,p,true): continue
+					var u := add_unit("target",p,1)
+					u["life"]=1.2 if twisted else 1.8
+					break
+			for u in live:
+				u.life-=dt
+				if twisted: u.node.position.x+=sin(elapsed*2.5+u.seed)*dt*2.5
+				if u.life<=0:
+					u.node.queue_free()
+					units.erase(u)
+			rival_t-=dt
+			if rival_t<=0:
+				rival_t=rng.randf_range(2.2,3.2)*(0.85 if twisted else 1.0)
+				rival+=1
+				live=units.filter(func(u): return u.kind=="target")
+				if not live.is_empty():
+					var u: Dictionary=live[rng.randi()%live.size()]
+					g.fx.tracer(dazzle.position+Vector3.UP*1.4,u.node.position,"#ff7ad9",0.05,0.2)
+					u.node.queue_free()
+					units.erase(u)
+			if rival>=DUCKS and count<DUCKS:
+				count=0
+				rival=0
+				for u in units: u.node.queue_free()
+				units.clear()
+				s.say("Dazzle|Ha! Mine. Again: first to fifteen.",3)
+			progress=duration*count/float(DUCKS)
+			status_text="You %d    •    Dazzle %d    •    First to %d" % [count,rival,DUCKS]
+	impacts(dt)
+	circle.position=goal_point+Vector3.UP*0.15
+	s.point.position=goal_point
+	s.goal.text=Ops.NAMES[mode]+"    %d%%" % mini(100,int(progress*100/duration))
+	s.hint.text=s.bearing(goal_point-me)+"    /    "+status_text+"    /    "+s.gun.to_upper()
+	last_pos=me
+	return progress>=duration and actor.alive

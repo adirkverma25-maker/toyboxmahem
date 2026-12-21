@@ -44,7 +44,7 @@ func tick(s,dt: float,use: bool,cycle: bool,key: String,swap: String) -> bool:
 			progress=0
 		else:
 			miss=0.65
-	s.heading.text="LANTERN LIBRARY   /   PRINTING PRESS"
+	s.heading.text="LANTERN LIBRARY   /   PRINTING PLATE %d OF 2"%[plate+1]
 	s.goal.text=HEAD[plate]+"    /    %02d of 18 strokes"%stroke
 	s.hint.text="%s   Change ink     /     %s   Stamp inside the gold band"%[swap,key]
 	queue_redraw()

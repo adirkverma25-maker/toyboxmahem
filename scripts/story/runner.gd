@@ -320,7 +320,7 @@ func reset_world() -> void:
 		entry=route[beat-1][2]+Vector3(0,0,2 if episode!=5 else -2)
 	if episode==2 and beat==3: entry=Vector3(-5.3,0.15,-20.5)
 	if episode==2 and beat in [4,5]: entry=J.LIBRARY+Vector3(0,0,2.5)
-	if episode==3 and beat in [2,3]: entry=SHELTER+Vector3(2,0,0)
+	if episode==3 and beat in [2,4]: entry=SHELTER+Vector3(2,0,0)
 	if episode==3 and beat>0:
 		for i in beat:
 			if route[i][0]=="rescue": world.cast[route[i][4]].position=SHELTER+Vector3(i-2,0,0)
@@ -422,7 +422,7 @@ func finish_field() -> void:
 		goal.text="Checkpoint saved"
 		hint.text="Next    /    "+Ops.NAMES[Ops.LIST[index][4][part]]
 		field_wait=1.5
-		if Ops.LIST[index][4]=="FFF":
+		if Ops.LIST[index][4]=="FF":
 			field_wait=0
 			prepare()
 	persist()
@@ -437,7 +437,7 @@ func prepare() -> void:
 	point.position=step[2]
 	if episode==2:
 		world.ship.visible=beat>=5
-		for node in world.hull: node.visible=beat>=8
+		for node in world.hull: node.visible=beat>=10
 	if kind in ["search","loot","part","stone"]:
 		var chest := world.group(step[2])
 		objective_nodes.append(chest)
@@ -895,7 +895,7 @@ func defend(dt: float,duo: bool) -> void:
 	support_time-=dt
 	if support_time<=0:
 		support_time=1.15
-		var guard: ToyRig=world.cast["dinaMite"]
+		var guard: ToyRig=world.cast["sergeantSnap" if beat<(4 if episode==3 else 6) else "dinaMite"]
 		var from := guard.position+Vector3.UP*1.38
 		var to := target.chest_pos()
 		if g.phys.los(from,to,true):
