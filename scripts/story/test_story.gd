@@ -96,7 +96,7 @@ func run(g, name: String, shots: String) -> void:
 				await capture(g,shots,"mission_%d"%index)
 				photographed=true
 			play_stage(s,active)
-			if s.field==active: break
+			if s.field==active or failures>0: break
 			continue
 		if s.waiting>0:
 			s.tick(s.waiting+0.001)

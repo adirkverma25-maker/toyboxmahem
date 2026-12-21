@@ -156,6 +156,18 @@ func model(kind: String) -> Node3D:
 	body.hide()
 	return model(kind)
 
+func descent(angle: float,t: float) -> Vector3:
+	var heading := angle+stage*t*0.64
+	var radial := Vector3(cos(heading),0,sin(heading))*5.0*(1.0-t*t)
+	return site+radial+Vector3.UP*(11.5-10.25*t)
+
+func clear_approach(angle: float) -> bool:
+	# Check against the street as it currently stands, including rebuilt walls.
+	var eye := site+Vector3.UP*1.05
+	for i in 10:
+		if not g.phys.los(eye,descent(angle,i*0.1),true): return false
+	return true
+
 func spawn(kind: String) -> void:
 	var angle := wave*2.4+stage
 	wave+=1
@@ -167,7 +179,10 @@ func spawn(kind: String) -> void:
 			pos=floor_at(site+Vector3(cos(angle),0,sin(angle))*8)
 		signal_position=pos
 	if kind=="pod":
-		pos=site+Vector3(cos(angle)*6,10,sin(angle)*6)
+		for attempt in 16:
+			if clear_approach(angle): break
+			angle+=TAU/16
+		pos=descent(angle,0)-Vector3.UP*1.5
 	if mode=="F": pos=site+Vector3(rng.randf_range(-6,6),0,-14)
 	var node := model(kind)
 	node.position=pos+Vector3.UP*1.5
@@ -358,10 +373,8 @@ func air_raid(s,dt: float) -> bool:
 		if u.kind!="pod": continue
 		if pulse<=0: u.stuck+=dt
 		var t := clampf(u.stuck/(7.5-stage*0.55),0,1)
-		var angle: float=u.seed+stage*t*0.64
-		var radial := Vector3(cos(angle),0,sin(angle))*6*(1.0-t*t)
 		var node: Node3D=u.node
-		node.position=site+radial+Vector3.UP*(11.5-10.25*t)
+		node.position=descent(u.seed,t)
 		node.rotation.y+=dt*3
 		if t>=1:
 			node.queue_free()

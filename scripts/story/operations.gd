@@ -38,7 +38,7 @@ const NAMES := {"A":"Intercept the warheads","T":"Print the atlas","F":"Fly the 
 const WOODS := [[110,95,82,104,88],[83,71,60,78,65],[58,47,35,53,43],[35,19,7,29,12],[-5,-22,-40,-15,-31],[-94,-117,-143,-127,-105]]
 const TOWN := [[-8,5],[-9,-2],[0,-1],[8,0],[14,2],[18,8],[10,16],[3,12],[-5,8],[-10,4],[-17,3],[-16,-16],[-6,-17],[0,-26],[8,-16],[19,-14],[19,-4]]
 const RUG := [[-6,1],[-2,-3],[4,0],[7,6],[1,7],[-5,6],[0,0],[6,-3]]
-const CITY := [[-10,8],[-12,-3],[-6,-10],[6,-9],[11,-1],[10,8],[4,11],[-5,9]]
+const CITY := [[-10,8],[-10,-6],[-7,-10],[7,-9],[11,-1],[10,8],[4,11],[-7,10]]
 
 static func entries(chapter: int,beat: int) -> Array:
 	var result := []
@@ -49,7 +49,7 @@ static func entries(chapter: int,beat: int) -> Array:
 
 static func location(index: int,stage: int) -> Vector3:
 	var spec: Array=LIST[index]
-	if spec[4]=="AAA": return [Vector3(-12,0,-3),Vector3(-10,0,8),Vector3(10,0,8)][stage]
+	if spec[4]=="AAA": return [Vector3(-10,0,-6),Vector3(-10,0,8),Vector3(10,0,8)][stage]
 	if spec[4]=="TTT": return J.LIBRARY+Vector3(0,0,1.8)
 	if spec[4]=="FFF": return Vector3(310,68,0)
 	var section: int=spec[5]
