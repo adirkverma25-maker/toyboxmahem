@@ -1568,7 +1568,7 @@ func _blocks(target: Actor, attacker: Actor, point: Vector3, dir: Vector3, weapo
 	return Vector3(f.x, 0, f.z).normalized().angle_to(from.normalized()) <= deg_to_rad(arc)
 
 
-## Dual Blades lunge landing: damage, then the target is stunned + glitched (see apply_damage).
+## Twin Tacks (id dualBlades) lunge landing: damage, then the target is stunned + glitched (see apply_damage).
 func lunge_hit(attacker: Actor, target: Actor, dir: Vector3) -> void:
 	_auth = local_auth
 	apply_damage(target, attacker, float(Cfg.MELEE.dualBlades.lunge.damage), false, target.chest_pos(), "lunge", dir)

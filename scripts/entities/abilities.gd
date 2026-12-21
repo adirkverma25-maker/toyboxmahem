@@ -84,7 +84,7 @@ static func try_melee(a: Actor, now: float, deps: Dictionary) -> bool:
 	return true
 
 
-## Dual Blades lunge: dash at the nearest enemy in front, grab them (damage + stun, see Combat.lunge_hit).
+## Twin Tacks (id dualBlades) lunge: dash at the nearest enemy in front, grab them (damage + stun, see Combat.lunge_hit).
 ## Returns false (nothing spent) when nobody is in reach.
 static func try_lunge(a: Actor, now: float, deps: Dictionary) -> bool:
 	if not a.alive or now < a.lunge_ready_at or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:

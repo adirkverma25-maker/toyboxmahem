@@ -402,21 +402,7 @@ const WEAPONS := {
 		"colors": {"main": "#3b3b4f", "accent": "#e0a458", "glow": "#ffcf8a", "tracer": "#ffcf8a"},
 		"botRange": [14, 60],
 	},
-	## 2.0 Beta 16.14: Twin Tacks and Yo-Yo Slinger (Light), Clockwork (Heavy).
-	"twinTacks": {
-		"id": "twinTacks", "name": "TWIN TACKS", "category": "Akimbo pistols", "slotHint": 1,
-		"blurb": "Two little pistols, one in each hand. Fast, light hits, no sights: point and hold.",
-		"damage": 17, "headMult": 1.4, "pellets": 1, "magSize": 32, "reserve": 192, "rpm": 720, "auto": true,
-		"reloadTime": 1.8, "effectiveRange": 12, "falloffEnd": 30, "minDamageMult": 0.55, "noAds": true,
-		"adsZoom": 1.0, "adsTime": 0.12, "adsMoveMult": 1.0,
-		"projectile": {"kind": "hitscan", "tracer": "dart"},
-		"spread": {"hip": 2.4, "ads": 2.4, "move": 0.8, "air": 1.4, "bloomPerShot": 0.1, "bloomMax": 2.0, "bloomDecay": 6},
-		"recoil": {"kind": "random", "pitch": 0.45, "pitchGrowth": 0, "pitchMax": 0.45, "yaw": 0.3, "yawGrowth": 0, "yawBias": 0},
-		"recoveryRate": 10, "recoveryDelay": 0.05, "adsRecoilMult": 1.0,
-		"kick": {"back": 0.05, "up": 0.03, "roll": 0.03, "shake": 0.05},
-		"colors": {"main": "#ff5d8f", "accent": "#ffd23f", "glow": "#ffe1a8", "tracer": "#ffe1a8"},
-		"botRange": [0, 16],
-	},
+	## 2.0 Beta 16.14: Yo-Yo Slinger (Light), Clockwork (Heavy).
 	"yoyo": {
 		"id": "yoyo", "name": "YO-YO SLINGER", "category": "Return thrower", "slotHint": 1,
 		"blurb": "Fling it out and it snaps back to you. 55 a hit, and it can catch the same toy going out and coming home.",
@@ -491,7 +477,6 @@ const WEAPON_SCOPES := {
 	"throwingKnives": ["iron", "dot"],
 	"roaster": ["iron", "dot"],
 	"mortar": ["iron", "dot"],
-	"twinTacks": ["iron"],
 	"yoyo": ["iron"],
 	"clockwork": ["iron", "dot", "ring"],
 }
@@ -501,13 +486,13 @@ const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
 	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
-	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot", "roaster": "dot", "mortar": "boom", "twinTacks": "circleDot", "yoyo": "dot", "clockwork": "brick",
+	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot", "roaster": "dot", "mortar": "boom", "yoyo": "dot", "clockwork": "brick",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
 	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm",
-	"pike", "slugger", "slipstream", "throwingKnives", "roaster", "mortar", "twinTacks", "yoyo", "clockwork",
+	"pike", "slugger", "slipstream", "throwingKnives", "roaster", "mortar", "yoyo", "clockwork",
 ]
 
 const MOVE := {
@@ -540,19 +525,19 @@ const MOVE := {
 const CLASSES := {
 	"light": {
 		"name": "Light", "health": 110.0, "speed": 1.1, "melee": "sword", "melees": ["sword", "knife"],
-		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives", "twinTacks", "yoyo"],
+		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives", "yoyo"],
 		"abilities": ["dash", "grapple", "rewind"],
 		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"],
 	},
 	"medium": {
-		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield", "dualBlades"],
+		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield"],
 		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper", "brickbreaker", "mortar"],
 		"abilities": ["shield", "cloak", "vortex", "burst"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"],
 	},
 	## 2.0: the big, slow wrecker
 	"heavy": {
-		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe"],
+		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe", "dualBlades"],
 		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger", "roaster", "clockwork"],
 		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"],
@@ -710,7 +695,7 @@ const MELEE := {
 	## 2.0 Beta 16.13, Mediums: fast two-blade slashes (40, 0.4 s, 3.4 m). Hold aim for `lunge.charge` s and release:
 	## you dash at the nearest enemy in front (within `range`, `arc` deg), grab them for `damage`, and they're stunned and
 	## glitched for `stun` s. `cooldown` between lunges.
-	"dualBlades": {"id": "dualBlades", "name": "Dual Blades", "damage": 40.0, "range": 3.4, "arcDeg": 80.0, "swing": 0.4, "knockback": 3.0, "color": "#9ad1ff",
+	"dualBlades": {"id": "dualBlades", "name": "Twin Tacks", "damage": 40.0, "range": 3.4, "arcDeg": 80.0, "swing": 0.4, "knockback": 3.0, "color": "#9ad1ff",
 		"lunge": {"damage": 20.0, "range": 7.0, "charge": 0.35, "arc": 40.0, "stop": 1.2, "speed": 28.0, "stun": 1.0, "cooldown": 6.0}},
 }
 
