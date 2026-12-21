@@ -12,7 +12,7 @@ static func key(id: String) -> String:
 	return KEY if id == "" else KEY + ":" + id
 
 static func fresh() -> Dictionary:
-	return {"chapter":0,"checkpoint":0,"cleared":[],"guns":[],"active":"knife","jobs":[],"credits":0,"operations":{},"seconds":0.0,"to_scroll":0.0,"rank":0,"skill":0,"flags":{},"layout":3}
+	return {"chapter":0,"checkpoint":0,"cleared":[],"guns":[],"active":"knife","jobs":[],"credits":0,"operations":{},"seconds":0.0,"to_scroll":0.0,"rank":0,"skill":0,"flags":{},"layout":4,"abilities":[],"ability":"","companion":""}
 
 static func read() -> Dictionary:
 	var stored = Store.get_json(key(Accounts.current().id))
@@ -26,6 +26,10 @@ static func read() -> Dictionary:
 			result.checkpoint=int(moved.get(int(result.checkpoint),int(result.checkpoint)))
 			if layout==2: result.operations={}  # 16.17 numbered its missions differently
 			result.layout=3
+		if int(result.layout)<4:
+			# 16.20 rebuilt chapters 2-4 as journeys (new beats): start those chapters again from the top.
+			if int(result.chapter) in [2,3,4]: result.checkpoint=0
+			result.layout=4
 		for field in ["cleared","jobs"]:
 			result[field] = result[field].map(func(v): return int(v))
 	return result

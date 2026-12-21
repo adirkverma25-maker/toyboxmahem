@@ -7,7 +7,7 @@ const J = preload("res://scripts/story/journey.gd")
 
 ## Who is speaking -> their toy in world.cast (talk-scene camera). Anyone else (Radio, Villager) gets a shot of you.
 const SPEAKERS := {"Panic":"princessPanic","Snap":"sergeantSnap","Gus":"gearboxGus","Bolt":"boltBuddy","Dazzle":"duchessDazzle",
-	"Dina-Mite":"dinaMite","Vendor":"captainClick","Bookseller":"boltBuddy","Medic":"sparky","Nina":"nitroNina","Tim":"turboTim"}
+	"Dina-Mite":"dinaMite","Vendor":"captainClick","Bookseller":"boltBuddy","Medic":"sparky","Sparky":"sparky","Captain Click":"captainClick","Nina":"nitroNina","Tim":"turboTim"}
 
 ## Played when a chapter starts (once a session; not again after a restart).
 const INTRO := {
@@ -22,31 +22,54 @@ const INTRO := {
 
 ## Played when the beat starts (before any enemies move).
 const BEFORE := {
-	"3:2":["Dina-Mite|Pods! Three of them, right on the rug!","Snap|Raiders in front. When the shells crack, the real ones come out behind them.","Dina-Mite|Then we crack them first."],
+	"2:1":["Villager|Look! In the sky!","Snap|Shells! Coming down right on the square!","Snap|Get the villagers into the inn. We hold the square!"],
+	"2:7":["You|The shell’s cracking wider…","You|Something big is climbing out of it!"],
+	"3:1":["Dina-Mite|Pods! Three of them, right on the rug!","Snap|Raiders in front. When the shells crack, the real ones come out behind them.","Dina-Mite|Then we crack them first."],
+	"3:4":["You|It’s so dark under here.","You|The bookseller said they answer a whistle. Here goes."],
+	"3:5":["Child|That’s it! The thing by the slats! It woke up when we giggled!"],
+	"3:9":["You|The blocks are moving. Something lives in this chest!"],
+	"3:13":["Dina-Mite|Pods in the sky! Every one is heading for a lamp!","Dina-Mite|Put the lamps out before they land!"],
+	"3:14":["Dina-Mite|Here they come anyway! On my count!"],
 	"4:1":["Dazzle|I can hear you! Listen: it only opens its shell after it strikes.","Panic|What does?","Dazzle|The Warden. Don’t be where it lands!"],
+	"4:4":["Radio|Dazzle here. The storm rolls in every few seconds. When it does, get under a rock!"],
+	"4:9":["You|The drawbridge is chained up. Two anchors on the gate towers."],
+	"4:14":["Dazzle|Here they come! From every side!","Snap|Hold the camp! Nobody touches the keystone!"],
 	"6:3":["Nina|Well, well. The bathtub crew.","Tim|We had a nice thing going. You took our prisoner, our keystone and our ship.","Nina|Tim, sight down the street. I’ll cover the square."],
 	"7:6":["Dina-Mite|Pods! Coming straight down on the shrine!","Snap|Hold the terrace. Nobody touches that beacon."],
 }
 
 ## Played when a beat is done (in place of its one line in journey.gd).
 const TALKS := {
+	"2:0":["Snap|Look at them. The whole south road, sleeping in a village square.","Villager|Those weren’t rocks that fell. We watched the shells split open.","Snap|Alien troops came out. Not hatchlings. Soldiers.","Panic|We met a few in the woods. They don’t miss twice."],
+	"2:1":["Snap|That’s the lot. Everybody all right?","Villager|Thanks to you. Thanks to all of you.","Snap|Gus will want to hear about this. He’s on the mill path."],
+	"2:2":["Gus|Gearbox Gus. Millwright. You’re the one who walked out of the woods with a knife?","You|It was mostly running.","Gus|Smart. Listen. They raided the mill and took our blueprints, the plans for the whole valley.","Gus|But Dazzle came through here first. She hid a copy in a book you can’t read in daylight.","Panic|That’s her. She always hid things in books.","Gus|Bolt at the library will know which one. Go on up."],
+	"2:3":["Bolt|Shh. Mind the lanterns, they’re older than the valley.","Bolt|Dazzle sat right there and asked me how to remember a place that might not exist tomorrow.","Bolt|So I told her about the Truth Scroll. It remembers the shape of a place. Your city. Their ship. Even their prison.","Bolt|I can print one. I need two things I don’t have.","Bolt|Star ink, from inside a fresh shell. One came down in the meadow east of here.","Bolt|And the archive seal. Old Fennick buried it in Hollow Quarry, west of the village, when the first shells fell.","Panic|A crater and a quarry. Easy.","Bolt|Rest first. Talk to people. Spend your brass with Gus, and take a friend. Nobody goes out there alone."],
+	"2:5":["You|There it is. Split open like an egg.","You|The ink’s pooling in the cracks. Three good spots."],
+	"2:6":["You|Three jars of star ink. It’s warm.","You|And the shell’s still humming."],
+	"2:8":["Bolt|Star ink! Oh, it’s wriggling. Lovely.","Bolt|Now the seal. Have a breather first. You’ve earned it."],
+	"2:10":["You|The pit. Fennick said the ground would tell me.","Radio|Gus here. There’s an old detector in your pack. It hums near brass. Follow the hum."],
+	"2:12":["Bolt|Fennick’s own seal. I haven’t seen it since I was an apprentice.","Bolt|Come up to the library when you’re ready. We bind the Scroll tonight."],
+	"2:14":["Bolt|Hold it up to the light. There. The ink knows where it is.","Panic|It’s drawing the river. And something lying in it.","Bolt|A hull in the reeds. That wreck wasn’t on the map before.","Gus|And something else on the map. Coming down the valley. Lots of them.","Gus|They’re coming for the village tonight."],
+	"2:15":["Gus|Motors on. Mast up. Sail… mostly on.","Panic|It’s beautiful. It’s terrible. It’s beautiful.","Snap|The Bedroom is taking refugees. The next wave is heading straight for them."],
+	"2:16":["Gus|Bring her back in one piece. Or two pieces. I can fix two.","Bolt|Take the Scroll. It wants to see where it’s going.","Panic|Cast off!"],
+	"3:0":["Dina-Mite|So you’re the flying bathtub.","Panic|Skiff.","Dina-Mite|Whatever. The pods are landing on the market twice an hour now.","Dina-Mite|If you can hold the rug, I can get everyone under cover."],
+	"3:1":["Snap|Raiders down.","Dina-Mite|The fruit stall! Captain Click’s still out there!"],
+	"3:2":["Captain Click|You came for me! I’ll never complain about prices again.","Bookseller|My children! They ran under the bed when the pods came. All three!","Dina-Mite|Everyone take a breath. Talk to people, gear up. Then we go and get them."],
+	"3:6":["Bookseller|My babies! You’re filthy! I’m so happy!","Child|We saw a monster! It had a gun! It was SO cool!","Dina-Mite|Next the toy chest. The Scroll says the tunnel starts at the bottom of it."],
+	"3:8":["You|The latch is stiff… there!","You|Uh oh. Something heard that."],
+	"3:11":["Dina-Mite|The tunnel’s open? Then there’s one thing left before you go.","Dina-Mite|The lamps. Every lamp in the market is a landing light. Tell me when you’re ready."],
+	"3:13":["Dina-Mite|Lights out. Rug’s dark.","Snap|Dark means they’re blind. And angry."],
+	"3:14":["Dina-Mite|That’s the vanguard broken.","Panic|Dazzle’s signal is right under us. The tunnel.","Dina-Mite|I’ll hold the market. Go and bring her back."],
+	"4:2":["Dazzle|Panic? Is that really you?","Panic|Who else would crawl through a sandpit for you?","Dazzle|Nobody. That’s the problem. I thought I’d never see you again.","Dazzle|Everyone they took is here, in the cages. We’ve made a sort of camp.","Dazzle|The pilots took the keystone somewhere. We need their scout ship’s nav core to find it."],
+	"4:7":["Dazzle|The core! Let me see… it shows the old sandcastle.","Dazzle|That’s where they took the keystone. Of course it is. They love a view."],
+	"4:12":["Dazzle|You got it! Now everything down here knows we’ve got it.","Dazzle|Rest. Talk to people. Then we hold the camp and run."],
+	"4:14":["Dazzle|That’s the last of them…","Dazzle|…no. The ground’s shaking. The whole nest is coming down!"],
+	"4:15":["Snap|Radio check. Is everybody there?","Panic|Everybody. Even Dazzle.","Snap|Everybody together. Nobody walks back alone."],
 	"1:6":["You|Panic! You’re in one piece!","Panic|Mostly. I went through the windshield. Snap pulled me out of a bush.","Panic|You came through the woods on your own? With a knife?","You|And two blasters I found on the way. Those things are everywhere.","Panic|Then we stick together from now on. Snap saw what happened to the convoy."],
 	"1:7":["Snap|Sergeant Snap, toy guard. What’s left of it.","Snap|A pod opened on the table. Something dragged a girl inside. She dropped this.","Panic|That’s Dazzle’s crown. My sister’s crown.","Snap|Then she was alive when they took her. Pods don’t carry the broken ones.","You|Where do the pods go?","Snap|Down. Always down. Raise the gate and we’ll talk on the move."],
 	"1:8":["Panic|Dazzle sent a distress call before they took her. It came from the Sandpit.","Snap|The Sandpit’s half a room away and full of things that bite.","Panic|Then we’d better start walking. Help me get her back."],
 	"1:9":["Panic|This is her handwriting! She marked the library in Brookhollow.","Snap|Brookhollow took in half the south road last night. If anyone’s seen a pod, they have."],
 	"1:10":["Panic|See that light? That’s home for now.","Snap|Keep your blaster out until we’re through the gate."],
-	"2:0":["Snap|Look at them. The whole south road, sleeping in a village square.","Villager|Those weren’t rocks that fell. We watched the shells split open.","Snap|Alien troops came out. Not hatchlings. Soldiers.","Panic|We met a few in the woods. They don’t miss twice."],
-	"2:1":["Gus|Gearbox Gus. Millwright. You’re the one who walked out of the woods with a knife?","You|It was mostly running.","Gus|Smart. Listen. They raided the mill and took our blueprints, the plans for the whole valley.","Gus|But Dazzle came through here first. She hid a copy in a book you can’t read in daylight.","Panic|That’s her. She always hid things in books.","Gus|Bolt at the library will know which one. First, help me get the village back on its feet."],
-	"2:3":["Bolt|Shh. Mind the lanterns, they’re older than the valley.","Bolt|Dazzle sat right there and asked me how to remember a place that might not exist tomorrow.","Bolt|So I told her about the Truth Scroll. It remembers the shape of a place.","Bolt|Your city. Their ship. Even the prison where they keep the ones they take."],
-	"2:4":["Bolt|Hold it up to the light. There. The ink knows where it is.","Panic|It’s drawing the river. And something lying in it.","Bolt|Turn it towards the water. That wreck wasn’t on the map before."],
-	"2:9":["Gus|Motors on. Mast up. Sail… mostly on.","Panic|It’s beautiful. It’s terrible. It’s beautiful.","Snap|The Bedroom is taking refugees. The next wave is heading straight for them."],
-	"2:10":["Gus|Bring her back in one piece. Or two pieces. I can fix two.","Bolt|Take the Scroll. It wants to see where it’s going.","Panic|Cast off!"],
-	"3:0":["Dina-Mite|So you’re the flying bathtub.","Panic|Skiff.","Dina-Mite|Whatever. The pods are landing on the market twice an hour now.","Dina-Mite|If you can hold the rug, I can get everyone under the bed."],
-	"3:4":["Dina-Mite|The market guard is six toys and a slingshot.","Snap|Seven. I count.","Dina-Mite|Then we hold the rug together. When the shells open, aim for the heads.","Dina-Mite|On my count. Three, two… now!"],
-	"3:6":["Dina-Mite|The Scroll shows a tunnel under the toy chest. Straight down to the Sandpit.","Panic|Dazzle’s signal is right under us.","Dina-Mite|I’ll hold the market. Go and bring her back."],
-	"4:2":["Dazzle|Panic? Is that really you?","Panic|Who else would crawl through a sandpit for you?","Dazzle|Nobody. That’s the problem. I thought I’d never see you again.","Dazzle|The pilots are still out there. Nina and Tim. They fly the pods."],
-	"4:3":["Dazzle|The keystone. They pulled it out of the city to bring the buildings down.","Dazzle|Set it against the Scroll. Only the right pieces will glow."],
-	"4:4":["Snap|Radio check. Is everybody there?","Panic|Everybody. Even Dazzle.","Snap|Everybody together. Nobody walks back alone."],
 	"5:3":["Dina-Mite|Survey tools. And a logbook.","Dazzle|Look, they log every landing. Nina and Tim flew those pods.","Snap|Then they know exactly where we are. They’re circling back."],
 	"5:5":["Snap|Is that… they saved the fire station!","Panic|We’re home. We’re actually home."],
 	"6:0":["Gus|One building standing. The fire station. That’s our toolbox now.","Gus|Use the Scroll to match each foundation. It remembers what stood there.","Panic|I remember too. The bakery. The hotel with the blue canopy."],
@@ -60,7 +83,6 @@ const TALKS := {
 ## Friends who walk with you (and shoot) from this beat on, outside patrols.
 static func party(ep: int, beat: int) -> Array:
 	if ep==1 and beat>=9: return ["princessPanic","sergeantSnap"]
-	if ep==4 and beat>=3: return ["duchessDazzle"]
 	return []
 
 const INN := Vector3(-9.8,0,-9.4)
@@ -80,30 +102,13 @@ static func extras(ep: int, beat: int) -> Array:
 			["patrol","Lead Panic and Snap through the dark woods",W.trail(-60),"Snap|That’s the worst of it. The map should be just ahead.",{"first":true,"with":["princessPanic","sergeantSnap"],
 				"ambush":[[0.3,["stalker","stalker","hatchling","hatchling"]],[0.72,["trooper","trooper","spitter"]]],
 				"lines":[[0.04,"Panic|It’s so dark under the trees."],[0.16,"Snap|Stay in the middle of the path. Watch the ferns."],[0.5,"Panic|Do you hear that? Clicking."],[0.9,"Snap|Good. Keep it moving."]]}]]
-		"2:2": return [["camp","Supper at the inn",INN,"Gus|Right. Sleep’s for later. Let’s go and get those materials.",{"rest":"Get back to work","chats":{
-				"gearboxGus":["Gus|Eat. You look like a toy that walked through a forest.","You|I did.","Gus|That mill’s turned for sixty years. One shell and the wheel stops. Makes you think.","Gus|What it makes me think is: build a better wheel."],
-				"sergeantSnap":["Snap|I count the doors in every room I sleep in. This inn has four.","You|Is that good?","Snap|Four ways in. Four ways out. Depends who’s using them."],
-				"princessPanic":["Panic|Dazzle hid a book here. Of course she did. She used to hide my diary in the cookbook.","Panic|I never found it. Mum did.","Panic|…I miss being annoyed at her."]}}]]
-		"2:5": return [["camp","Tea at the inn after the raid",INN,"Panic|The Scroll’s glowing. Let’s see what it found.",{"chats":{
-				"gearboxGus":["Gus|Not one of them got past the pump. Not one.","Gus|My grandad built those pads for fireworks. Never thought they’d hold turrets."],
-				"boltBuddy":["Bolt|I don’t usually leave the library. But the library was very loud tonight.","Bolt|The Scroll kept drawing the same shape while you fought. A long hull, lying in the river."],
-				"princessPanic":["Panic|You were amazing out there.","You|The turrets did most of it.","Panic|The turrets didn’t run back for the old lady with the teapot."],
-				"sergeantSnap":["Snap|Leeches go for power. Pumps, wheels, generators. Remember that.","Snap|Troopers go for you. Remember that too."]}}]]
-		"2:7": return [["patrol","Walk the brook with Snap",J.valley(Vector3(-3,0,-21)),"Snap|Footbridge is clear. Grab that mast.",{"with":["sergeantSnap"],
-				"ambush":[[0.3,["hatchling","hatchling","stalker","stalker"]],[0.7,["trooper","spitter","trooper"]]],
-				"lines":[[0.04,"Snap|Gus says the brook runs uphill now. I say we don’t drink it."],[0.5,"Snap|Tracks. Lots of them. They came up out of the water."],[0.92,"Snap|There’s the footbridge."]]}]]
-		"3:4": return [["swarm","Stop the brute climbing off the desk",Vector3(3,0,-4),"Dina-Mite|That big one nearly took the stall with it.",
-			{"kinds":["brute","hatchling","hatchling","hatchling"],"before":["Dina-Mite|Something big just came off the desk. Big big.","Dina-Mite|Its front is all armour. Get round the back, or hit it while it gets its breath back after a charge!"]}]]
-		"3:6": return [["camp","Catch your breath under the bed",Vector3(-9,0,9.8),"Dina-Mite|Tunnel’s under the toy chest. Go and get your sister.",{"chats":{
-				"dinaMite":["Dina-Mite|Two waves. Two! And the market’s still standing.","Dina-Mite|I used to blow things up for fun. Block towers, bridges. Now I blow up aliens.","You|Is it better?","Dina-Mite|The pay’s worse. The applause is better."],
-				"sergeantSnap":["Snap|You saw how they did it? Raiders in front, the real ones behind.","Snap|They use our own toys as a shield. Pick your targets."],
-				"captainClick":["Vendor|You came back for my children. I won’t forget that.","Vendor|Here. An apple. It’s plastic, but it’s the thought that counts."],
-				"boltBuddy":["Bookseller|The children are asleep behind the dictionaries. Safest place in the market.","Bookseller|Nobody ever looks in a dictionary."]}}]]
-		"4:1": return [["swarm","Fight off the dune stalkers",W.dune(0,8),"Radio|They burrow! Keep moving and watch the sand!",{"first":true,"kinds":["stalker","stalker","stalker","spitter"],
-			"before":["Radio|Panic here. Something’s under the sand right where you’re standing.","You|Under the—"]}]]
-		"4:3": return [["camp","Rest with Dazzle by the cage",W.dune(-5,-8),"Dazzle|Right. Let’s go and steal their keystone.",{"chats":{
-				"duchessDazzle":["Dazzle|Thirty-one days. I scratched them on the bars.","You|What did they want with you?","Dazzle|My crown. The radio inside it. They used it to listen to the city.","Dazzle|Every call, every plan the guard made. They heard it all.","Dazzle|So I sang into it. Every night. Very badly.","Panic|That was you? We thought the radio was broken!"],
-				"princessPanic":["Panic|She’s thinner. And meaner.","Panic|I’m so happy I could cry. I won’t. But I could."]}}]]
+
+
+
+
+
+
+
 		"5:1": return [["patrol","Lead the convoy through the hollow",W.trail(-96),"Snap|That’s the hollow behind us. Keep moving.",{"first":true,
 				"ambush":[[0.25,["stalker","stalker","stalker"]],[0.6,["trooper","trooper","hatchling","hatchling"]],[0.85,["brute"]]],
 				"lines":[[0.04,"Dazzle|I know these woods. I was carried through them."],[0.45,"Dina-Mite|Contact left! No, right! Everywhere!"],[0.8,"Snap|Big one on the path. Spread out!"]]}]]

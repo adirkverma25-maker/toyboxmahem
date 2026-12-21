@@ -277,15 +277,24 @@ var next_burn := 0.0
 ## The shells carry more than hatchlings. Kinds: stalker (fast, leaps), spitter (lobs acid from range),
 ## trooper (soldier: strafes and fires plasma bursts; the head takes double), brute (armoured front, charges).
 ## Hatchlings from spawn() have no "kind" key and keep their old code; spawn_mix makes kind "hatchling".
-const HP := {"stalker":75.0,"spitter":110.0,"trooper":150.0,"brute":650.0,"hatchling":30.0}
+const HP := {"stalker":75.0,"spitter":110.0,"trooper":150.0,"brute":650.0,"hatchling":30.0,"anchor":90.0}
 ## [height of the hit sphere's centre, radius] per part; part 1 is the head (double damage)
-const BOXES := {"stalker":[[0.62,0.62]],"spitter":[[0.95,0.8]],"trooper":[[1.15,0.5],[1.86,0.27]],"brute":[[1.45,1.2],[2.55,0.4]],"hatchling":[[0.38,0.6]]}
+const BOXES := {"stalker":[[0.62,0.62]],"spitter":[[0.95,0.8]],"trooper":[[1.15,0.5],[1.86,0.27]],"brute":[[1.45,1.2],[2.55,0.4]],"hatchling":[[0.38,0.6]],"anchor":[[0.0,0.6]]}
 const ALIEN := "#2c2740"
 ## Ground under a point (set by the runner per chapter) and whether to stand on what's there
 ## (floors, bridges: maps with buildings) rather than on the terrain function alone.
 var height_fn := Callable()
 var structures := false
 var shots := []
+## aliens popped (the runner pays brass for them)
+var kills := 0
+
+## One unit exactly at p (no spawn search, no puff): the drawbridge's chain anchors.
+func place(kind: String, p: Vector3) -> void:
+	var node: Node3D = alien_model(kind)
+	node.position = p
+	units.append({"root":node,"kind":kind,"hp":HP[kind],"max":HP[kind],"cd":9999.0,"state":"move","t":0.0,"i":units.size(),
+		"seed":0.0,"dir":Vector3.ZERO,"hit":false,"burst":0,"lane":null,"legs":[]})
 
 func floor_y(p: Vector3) -> float:
 	var y: float = height_fn.call(p.x,p.z) if height_fn.is_valid() else p.y
@@ -322,6 +331,11 @@ func alien_model(kind: String) -> Node3D:
 	match kind:
 		"hatchling":
 			return spider(node)
+		"anchor":
+			# an iron ring bolted to the tower, the bridge chain running from it
+			w.mesh(Geo.torus(0.42,0.11,8,18),Mats.metal("#4a4550",0.5),Vector3.ZERO,node)
+			w.mesh(Geo.sphere(0.2,10,7),Mats.glow("#ff2642",2.2),Vector3.ZERO,node)
+			for k in 4: w.mesh(Geo.torus(0.13,0.04,5,10),Mats.metal("#6a6470",0.4),Vector3(0,-0.45-k*0.22,-0.12-k*0.12),node).rotation.y=k*PI/2
 		"stalker":
 			var body: Node3D = w.group(Vector3.UP*0.62,node)
 			w.mesh(Geo.sphere(0.34,12,8),shell,Vector3.ZERO,body).scale=Vector3(0.8,0.7,1.7)
@@ -426,6 +440,7 @@ func alien_hurt(u: Dictionary, damage: float, quiet: bool) -> void:
 	if not quiet: g.hud.hit("kill" if u.hp<=0 else "hit")
 	g.fx.hit_spark(u.root.position+Vector3.UP*BOXES[u.kind][0][0],"#9dff3a" if u.kind=="spitter" else "#ff8241",false,false)
 	if u.hp > 0: return
+	if u.kind!="anchor": kills+=1
 	var p: Vector3 = u.root.position+Vector3.UP*BOXES[u.kind][0][0]
 	g.fx.explosion(p,Vector3.UP,["#7647ad","#ff2642","#ffd27a"],u.kind=="brute")
 	g.audio.punch(true,p)
@@ -454,7 +469,7 @@ func stride(u: Dictionary, wish: Vector3, dt: float) -> void:
 				return
 
 func alien(u: Dictionary, dt: float, a: Actor) -> void:
-	if not units.has(u): return
+	if not units.has(u) or u.kind=="anchor": return
 	var node: Node3D = u.root
 	var me := a.pos
 	var d: Vector3 = me-node.position

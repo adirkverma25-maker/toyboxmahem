@@ -1,6 +1,7 @@
 extends RefCounted
 const W = preload("res://scripts/story/world.gd")
 const Lantern = preload("res://scripts/world/arena_lantern.gd")
+const Jn = preload("res://scripts/story/journeys.gd")
 const BOOK := [
 	{"TITLE":"Thirty seconds","COINS":25,"map":"toycity","hour":18.8,"weather":"stormy","badge":"three_knocks"},
 	{"TITLE":"Into the pile","COINS":75,"map":"valley","hour":9.5,"weather":"sunny","badge":"cheap_seats"},
@@ -49,31 +50,61 @@ static func route(i: int) -> Array:
 			["gate","Raise the gate",W.trail(2),"Panic|My sister, Duchess Dazzle. She sent a distress call from the Sandpit. Help me get her back."],
 			["search","Recover the torn map",W.trail(-93),"Panic|The library is marked in her handwriting."],
 			["exit","Enter Brookhollow",W.trail(-149),"Panic|See that light? That’s home for now."]]
+		# Chapters 2-4 are journeys (journeys.gd): an event in town, downtime, an excursion, downtime, a second
+		# excursion, downtime, and a last event in town. Missions in operations.gd still run before their beat.
 		2: return [
 			["talk","Meet the evacuees by the well",Vector3(-5.7,0,1.4),"Snap|Those weren’t rocks. The meteor shells split on impact. Alien troops came out."],
-			["talk","Hear the millwright’s account",Vector3(-10,0,-3),"Gus|They took our blueprints. Dazzle hid a copy in a book you can’t read in daylight."],
-			["jobs","Recover four materials in any order",SHOP,"Gus|Take the four parts to the library. I’ll keep the shop open."],
-			["talk","Enter the Lantern Library",LIBRARY+Vector3(0,0,1.6),"Bolt|A Truth Scroll remembers the shape of a place. Your city. Their ship. Even the prison."],
-			["scroll","Buy the binding and craft the Truth Scroll",LIBRARY,"Bolt|There. Turn it towards the water. That wreck wasn’t on the map before."],
-			["search","Follow the wreck coordinates",valley(FERRY+Vector3(-2,0,-5)),"Panic|A river skiff! It’s missing two engines, the mast and a sail."],
-			["part","Recover the port motor",valley(Vector3(22,0,20)),"Gus|Spin it backwards once. Now it’ll start. The villagers found the other one."],
-			["part","Collect a mast from the footbridge",valley(Vector3(4,0,-26)),"Snap|The bridge survived. The flagpole didn’t."],
-			["part","Collect a canvas sail",Vector3(-5,0,7),"Panic|You can still see the old market sign on the back."],
+			["swarm","Drive the shell troops out of the square",valley(Vector3(-2,0,8)),"Snap|That’s the lot. Gus will want to hear about this.",{"kinds":["hatchling","hatchling","hatchling","stalker","stalker","trooper"]}],
+			["talk","Hear the millwright’s account",Vector3(-10,0,-3),"Gus|Bolt at the library will know which book. Go and see him."],
+			["talk","Enter the Lantern Library",LIBRARY+Vector3(0,0,1.6),"Bolt|Star ink and the archive seal. Bring me both."],
+			["hub","Downtime in Brookhollow",valley(Vector3(19,0,-4)),"",{"stage":1,"site":0,"sign":"EAST ROAD  ·  CRATER","to":Jn.arrive(2,0),"travel":"The east road|An hour out of Brookhollow, where the shell came down."}],
+			["patrol","Cross the scorched meadow",Jn.at(2,0,0,9),"You|There it is. Split open like an egg.",{"arrive":true,"ambush":[[0.3,["stalker","stalker","hatchling"]],[0.7,["trooper","spitter"]]],"lines":[[0.1,"You|The grass is still warm."],[0.55,"You|Clicking in the smoke. Here they come."]]}],
+			["siphon","Draw star ink from the shell",Jn.at(2,0,0,-8),"You|Three jars. Now something’s climbing out.",{"vents":[Jn.at(2,0,-5,-6),Jn.at(2,0,5,-11),Jn.at(2,0,0,-1.5)],"waves":[["spitter","hatchling","hatchling"],["stalker","stalker","spitter"],["trooper","trooper"]]}],
+			["swarm","Bring down the shell’s guard",Jn.at(2,0,0,-3),"You|That was its guard. Let’s get this ink home.",{"kinds":["brute","spitter"],"ring":7.0}],
+			["return","Carry the ink back to Brookhollow",Jn.arrive(2,0)+Vector3(3.8,0,0.8),"Bolt|Star ink! It’s wriggling. Lovely. Now the seal.",{"to":valley(Vector3(17,0,-3)),"brass":45,"flag":"ink","travel":"Brookhollow|Home before the ink stops wriggling."}],
+			["hub","Downtime in Brookhollow",valley(Vector3(-17,0,3)),"",{"stage":2,"site":1,"sign":"WEST ROAD  ·  HOLLOW QUARRY","to":Jn.arrive(2,1),"travel":"The west road|Hollow Quarry. Old Fennick dug here for forty years."}],
+			["patrol","Go down the quarry road",Jn.at(2,1,0,11),"Radio|Gus here. Use the old detector in your pack. It hums near brass.",{"arrive":true,"ambush":[[0.35,["trooper","stalker","stalker"]],[0.8,["spitter","hatchling","hatchling"]]],"lines":[[0.1,"You|Terraces all the way down."],[0.6,"You|Movement on the ledges!"]]}],
+			["detect","Find the archivist’s buried seal",Jn.at(2,1,0,-4),"You|Fennick’s seal. It’s warm, like somebody just let go of it.",{"spots":[Jn.at(2,1,-7,-3),Jn.at(2,1,11,-10),Jn.at(2,1,0,-15.6)],
+				"waves":[["hatchling","hatchling","stalker"],["trooper","trooper","stalker"],["brute","trooper"]],
+				"finds":["You|A lantern. Fennick’s? The paper’s still folded inside.","You|A letter: “Dig where the ground hums loudest. — F.” Thanks, Fennick.","You|The archive seal! And… something big heard me dig it up."]}],
+			["return","Bring the seal home",Jn.arrive(2,1)+Vector3(3.8,0,0.8),"Bolt|Fennick’s own seal. Come to the library when you’re ready. We bind tonight.",{"to":valley(Vector3(-15,0,3)),"brass":45,"flag":"seal","travel":"Brookhollow|The seal is warm in your pocket all the way home."}],
+			["hub","Downtime in Brookhollow",LIBRARY+Vector3(0,0,1.6),"",{"stage":3,"leave":"Bind the Scroll with Bolt"}],
+			["scroll","Bind the Truth Scroll",LIBRARY,"Bolt|There. Turn it towards the water. That wreck wasn’t on the map before."],
 			["build","Assemble the skiff",valley(FERRY+Vector3(-3,0,0)),"Snap|The Bedroom is taking refugees. The next wave is heading straight for them."],
 			["sail","Set sail for the Bedroom",valley(FERRY+Vector3(-3,0,3)),"Panic|Cast off!"]]
 		3: return [
-			["talk","Warn the market watch",Vector3(1,0,4),"Dina-Mite|If you can hold the rug, I can get everyone under the bed."],
-			["rescue","Guide the fruit seller to cover",STALLS[0]+Vector3(0,0,2),"Vendor|My children are by the books. Please hurry!","captainClick"],
-			["battle","Stop the first boarding party",Vector3(1,0,1),"Snap|Their second wave is climbing the desk.",4],
-			["rescue","Evacuate the bookseller",STALLS[1]+Vector3(0,0,2),"Bookseller|I’ve got the children. The medic’s kit is gone, though.","boltBuddy"],
-			["talk","Mobilize the market guard",Vector3(-3,0,5),"Dina-Mite|On my count. Three, two… now!"],
+			["talk","Warn the market watch",Vector3(1,0,4),"Dina-Mite|If you can hold the rug, I can get everyone under cover."],
+			["battle","Stop the first boarding party",Vector3(1,0,1),"Snap|Raiders down. The fruit stall!",4],
+			["rescue","Get the fruit seller to cover",STALLS[0]+Vector3(0,0,2),"Captain Click|You came for me!","captainClick"],
+			["hub","Downtime in the market",Vector3(-9,0,9.5),"",{"stage":1,"site":0,"sign":"UNDER THE BED","to":Jn.arrive(3,0),"travel":"Under the bed|Nobody has swept here since the toys were new."}],
+			["whistle","Find the bookseller’s three children",Jn.at(3,0,0,-8),"You|All three. Dusty, but fine.",{"arrive":true,"spots":[Jn.at(3,0,-16,-12),Jn.at(3,0,14,-17),Jn.at(3,0,2,-26)],"waves":[["stalker","stalker"],["hatchling","hatchling","hatchling","spitter"],["trooper","stalker","stalker"]]}],
+			["swarm","Break out past the nest by the slats",Jn.at(3,0,0,6),"You|Come on, you three. Home.",{"kinds":["spitter","spitter","stalker","hatchling","hatchling","hatchling"]}],
+			["return","Take the children home",Jn.arrive(3,0)+Vector3(3.8,0,0.8),"Bookseller|My babies! You’re filthy! I’m so happy!",{"to":Vector3(-7,0,7),"kids":Vector3(-10,0,6),"brass":45,"flag":"kids","travel":"The market|Three small, dusty, very proud children."}],
+			["hub","Downtime in the market",Vector3(9,0,9),"",{"stage":2,"site":1,"sign":"TOY CHEST","to":Jn.arrive(3,1),"travel":"The toy chest|The lid’s propped open with a ruler. The ruler is holding. For now."}],
+			["search","Climb the block tower to the latch",Jn.at(3,1,-9,-13.4,7.0),"You|The latch is stiff… there! Uh oh. Something heard that.",{"arrive":true}],
+			["swarm","Fight off what lives in the chest",Jn.at(3,1,3,-10),"You|That’s what lived in here. Now the hatch.",{"kinds":["brute","trooper","trooper","hatchling","hatchling"],"ring":4.5}],
+			["search","Open the tunnel hatch",Jn.at(3,1,8,-10),"You|Sand is blowing up from below. That’s the way to the Sandpit."],
+			["return","Back to the market",Jn.arrive(3,1)+Vector3(3.8,0,0.8),"Dina-Mite|The tunnel’s open? Then there’s one thing left: the lamps.",{"to":Vector3(7,0,7),"brass":45,"flag":"hatch","travel":"The market|The hatch is open. Somewhere below it, sand."}],
+			["hub","Downtime in the market",Vector3(1,0,4),"",{"stage":3,"leave":"Tell Dina-Mite you’re ready"}],
+			["lamps","Put out the landing lights",Vector3(0,0,0),"Dina-Mite|Lights out. Rug’s dark.",{"lamps":[Vector3(-6,0,-1),Vector3(6,0,-3),Vector3(7,0,6),Vector3(-5,0,5)],"time":36.0}],
 			["battle","Break the alien vanguard",Vector3(1,0,1),"Dina-Mite|The Scroll shows a tunnel to the Sandpit under the toy chest.",7],
-			["exit","Enter the Sandpit tunnel",Vector3(9,0,9),"Panic|Dazzle’s signal is right under us."]]
+			["exit","Take the tunnel to the Sandpit",Vector3(9,0,9),"Panic|Dazzle’s signal is right under us."]]
 		4: return [
 			["search","Read the tracks in the dunes",W.dune(0,12),"Dazzle|I can hear you! It only opens its shell after it strikes."],
 			["warden","Defeat the burrowing Warden",W.dune(0,0),"Dazzle|The blue latch. Turn it twice."],
 			["free","Release Duchess Dazzle",W.dune(0,-15),"Dazzle|Panic! I thought I’d never see you again. The pilots are still out there."],
-			["stone","Take the keystone from the nest",W.dune(0,0),"Dazzle|Set it against the Scroll. Only the right pieces will glow."],
+			["hub","Downtime at the cage camp",W.dune(-16,10),"",{"stage":1,"site":0,"sign":"THE GLASS FLATS","to":Jn.arrive(4,0),"travel":"The glass flats|Sand that got too hot and forgot how to be sand."}],
+			["storm","Cross the glass flats to the scout wreck",Jn.at(4,0,0,-18),"You|Made it. The wreck’s right there.",{"arrive":true,"every":10.0}],
+			["search","Pull the nav core from the wreck",Jn.at(4,0,0,-19.6),"You|The nav core. Still warm. Movement! Its crew is out there!"],
+			["swarm","Fight off the scout’s crew",Jn.at(4,0,0,-12),"You|Crew’s down. Back to the Sandpit.",{"kinds":["trooper","trooper","stalker","stalker","spitter"]}],
+			["return","Back to the Sandpit",Jn.arrive(4,0)+Vector3(3.8,0,0.8),"Dazzle|The core shows the old sandcastle. That’s where they took the keystone.",{"to":W.dune(-13,8),"brass":45,"flag":"core","travel":"The Sandpit|The core blinks all the way home, pointing at a castle."}],
+			["hub","Downtime at the cage camp",W.dune(16,10),"",{"stage":2,"site":1,"sign":"THE OLD SANDCASTLE","to":Jn.arrive(4,1),"travel":"The old sandcastle|A child built it a hundred years ago. The pilots moved in."}],
+			["anchors","Drop the drawbridge",Jn.at(4,1,0,10),"You|Bridge down! Troopers in the courtyard.",{"arrive":true,"anchors":[Jn.at(4,1,-1.9,3.7,3.4),Jn.at(4,1,1.9,3.7,3.4)]}],
+			["swarm","Storm the courtyard",Jn.at(4,1,0,-6),"You|Courtyard’s clear. The keep.",{"kinds":["trooper","trooper","spitter","stalker","hatchling","hatchling"],"ring":5.0}],
+			["stone","Take the keystone from the keep",Jn.at(4,1,0,-11),"You|The keystone. It’s humming."],
+			["return","Back to the Sandpit",Jn.arrive(4,1)+Vector3(3.8,0,0.8),"Dazzle|You got it! Now everything down here knows we’ve got it.",{"to":W.dune(13,8),"brass":45,"travel":"The Sandpit|The keystone hums the whole way back. Everything under the sand hears it."}],
+			["hub","Downtime at the cage camp",W.dune(-1.5,-12),"",{"stage":3,"leave":"Tell Dazzle you’re ready"}],
+			["swarm","Hold the camp against the brood",W.dune(0,-4),"Dazzle|That’s the last of them… no. The ground’s shaking.",{"kinds":["brute","trooper","trooper","stalker","stalker","spitter","hatchling","hatchling"]}],
 			["exit","Meet the convoy at the breach",W.dune(-16,10),"Snap|Everybody together. Nobody walks back alone."]]
 		5: return [
 			["talk","Rally the rescue party",W.trail(-141),"Dina-Mite|I’ve got the heavy end. Lead on."],

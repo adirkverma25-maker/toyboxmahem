@@ -60,6 +60,10 @@ func run(g, name: String, shots: String) -> void:
 		check(s.scene==0,"rescue")
 	for i in 400:
 		if s.ending: break
+		if not s.menu.is_empty():
+			press(s,"jump")
+			check(s.menu.is_empty(),"menu closes")
+			continue
 		if s.talking():
 			talks+=1
 			if shots!="" and talks in [2,4]:
@@ -154,6 +158,89 @@ func run(g, name: String, shots: String) -> void:
 			print("[story] library arrival ",s.actor.pos)
 			check(s.actor.pos.distance_to(step[2])<1.4,"library walk")
 		match step[0]:
+			"hub":
+				await play_hub(g,s,step,index,shots)
+			"return":
+				s.actor.teleport(step[2]+Vector3.UP*0.3)
+				press(s,"inspect")
+				check(s.Jn.which_at(s.actor.pos.x,s.actor.pos.z)<0,"home from the excursion")
+			"siphon":
+				for v in step[4].vents:
+					for u in s.brood.units.duplicate(): s.brood.hurt(u,99999)
+					s.actor.teleport(v+Vector3.UP*0.3)
+					hold(s,"inspect",3.4)
+				check(s.vent_i==3,"three jars of ink")
+				for k in 30:
+					if s.current()!=step or s.waiting>0 or s.talking(): break
+					for u in s.brood.units.duplicate(): s.brood.hurt(u,99999)
+					s.tick(0.05)
+				aliens+=1
+			"detect":
+				s.tick(0.6)
+				check(s.hint.text.begins_with("Detector"),"detector reading")
+				for spot in step[4].spots:
+					for u in s.brood.units.duplicate(): s.brood.hurt(u,99999)
+					s.actor.teleport(spot+Vector3.UP*0.3)
+					hold(s,"inspect",1.9)
+				check(s.vent_i==3,"three digs")
+				for k in 30:
+					if s.current()!=step or s.waiting>0 or s.talking(): break
+					for u in s.brood.units.duplicate(): s.brood.hurt(u,99999)
+					s.tick(0.05)
+				aliens+=1
+			"whistle":
+				press(s,"inspect")
+				s.tick(0.7)
+				check(s.caption.text.contains("whistle answers"),"a child answers the whistle")
+				for k in s.kids:
+					for u in s.brood.units.duplicate(): s.brood.hurt(u,99999)
+					s.actor.teleport(k.rig.position+Vector3(0,0.3,1.2))
+					s.tick(0.05)
+				check(s.kids.all(func(k): return k.found),"found the children")
+				for k in 30:
+					if s.current()!=step or s.waiting>0 or s.talking(): break
+					for u in s.brood.units.duplicate(): s.brood.hurt(u,99999)
+					s.tick(0.05)
+			"storm":
+				var open: Vector3=s.Jn.at(4,0,10,20,0.3)
+				s.actor.teleport(open)
+				for k in 80:
+					if s.storm_phase==2: break
+					s.tick(0.25)
+				s.actor.spawn_protect_until=0
+				var hp: float=s.actor.health
+				s.tick(0.5)
+				check(s.actor.health<hp,"glass storm cuts you in the open")
+				var rock: Vector2=s.Jn.SHELTERS[0]
+				s.actor.teleport(s.Jn.at(4,0,rock.x,rock.y,0.3))
+				s.actor.health=s.actor.max_health
+				s.tick(0.5)
+				check(s.actor.health>=s.actor.max_health-0.01,"shelter keeps the glass off")
+				for k in 60:
+					if s.storm_phase==0: break
+					s.tick(0.25)
+				s.actor.teleport(step[2]+Vector3.UP*0.3)
+				s.tick(0.05)
+				check(s.waiting>0 or s.current()!=step or s.talking(),"crossed the flats")
+			"anchors":
+				check(s.bridge.rotation.x<-1.4,"drawbridge up")
+				for u in s.brood.units.duplicate():
+					if u.kind=="anchor": s.brood.hurt(u,99999)
+				for k in 30: s.tick(0.1)
+				check(absf(s.bridge.rotation.x)<0.05,"drawbridge down")
+				s.actor.teleport(s.bridge.global_position+Vector3(0,0.6,2.2))
+				for k in 12: g._game_tick(0.05,0.05,false)
+				print("[story] on the drawbridge ",s.actor.pos," bridge ",s.bridge.global_position)
+				check(s.actor.pos.y>s.bridge.global_position.y-0.3,"the drawbridge holds you over the moat")
+			"lamps":
+				for l in s.lamps:
+					s.actor.teleport(l.at+Vector3(0,0.3,1.0))
+					press(s,"inspect")
+				check(s.lamps.all(func(l): return not l.on and not l.landed),"lamps out")
+				for k in 30:
+					if s.current()!=step or s.waiting>0 or s.talking(): break
+					for u in s.brood.units.duplicate(): s.brood.hurt(u,99999)
+					s.tick(0.05)
 			"battle","duo":
 				if step[0]=="duo":
 					s.tick(1.4)
@@ -298,13 +385,107 @@ func run(g, name: String, shots: String) -> void:
 					check(s.data.guns.has("atm") and s.data.credits==60+12*s.data.rank,"purchase")
 		s.tick(0.01)
 	check(s.ending,"finished")
-	if index==2: check(s.data.flags.has("scroll") and s.data.flags.has("build") and s.data.credits==50+12*s.data.rank,"crafted")
+	if index==2: check(s.data.flags.has("ink") and s.data.flags.has("seal") and s.data.flags.has("scroll") and s.data.flags.has("build"),"crafted")
+	if index in [2,3,4]: check(hubs==3,"three downtimes")
 	print("[campaign-clock] ",index," ",s.data.seconds," ",s.data.to_scroll)
 	print("[story] talks %d camps %d patrols %d alien fights %d" % [talks,camps,patrols,aliens])
 	print("[story] failures=",failures)
 	g.get_tree().quit(failures)
 
 var tested_press_restart := false
+var hubs := 0
+
+## Downtime: talk to someone (and ask them along), buy at the armory, then take the road out.
+func play_hub(g,s,step,index,shots) -> void:
+	hubs+=1
+	var going := int(step[4].get("site",-1))>=0
+	for h in s.hub_people:
+		check(s.g.phys.capsule_fits(h.rig.position+Vector3.UP*0.3,0.3,0.45),"%s stands in the open" % h.name)
+		check(h.rig.visible,"%s is out" % h.name)
+	var mate = null
+	for h in s.hub_people:
+		if h.recruit and h.key!=str(s.data.get("companion","")): mate=h
+	var talker = mate if mate and going else s.hub_people[s.hub_people.size()-1]
+	s.actor.teleport(talker.rig.position+Vector3(0,0.3,1.4))
+	press(s,"inspect")
+	check(s.menu.get("kind","")=="chat","talk to "+talker.name)
+	if shots!="" and hubs==1:
+		for n in 6: s.tick(0.03)
+		await capture(g,shots,"chat_%d"%index)
+	press(s,"inspect")  # What's new?
+	check(s.talking() and not s.convo.is_empty() or s.caption.visible,"they answer")
+	await_lines(s)
+	check(not s.menu.is_empty(),"back to the questions")
+	if mate and going:
+		s.menu.sel=s.menu.items.find("Come with me on the next journey")
+		press(s,"inspect")
+		check(str(s.data.companion)==talker.key,"%s comes along" % talker.name)
+		await_lines(s)
+	if not s.menu.is_empty(): press(s,"jump")
+	check(s.menu.is_empty() and not s.talking(),"chat over")
+	# the armory: buy a blaster and an ability
+	s.data.credits=int(s.data.credits)+400
+	var shop: Vector3=s.Jn.armory(index)
+	s.actor.teleport(Vector3(shop.x,s.ground_y(shop.x,shop.z)+0.3,shop.z+0.4))
+	press(s,"inspect")
+	check(s.menu.get("kind","")=="shop","armory opens")
+	if s.menu.get("kind","")=="shop":
+		if shots!="" and hubs==1:
+			for n in 6: s.tick(0.03)
+			await capture(g,shots,"armory_%d"%index)
+		var want: String=["atm","ranger","repeater"][index-2]
+		s.menu.sel=s.menu.ids.find(["gun",want])
+		press(s,"inspect")
+		check(s.data.guns.has(want) and s.gun==want,"bought "+want)
+		var ab: String=["dash","grapple","rewind"][index-2]
+		s.menu.sel=s.menu.ids.find(["ability",ab])
+		press(s,"inspect")
+		check(s.actor.abilities==[ab],"ability "+ab)
+		press(s,"jump")
+		check(s.menu.is_empty(),"armory closed")
+	s.equip("plasti9")
+	if shots!="" and hubs==1:
+		s.actor.teleport(step[2]+Vector3(0,0.3,6))
+		s.actor.yaw=0
+		s.actor.pitch=-0.05
+		for n in 8:
+			g._game_tick(0.03,0.03,false)
+			s.tick(0.03)
+		await capture(g,shots,"town_%d"%index)
+	# the road out
+	s.actor.teleport(step[2]+Vector3.UP*0.3)
+	press(s,"inspect")
+	if s.menu.get("kind","")=="chat":
+		check(not going and s.menu.items[0]==str(step[4].get("leave","")),"ready line first")
+		press(s,"inspect")
+	if going:
+		var site: String=s.Jn.SITES[index][int(step[4].site)]
+		check(s.Jn.which_at(s.actor.pos.x,s.actor.pos.z)==int(step[4].site),"travelled to "+site)
+		for n in 20: g._game_tick(0.03,0.03,false)
+		print("[story] arrived at ",site," ",s.actor.pos," grounded ",s.actor.grounded)
+		check(s.actor.grounded and absf(s.actor.pos.y-s.ground_y(s.actor.pos.x,s.actor.pos.z))<0.6,"standing at the "+site)
+		if shots!="":
+			s.actor.yaw=0
+			s.actor.pitch=-0.05
+			for n in 8: g._game_tick(0.03,0.03,false)
+			await capture(g,shots,"site_"+site)
+	else:
+		check(s.waiting>0 or (s.talking() and s.menu.is_empty()) or s.current()!=step,"downtime over")
+
+## Let a chat's lines play out until its question menu is back.
+func await_lines(s) -> void:
+	for n in 12:
+		if s.convo.is_empty() and s.convo_t<=0: break
+		s.tick(999.0)
+
+func hold(s,action: String,seconds: float) -> void:
+	var key=Binds.kb[action][0]
+	s.g.input._down[key]=true
+	var t := 0.0
+	while t<seconds:
+		s.tick(0.1)
+		t+=0.1
+	s.g.input._down.erase(key)
 var talks := 0
 var camps := 0
 var patrols := 0
