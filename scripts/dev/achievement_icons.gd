@@ -11,7 +11,7 @@ const ART := {
 	"three_knocks": ["30", "SECONDS", "teal"], "cheap_seats": ["01", "WOODS", "orange"],
 	"take_two": ["02", "SCROLL", "pink"], "express_service": ["03", "MARKET", "teal"],
 	"counterweight": ["04", "SAND", "green"], "every_single_one": ["05", "CONVOY", "orange"],
-	"house_lights": ["FIN", "CITY", "sun"],
+	"house_lights": ["FIN", "CITY", "sun"], "lantern_lights": ["EPI", "LANTERNS", "orange"],
 	"first_pop": ["1", "POP", "orange"], "pops_100": ["100", "POPS", "orange"], "pops_1000": ["1K", "POPS", "orange"],
 	"headshots_50": ["50", "HEADSHOTS", "pink"], "streak_5": ["x5", "STREAK", "pink"], "streak_10": ["x10", "STREAK", "pink"],
 	"first_win": ["1st", "WIN", "sun"], "wins_25": ["25", "WINS", "sun"], "hard_win": ["HARD", "WIN", "sun"],

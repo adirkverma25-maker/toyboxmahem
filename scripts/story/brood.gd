@@ -29,6 +29,9 @@ func clear() -> void:
 	open = false
 	impact = false
 
+## Ground height for maps other than the woods / Brookhollow (Lantern Hills sets ArenaLantern.height).
+var ground := Callable()
+
 func spawn(count: int, center: Vector3, large: bool, town := false) -> void:
 	clear()
 	village=town
@@ -38,9 +41,9 @@ func spawn(count: int, center: Vector3, large: bool, town := false) -> void:
 		warning.rotation.x = PI/2
 	for i in count:
 		var p := center if large else W.trail(center.z + (i-count/2.0)*1.4, sin(i*4.2)*3)
-		if village:
-			p=center+Vector3(cos(i*TAU/count),0,sin(i*TAU/count))*6
-			p.y=ArenaValley.height(p.x,p.z)
+		if village or ground.is_valid():
+			p=center+Vector3(cos(i*TAU/count),0,sin(i*TAU/count))*(6 if village else 4)
+			p.y=ground.call(p.x,p.z) if ground.is_valid() else ArenaValley.height(p.x,p.z)
 		var node: Node3D = w.group(p)
 		var thorax: Node3D = w.group(Vector3.UP*0.47,node)
 		var shell := Mats.metal("#65413c" if large else "#393450",0.32)
@@ -125,7 +128,7 @@ func update(dt: float, a: Actor) -> void:
 			continue
 		if d.length() > 1.08:
 			var p: Vector3 = node.position+d.normalized()*dt*(2.35+0.16*u.i)
-			p.y = ArenaValley.height(p.x,p.z) if village else W.height(p.x-W.WOODS.x,p.z)
+			p.y = ground.call(p.x,p.z) if ground.is_valid() else (ArenaValley.height(p.x,p.z) if village else W.height(p.x-W.WOODS.x,p.z))
 			node.position=p
 		u.delay -= dt
 		if u.delay <= 0 and d.length()<1.65:

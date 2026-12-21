@@ -31,6 +31,7 @@ func run(g, name: String, shots: String) -> void:
 	print("[story] spawn ",s.actor.pos," hp ",s.actor.health," ground ",s.actor.grounded," enemies ",s.enemies.size())
 	if index==1: check(s.actor.melee_def().id=="knife" and not s.actor.weapon(),"knife only")
 	if index in [1,4,5]: check(s.actor.pos.y>-3,"terrain")
+	if index==7: check(s.actor.pos.y>-0.5 and s.actor.grounded,"standing on Lantern Hills")
 	if shots!="": await capture(g,shots,"start_"+str(index))
 	if index==0:
 		check(s.actor.cls=="medium" and s.actor.max_health==160 and s.actor.weapon().cfg.id=="atm","opener kit")
@@ -52,7 +53,7 @@ func run(g, name: String, shots: String) -> void:
 			for j in 88:
 				g._world_tick(0.25,false)
 				s.tick(0.25)
-				if shots!="" and ((index==0 and j in [16,25,59,81]) or (index!=0 and j==15)):
+				if shots!="" and ((index==0 and j in [16,25,59,81]) or (index!=0 and j==15) or (index==7 and j==30)):
 					await capture(g,shots,"film_%d_%d"%[index,j])
 				if s.ending: break
 			break

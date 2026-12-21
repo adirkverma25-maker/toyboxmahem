@@ -11,7 +11,7 @@ hard_win,"Grown-Up Mode","Win a match on Hard.",30,hard_win.png,hard_win_locked.
 all_modes,"Every Game in the Box","Win a match in Free-for-All, Team Deathmatch, Toy Box Takeover and Conquest.",50,all_modes.png,all_modes_locked.png
 all_maps,"Grand Tour","Finish a match on every map.",40,all_maps.png,all_maps_locked.png
 all_classes,"Dress-Up Box","Finish a match as a Light, a Medium and a Heavy.",30,all_classes.png,all_classes_locked.png
-untouchable,"Untouchable","Win a match with at least 5 pops without being popped once.",70,untouchable.png,untouchable_locked.png
+untouchable,"Untouchable","Win a match with at least 5 pops without being popped once.",60,untouchable.png,untouchable_locked.png
 medic,"Patch-Up Pal","Revive 25 teammates.",40,medic.png,medic_locked.png
 melee_25,"Close Quarters","Pop 25 toys with a melee weapon.",40,melee_25.png,melee_25_locked.png
 gadgets_10,"Gadgeteer","Pop 10 toys with gadgets.",30,gadgets_10.png,gadgets_10_locked.png
@@ -30,3 +30,4 @@ express_service,"Market Watch","Evacuate the Bedroom market.",10,express_service
 counterweight,"Under the Sand","Free Duchess Dazzle and recover the keystone.",10,counterweight.png,counterweight_locked.png
 every_single_one,"No One Left Behind","Bring the convoy home.",10,every_single_one.png,every_single_one_locked.png
 house_lights,"City Lights","Finish Fallen City.",20,house_lights.png,house_lights_locked.png
+lantern_lights,"Lanterns Over the Hills","Turn the last beacon around at the Lantern Festival.",10,lantern_lights.png,lantern_lights_locked.png

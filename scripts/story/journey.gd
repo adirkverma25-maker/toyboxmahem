@@ -1,5 +1,6 @@
 extends RefCounted
 const W = preload("res://scripts/story/world.gd")
+const Lantern = preload("res://scripts/world/arena_lantern.gd")
 const BOOK := [
 	{"TITLE":"Thirty seconds","COINS":25,"map":"toycity","hour":18.8,"weather":"stormy","badge":"three_knocks"},
 	{"TITLE":"Into the pile","COINS":75,"map":"valley","hour":9.5,"weather":"sunny","badge":"cheap_seats"},
@@ -8,6 +9,7 @@ const BOOK := [
 	{"TITLE":"Under the sand","COINS":75,"map":"valley","hour":17.1,"weather":"sunny","badge":"counterweight"},
 	{"TITLE":"The long way home","COINS":75,"map":"valley","hour":15.8,"weather":"sunny","badge":"every_single_one"},
 	{"TITLE":"Raise the city","COINS":100,"map":"toycity","hour":8.4,"weather":"sunny","badge":"house_lights"},
+	{"TITLE":"The Lantern Festival","COINS":75,"map":"lantern","hour":17.6,"weather":"sunny","badge":"lantern_lights"},
 ]
 const LIBRARY := Vector3(-5.3,3.25,-29.8)
 const SHOP := Vector3(-5,0,4)
@@ -24,8 +26,12 @@ const JOBS := [
 static func valley(v: Vector3) -> Vector3:
 	return Vector3(v.x,ArenaValley.height(v.x,v.z),v.z)
 
+## A point on the Lantern Hills ground (the hills rise to the two shrine terraces).
+static func lantern(v: Vector3) -> Vector3:
+	return Vector3(v.x,Lantern.height(v.x,v.z),v.z)
+
 static func start_at(i: int) -> Vector3:
-	return [Vector3(0,0,11),W.trail(146),Vector3(-8,0,7),Vector3(2,0,10),W.dune(0,18),W.trail(-146),Vector3(0,0,12)][i]
+	return [Vector3(0,0,11),W.trail(146),Vector3(-8,0,7),Vector3(2,0,10),W.dune(0,18),W.trail(-146),Vector3(0,0,12),Vector3(0,0,9)][i]
 
 ## Each entry has a verb, player-facing goal, location, completion dialogue and optional payload.
 static func route(i: int) -> Array:
@@ -81,7 +87,7 @@ static func route(i: int) -> Array:
 			["search","Recover the surveyor’s tools",W.trail(52),"Dina-Mite|Nina and Tim flew those pods. They’re circling back."],
 			["swarm","Defend the keystone",W.trail(98),"Dazzle|The seam is clear. Up the cord!",8],
 			["exit","Climb back to Toy City",W.trail(148),"Snap|They saved the fire station!"]]
-		_: return [
+		6: return [
 			["talk","Check the rebuilding plan",Vector3(-9,0,0),"Gus|One building standing. Use the Scroll to match each foundation."],
 			["repair","Rebuild the apartments",Vector3(-18,0,10),"Panic|That blue window was our kitchen.","apartments"],
 			["repair","Raise the hotel",Vector3(14,0,12),"Snap|Look up. Two inbound!","hotel"],
@@ -89,3 +95,16 @@ static func route(i: int) -> Array:
 			["repair","Reopen the department store",Vector3(12,0,0),"Gus|I’ll put the first kettle on.","store"],
 			["repair","Restore the town hall",Vector3(0,0,-12),"Panic|I saved a seat for you by the fountain.","townhall"],
 			["exit","Return the keystone to the plaza",Vector3(0,0,4),"Dazzle|Leave the road to Brookhollow open. They’re family now."]]
+		# Epilogue: the festival that folded the Lantern Library's lanterns. Lamps were landing signals for the
+		# pods in the Bedroom market, so a hill full of lanterns is exactly what the last shell is waiting for.
+		_: return [
+			["talk","Meet Bolt at the fountain",lantern(Vector3(0,0,4.6)),"Bolt|Every lantern in my library was folded here. Tonight Lantern Hills lights them for everyone the shower took."],
+			["talk","Find Dazzle by the Tea House",lantern(Vector3(-12,0,-1.5)),"Dazzle|The Scroll found one more shell. It came down behind the North Shrine, and it hasn’t opened."],
+			["search","Check the lanterns on the north steps",lantern(Vector3(0,0,-12)),"Snap|The paper’s been chewed from the inside. Something is nesting in them."],
+			["swarm","Clear the hatchlings from the north approach",lantern(Vector3(0,0,-15)),"Panic|They go wherever the light is. Just like the pods in the market.",5],
+			["loot","Open the prize stall crate",lantern(Vector3(8,0,5)),"Stallkeeper|First prize: a yo-yo. Throw it hard and it comes back to you.","yoyo"],
+			["search","Climb to the North Shrine",lantern(Vector3(0,0,-21)),"Dazzle|It’s under the sanctuary floor. It isn’t a nest. It’s a beacon, and every lantern we light tells them where to land."],
+			["battle","Hold the North Shrine against the landing party",lantern(Vector3(0,0,-21)),"Dina-Mite|That’s the last of them. Now turn their beacon around.",6],
+			["search","Reverse the beacon with the Truth Scroll",lantern(Vector3(0,0,-22.5)),"Bolt|Printed backwards, the ink says the opposite. Every light on this hill now says: this place is looked after."],
+			["swarm","Clear the south approach for the procession",lantern(Vector3(0,0,14)),"Panic|Everyone’s coming up the hill. Gus, Dina, the whole of Brookhollow. Look at them.",6],
+			["exit","Light the first lantern at the South Shrine",lantern(Vector3(0,0,21.5)),"Panic|For everyone who didn’t make it back. And for everyone who did."]]

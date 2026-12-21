@@ -2623,8 +2623,12 @@ func story_menu(earned := -1) -> void:
 	v.add_child(UI.para("Toy City is falling. Survive the shower, find Duchess Dazzle and rebuild."))
 	v.add_child(UI.para("Keep salvaged and purchased gear across chapters. First clears earn coins.",17,0.8))
 	var index := clampi(int(data.chapter),0,book.size()-1)
+	var checkpoint := int(data.checkpoint)
+	if data.cleared.has(index) and index+1<book.size() and not data.cleared.has(index+1):
+		index+=1  # a chapter added after you finished the last one (the epilogue)
+		checkpoint=0
 	var action := "Replay" if data.cleared.has(index) else ("Begin" if index==0 else "Continue")
-	var go := UI.btn(action+"   /   "+book[index].TITLE,"primary",false,func(): cb.story.call(index,int(data.checkpoint)))
+	var go := UI.btn(action+"   /   "+book[index].TITLE,"primary",false,func(): cb.story.call(index,checkpoint))
 	v.add_child(go)
 	v.add_child(_section("Chapter select"))
 	for i in book.size():

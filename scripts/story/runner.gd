@@ -13,10 +13,12 @@ var field_wait := 0.0
 var sun_progress := 0.0
 static var pending := []
 static func index_of(value: String) -> int:
-	return 6 if value == "finale" else clampi(value.to_int(),0,6)
+	if value == "finale": return 6
+	if value == "epilogue": return 7
+	return clampi(value.to_int(),0,BOOK.size()-1)
 
 static func label(index: int) -> String:
-	return "Prologue" if index==0 else ("Finale" if index==6 else "Chapter %d" % index)
+	return "Prologue" if index==0 else ("Finale" if index==6 else ("Epilogue" if index==7 else "Chapter %d" % index))
 
 var g
 var actor: Actor
@@ -54,10 +56,12 @@ var repair_choice := 0
 var flight_start := Vector3.ZERO
 var fog := {}
 var resting := false
+## lanterns rising in the epilogue film
+var sky := []
 
 ## Let the sun move across each chapter. Checkpoint loads resume the same light.
 func light_hour() -> float:
-	var span: float=[0.0,7.0,2.6,2.0,1.5,3.0,4.0][episode]
+	var span: float=[0.0,7.0,2.6,2.0,1.5,3.0,4.0,2.6][episode]
 	var base: float=BOOK[episode].hour
 	if route.is_empty(): return base
 	var fraction := float(beat)/route.size()
@@ -224,6 +228,7 @@ func reset_world() -> void:
 	world=W.new()
 	g.r.world.add_child(world)
 	brood=Brood.new(g,world)
+	if episode==7: brood.ground=J.Lantern.height
 	g.combat.on_fire=brood.fire
 	g.combat.story_slash=brood.slash
 	convoy.clear()
@@ -295,6 +300,15 @@ func reset_world() -> void:
 			world.gate.hide()
 			for id in ["princessPanic","sergeantSnap","dinaMite","duchessDazzle","boltBuddy"]:
 				convoy.append(world.person(id,W.trail(-146-convoy.size(),convoy.size()%2*2-1)))
+		7:
+			world.person("boltBuddy",J.lantern(Vector3(0,0,3.5)))
+			world.person("duchessDazzle",J.lantern(Vector3(-13,0,-2.5)))
+			world.person("sergeantSnap",J.lantern(Vector3(1.4,0,-11)))
+			world.person("dinaMite",J.lantern(Vector3(2.2,0,-20)))
+			world.person("princessPanic",J.lantern(Vector3(1.6,0,20.5)))
+			for i in 8:
+				var a := TAU*i/8.0
+				world.lamp(J.lantern(Vector3(cos(a)*5.5,0,sin(a)*5.5))+Vector3.UP*1.4,"#ffb36b",4.5,0.9)
 		6:
 			world.person("gearboxGus",Vector3(-9,0,0))
 			for k in range(beat,route.size()):
@@ -309,6 +323,7 @@ func reset_world() -> void:
 		for i in beat:
 			if route[i][0]=="rescue": world.cast[route[i][4]].position=SHELTER+Vector3(i-2,0,0)
 	if episode==4 and beat==1: entry=W.dune(0,15)
+	if episode==7: entry=J.lantern(entry)
 	respawn(entry)
 	if field==null:
 		for index in Ops.entries(episode,beat):
@@ -341,6 +356,9 @@ func battle(count: int, duo: bool) -> void:
 		if episode==3:
 			pos=Vector3(-6+3*i,0,-3 if reserve_wave>0 else 2)
 			if pos.distance_to(actor.pos)<5: pos.z=6
+		if episode==7:
+			# round the North Shrine: on the terrace and up the slopes beside it
+			pos=J.lantern([Vector3(5,0,-22),Vector3(-5,0,-22),Vector3(4.5,0,-28.5),Vector3(-4.5,0,-28.5),Vector3(8,0,-17),Vector3(-8,0,-17),Vector3(6,0,-31),Vector3(-6,0,-31)][i])
 
 		g._respawn(b.actor,true,{"pos":pos+Vector3.UP*0.4,"yaw":PI})
 		b.actor.spawn_protect_until=g.time+0.35
@@ -454,6 +472,7 @@ func prepare() -> void:
 	if episode==6 and kind=="duo": say("Nitro Nina|Tim, sight down the street. I’ll cover the square.")
 	if beat==0 and episode==2: say("Snap|Welcome home. Spend brass at the armory beside the well. The library takes brass too.")
 	if episode==5 and beat==0: say("Snap|Stay with the lights. We’re going back up.")
+	if episode==7 and beat==0: say("Panic|The whole city came out for the festival. Bolt’s waiting by the fountain.")
 
 func persist() -> void:
 	if episode>=int(data.chapter) and not data.cleared.has(episode):
@@ -489,7 +508,7 @@ func finish() -> void:
 			Progress.grant(award)
 			Achievements.unlock(BOOK[episode].badge)
 	if int(data.chapter)<=episode:
-		data.chapter=mini(episode+1,6)
+		data.chapter=mini(episode+1,BOOK.size()-1)
 		data.checkpoint=0
 	Save.write(data)
 
@@ -502,17 +521,27 @@ func cut(id: int) -> void:
 	g.r.set_viewmodel_visible(false)
 	hint.text=GInput.action_name("jump")+"    Skip"
 	heading.text="FALLEN CITY"
-	goal.text=["Over the edge","The crossing","The lights come back"][id]
+	goal.text=["Over the edge","The crossing","The lights come back","Lanterns over the hills"][id]
 	if scene==0:
 		actor.teleport(Vector3(0,1,9))
 		storm.rescue()
 	elif scene==1:
 		flight_start=world.ship.position
-	else:
+	elif scene==2:
 		g.destruction.reset()
 		world.canopy(false)
 		for i in 5:
 			world.person(["princessPanic","duchessDazzle","dinaMite","sergeantSnap","player"][i],Vector3(i*1.7-3.4,0,4.2))
+	else:
+		# the festival: everyone on the south terrace, lanterns going up over both hills
+		sky.clear()
+		for i in 5:
+			world.person(["princessPanic","duchessDazzle","dinaMite","sergeantSnap","boltBuddy"][i],J.lantern(Vector3(i*1.6-3.2,0,22)))
+		for i in 48:
+			var a := i*2.39996
+			var r := 2.0+sqrt(float(i))*3.4
+			var lamp := world.mesh(Geo.cylinder(0.2,0.15,0.36,8),world.ember,J.lantern(Vector3(cos(a)*r,0,sin(a)*r+6))+Vector3.UP*(0.8+(i%7)*0.5))
+			sky.append(lamp)
 
 func film(dt: float) -> void:
 	elapsed+=dt
@@ -530,8 +559,16 @@ func film(dt: float) -> void:
 			cam.global_position=Vector3(sin(elapsed*0.35)*6,2+elapsed*0.93,10+elapsed*1.4)
 			cam.look_at(Vector3(0,1.1+elapsed*0.24,3))
 			text="Panic|There’s something missing." if elapsed<3 else ("Dazzle|What?" if elapsed<5 else "Panic|The sound of everybody arguing about where to put the fountain.")
+		3:
+			for i in sky.size():
+				var lamp: Node3D=sky[i]
+				lamp.position+=Vector3(sin(elapsed*0.7+i)*0.15,0.55+(i%5)*0.12,0)*dt
+			# over the fountain (clear of the cherry trees), looking up the hill at everyone on the South Shrine
+			cam.global_position=Vector3(sin(elapsed*0.3)*1.5,8.5+elapsed*0.25,-1.0+elapsed*0.4)
+			cam.look_at(Vector3(0,7.5+elapsed*0.45,21))
+			text="Panic|For everyone who didn’t make it back." if elapsed<4 else ("Dazzle|And for everyone who did." if elapsed<8 else "Bolt|Not one landing light in the sky tonight. Only lanterns.")
 	say(text)
-	if elapsed>=[22.0,8.0,11.0][scene] or g.input.act_pressed("jump"): finish()
+	if elapsed>=[22.0,8.0,11.0,12.0][scene] or g.input.act_pressed("jump"): finish()
 
 func opener(dt: float) -> void:
 	elapsed+=dt
@@ -742,6 +779,7 @@ func tick(dt: float) -> void:
 				prepare()
 			elif episode==2: cut(1)
 			elif episode==6: cut(2)
+			elif episode==7: cut(3)
 			else: finish()
 		return
 	var use: bool=g.input.act_pressed("inspect")
@@ -837,7 +875,7 @@ func defend(dt: float,duo: bool) -> void:
 			reserve_wave=0
 			clear_bots()
 			battle(n,false)
-			say("Dina-Mite|More pods coming down. Move behind the stalls!")
+			say("Dina-Mite|More pods coming down. Get behind the shrine posts!" if episode==7 else "Dina-Mite|More pods coming down. Move behind the stalls!")
 		else:
 			if is_instance_valid(strike): strike.hide()
 			if is_instance_valid(charge): charge.hide()
@@ -850,8 +888,9 @@ func defend(dt: float,duo: bool) -> void:
 	if duo:
 		twins(dt)
 		return
-	hint.text="%d raiders left    /    Regroup by the green canopy to heal" % (alive.size()+reserve_wave)
-	if actor.pos.distance_to(SHELTER)<3:
+	var haven := J.lantern(Vector3(0,0,-24)) if episode==7 else SHELTER
+	hint.text="%d raiders left    /    %s" % [alive.size()+reserve_wave,"Regroup inside the shrine to heal" if episode==7 else "Regroup by the green canopy to heal"]
+	if actor.pos.distance_to(haven)<3:
 		actor.health=minf(actor.max_health,actor.health+dt*15)
 	support_time-=dt
 	if support_time<=0:
