@@ -121,7 +121,7 @@ func start(game,index: int,checkpoint: int,test := false) -> void:
 	for c in [speaker,caption]: bottom.add_child(c)
 	bottom.get_parent().hide()
 	menu_box=panel_at(1,-250)
-	menu_box.get_parent().get_parent().hide()
+	menu_box.get_parent().hide()
 	fader=ColorRect.new()
 	fader.color=Color(0,0,0,0)
 	fader.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -831,12 +831,12 @@ func tick(dt: float) -> void:
 		if episode==2 and not data.flags.has("scroll"): data.to_scroll=data.seconds
 	world.animate(dt,g.time,actor.pos)
 	if g.audio.music: g.audio.music.set_story(mood(dt))
-	if scene>=0:
-		film(dt)
-		return
 	if fade_t>0:
 		fade_t=maxf(0.0,fade_t-dt)
 		fader.color.a=clampf(fade_t/1.0,0.0,1.0)
+	if scene>=0:
+		film(dt)
+		return
 	region_tick()
 	if brood.kills>paid_kills:
 		data.credits=int(data.credits)+3*(brood.kills-paid_kills)
@@ -1767,10 +1767,10 @@ func show_menu() -> void:
 		var on: bool=i==int(menu.sel)
 		menu_box.add_child(UI.label(("▶  " if on else "     ")+items[i],UI.BOLD,19,UI.SUN if on else Color("#e6e3f0")))
 	menu_box.add_child(UI.label("%s / %s  Choose     %s  Select     %s  Leave" % [GInput.action_name("weapon1"),GInput.action_name("weapon2"),GInput.action_name("inspect"),GInput.action_name("jump")],UI.BOLD,14,Color("#91efe3")))
-	menu_box.get_parent().get_parent().show()
+	menu_box.get_parent().show()
 
 func hide_menu() -> void:
-	if is_instance_valid(menu_box): menu_box.get_parent().get_parent().hide()
+	if is_instance_valid(menu_box): menu_box.get_parent().hide()
 
 func menu_tick() -> void:
 	var items: Array=menu.items

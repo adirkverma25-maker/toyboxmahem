@@ -66,6 +66,9 @@ func run(g, name: String, shots: String) -> void:
 			continue
 		if s.talking():
 			talks+=1
+			check(s.overlay.is_visible_in_tree(),"story overlay shows in talk scenes")
+			s.tick(0.01)
+			if s.convo_t>0: check(s.caption.is_visible_in_tree() and s.caption.text!="","talk caption shows")
 			if shots!="" and talks in [2,4]:
 				for n in 3: s.tick(0.03)
 				await capture(g,shots,"talk_%d_%d"%[index,talks])
@@ -73,6 +76,7 @@ func run(g, name: String, shots: String) -> void:
 			check(not s.talking(),"talk scene ends")
 			continue
 		if s.scene>=0:
+			check(s.overlay.is_visible_in_tree(),"story overlay shows in films")
 			for j in 88:
 				g._world_tick(0.25,false)
 				s.tick(0.25)
@@ -136,6 +140,7 @@ func run(g, name: String, shots: String) -> void:
 			continue
 		var step: Array=s.current()
 		print("[story] ",index,".",s.beat," ",step[0])
+		check(s.overlay.is_visible_in_tree() and s.goal.is_visible_in_tree(),"objective header shows")
 		s.tick(0.01)
 		if shots!="" and ((index==2 and s.beat==3) or (index==4 and s.beat==1) or (index==6 and s.beat==3)):
 			if index==2:
