@@ -121,7 +121,7 @@ var block_at := -99.0
 var block_broken_until := 0.0
 ## Toy Knife: when the stab charge began (-1 = not charging)
 var stab_start := -1.0
-## Dual Blades lunge: when it is ready again
+## Twin Tacks (id dualBlades) lunge: when it is ready again
 var lunge_ready_at := 0.0
 var assists := 0
 ## how much this toy has done for the mode's objective (Match scores it)

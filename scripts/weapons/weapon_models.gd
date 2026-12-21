@@ -125,10 +125,6 @@ static func star_shape(outer: float, inner: float) -> PackedVector2Array:
 	return pts
 
 
-## sideways offset of the second Twin Tacks pistol (model units)
-const TWIN_GAP := -0.68
-
-
 func _finalize(muzzle_p: Vector3, right: Vector3, left: Vector3, ads: Vector3) -> void:
 	muzzle.position = muzzle_p
 	add_child(muzzle)
@@ -1533,29 +1529,6 @@ func _b_mortar() -> void:
 	real = true
 	shell_port = Vector3(0, 0.12, -0.2)
 	_finalize(Vector3(0, 0.03, -0.72), Vector3(0, -0.14, 0.02), Vector3(0, -0.07, -0.3), Vector3(0, -0.16, 0))
-
-
-func _b_twinTacks() -> void:
-	# two stubby tack pistols, the second one a mirror held in the left hand
-	var k := GunKit.new()
-	var pink := GunKit.accent("#ff5d8f")
-	var yellow := GunKit.accent("#ffd23f")
-	var gm := GunKit.mat("gunmetal")
-	var poly := GunKit.mat("polymer")
-	var port := GunKit.mat("port")
-	for x in [0.0, TWIN_GAP]:
-		k.add(self, pink, GunKit.box(0.055, 0.07, 0.24, 0.016), Vector3(x, 0.02, -0.08))
-		k.add(self, gm, GunKit.box(0.05, 0.03, 0.22, 0.008), Vector3(x, -0.02, -0.07))
-		k.add(self, GunKit.mat("steel"), GunKit.tube(0.012, 0.05), Vector3(x, 0.025, -0.22))
-		k.add(self, yellow, GunKit.tube(0.018, 0.014), Vector3(x, 0.025, -0.245))
-		k.add(self, port, GunKit.box(0.057, 0.008, 0.06, 0.002), Vector3(x, 0.03, -0.02))
-		k.add(self, yellow, Geo.sphere(0.008, 8, 6), Vector3(x, 0.065, -0.18))
-		k.add(self, gm, GunKit.box(0.02, 0.018, 0.012, 0.003), Vector3(x, 0.062, 0.02))
-		k.add(self, poly, GunKit.box(0.048, 0.13, 0.065, 0.016), Vector3(x, -0.085, 0.04), Vector3(-0.28, 0, 0))
-		k.add(self, yellow, GunKit.box(0.052, 0.02, 0.07, 0.006), Vector3(x, -0.155, 0.06), Vector3(-0.28, 0, 0))
-		k.add(self, gm, GunKit.box(0.01, 0.008, 0.07, 0.003), Vector3(x, -0.05, -0.02))
-	k.bake()
-	_finalize(Vector3(0, 0.025, -0.26), Vector3(0, -0.09, 0.05), Vector3(TWIN_GAP, -0.09, 0.05), Vector3(0, -0.07, 0))
 
 
 func _b_yoyo() -> void:
