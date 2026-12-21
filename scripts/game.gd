@@ -576,6 +576,14 @@ func _autotest() -> void:
 						keep.append(l)
 				n.links = keep
 			var route := nav.path(start, roof_id) if start >= 0 and roof_id >= 0 else []
+			if map.id == "lantern" and key == "tea":
+				var court := nav.nearest(Vector3(4, 0, 0), false, 2)
+				for side in [-1, 1]:
+					var terrace := nav.nearest(Vector3(0, 6, side * 25), false, 2)
+					var climb := nav.path(court, terrace)
+					var descent := nav.path(terrace, court)
+					print("[interiors] shrine ", side, " walk from plaza and back ", climb.size(), " / ", descent.size())
+					if climb.is_empty() or descent.is_empty(): bad += 1
 			# which storeys can be reached on foot from the street (diagnostics)
 			var seen := {start: true}
 			var q := [start]
@@ -650,6 +658,7 @@ func _autotest() -> void:
 		if is_instance_valid(loading): loading.hide()
 		r.set_menu_blur(false)
 		set_process(false)
+		weather.apply(Weather.resolve(weather_choice()))
 		weather.relight()
 		r.camera.fov = 62
 		for i in map.get("views", []).size():
