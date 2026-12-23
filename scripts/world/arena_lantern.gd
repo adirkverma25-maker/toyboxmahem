@@ -82,10 +82,11 @@ func place(id: String,p: Vector3,yaw := 0.0,s := 1.0) -> void:
 func instances() -> void:
 	var sheet := KIT.instantiate()
 	for child in sheet.get_children():
-		if child is MeshInstance3D: meshes[str(child.name)]=child.mesh
+		if child is MeshInstance3D: meshes[str(child.name)]=MapProps.tune(child.mesh)
 	var district := preload("res://assets/lantern/districts.glb").instantiate()
-	for id in ["Grove","Fern"]: meshes[id]=district.get_node(id).mesh
+	for id in ["Grove","Fern"]: meshes[id]=MapProps.tune(district.get_node(id).mesh)
 	district.free()
+	for id in ["Stall","NorenIndigo","NorenMadder"]: meshes[id]=MapProps.mesh(id)
 	for id in draws:
 		var inst := MultiMeshInstance3D.new()
 		inst.name=id
@@ -290,36 +291,33 @@ func river(side: int) -> void:
 				b.cyl([x+j,1.1,edge],.135,.12,brass,"",8)
 			place("Toro",Vector3(x+side*4,0,edge),0,.67)
 		lantern_light(Vector3(x+side*4,1.8,z))
-	var pine := Mats.std("#b46b39",.64)
+	var pine := Mats.std("#8a5a3c",.64) # debris colour; MapProps draws the pieces
 	var fruit := [Mats.std("#ff852e",.42),Mats.std("#dd3750",.38),Mats.std("#99b653",.39)]
 	for z in [-21,-10,10,21]:
 		var cx := side*42.0
+		place("Stall",Vector3(cx,0,z))
 		for i in [-1,1]:
 			for j in [-1,1]:
-				b.cyl([cx+i*2,0,z+j*2.9],.15,3.3,red,"wood",8)
-			b.obox([cx+i*1.45,3.7,z],[3.2,.23,7.8],Basis(Vector3.BACK,-.32*i),roof,"wood")
-			b.box([cx+i*2.92-.1,3.16,z-3.9],[cx+i*2.92+.1,3.37,z+3.9],red,"")
+				phys.cylinder(Vector3(cx+i*2,1.65,z+j*2.9),1.65,.15,"wood")
+			phys.box(Vector3(cx+i*1.45,3.7,z),Vector3(1.6,.115,3.9),"wood",Basis(Vector3.BACK,-.32*i))
 			place("Chochin",Vector3(cx-side*2.42,2.56,z+i*2.3))
-		b.box([cx-.14,4.17,z-4],[cx+.14,4.37,z+4],brass,"")
 		for i in range(-2,3):
 			var back := cx+side*2
-			b.breakable_box([back-.11,0,z+i-.5],[back+.11,3.17,z+i+.5],pine,"soft","shutters","wood",{"round":.055})
-		b.breakable_box([cx-.83,0,z-1.48],[cx+.83,1.05,z+1.48],pine,"soft","counters","wood",{"round":.08})
+			b.breakable_box([back-.11,0,z+i-.5],[back+.11,3.17,z+i+.5],pine,"soft","shutters","wood",
+				{"model":[["Shutter",Transform3D(Basis(),Vector3(back,0,z+i))]]})
+		b.breakable_box([cx-.83,0,z-1.48],[cx+.83,1.05,z+1.48],pine,"soft","counters","wood",
+			{"model":[["Counter",Transform3D(Basis(),Vector3(cx,0,z))]]})
 		# Dyed cloth shop curtains and three trays of fruit. Each tray falls
 		# with the counter in the same destruction group.
-		var dye := Mats.std("#2c506a" if z*side>0 else "#aa3824",.75)
-		var front := cx-side*2.78
-		for i in range(-2,3):
-			var mid: float=z+i*.72
-			b.box([front-.025,2.32,mid-.34],[front+.025,3.23,mid+.34],dye,"")
-			b.box([front-.032,2.39,mid-.34],[front+.032,2.43,mid+.34],brass,"")
-			b.geo(Geo.cylinder(.126,.126,.075,12),brass,[front,2.82,mid],Basis(Vector3.BACK,PI/2))
+		place("NorenIndigo" if z*side>0 else "NorenMadder",Vector3(cx-side*2.78,0,z),PI/2)
 		for i in 3:
 			var mid: float=z+i-.98
-			b.breakable_box([cx-.72,1.05,mid-.42],[cx+.72,1.15,mid+.42],brass,"decor","counters","wood",{"rests":true})
+			b.breakable_box([cx-.72,1.05,mid-.42],[cx+.72,1.15,mid+.42],brass,"decor","counters","wood",
+				{"rests":true,"model":[[["TrayOrange","TrayApple","TrayPear"][i],Transform3D(Basis(),Vector3(cx,1.05,mid))]]})
 			for j in 4:
 				var px := cx-.5+j*.33
-				b.breakable_box([px-.16,1.15,mid-.16],[px+.16,1.47,mid+.16],fruit[i],"decor","counters","wood",{"rests":true,"round":.15})
+				b.breakable_box([px-.16,1.15,mid-.16],[px+.16,1.47,mid+.16],fruit[i],"decor","counters","wood",
+					{"rests":true,"model":[]}) # drawn with its tray
 		lantern_light(Vector3(cx-side*1.8,2.7,z))
 	var rng := RandomNumberGenerator.new()
 	rng.seed=321+side

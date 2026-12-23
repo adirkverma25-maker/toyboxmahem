@@ -59,6 +59,8 @@ func _init(p: Phys) -> void:
 ## Building parts: struct (building id), level (storey), bear (length of load-bearing wall it counts for),
 ## walk (toys stand on it), stair (never blocks nav), geo + xf (own mesh instead of the box), shape + shape_xf
 ## (own collider instead of the box); class "decor" has no collider at all. mn/mx are then just its bounds.
+## model (Array of [MapProps id, Transform3D]) is drawn instead of the box, [] draws nothing; the collider, HP and id
+## stay the same. For loose props only, not building parts.
 func add_piece(mn: Vector3, mx: Vector3, mat: Material, cls: String, group: String, surf: String, opts := {}) -> int:
 	var id := pieces.size()
 	var hp: float = CLASSES[cls].hp
@@ -89,7 +91,8 @@ func add_piece(mn: Vector3, mx: Vector3, mat: Material, cls: String, group: Stri
 		"round": float(opts.get("round", 0.0)), "tile": float(opts.get("tile", 1.0 / 3)), "uv_origin": opts.get("uv_origin", mn),
 		"rests": bool(opts.get("rests", false)), "studs": float(opts.get("studs", 0.0)), "supports": PackedInt32Array(),
 		"floor": cls == "floor" or bool(opts.get("walk", false)), "stair": bool(opts.get("stair", false)),
-		"struct": struct, "level": level, "bear": bear, "geo": opts.get("geo"), "xf": opts.get("xf", Transform3D())})
+		"struct": struct, "level": level, "bear": bear, "geo": opts.get("geo"), "xf": opts.get("xf", Transform3D()),
+		"model": opts.get("model")})
 	if struct != "":
 		if not structs.has(struct):
 			structs[struct] = {"ids": PackedInt32Array(), "total": {}, "left": {}, "fallen": 999, "ground": mn.y}
@@ -483,10 +486,21 @@ func _rebuild(group: String) -> void:
 	add_child(n)
 	g.node = n
 	var b := Batcher.new()
+	var models := {}  # MapProps id -> [transforms, tints]
 	for id in g.ids:
-		if not pieces[id].broken:
+		if pieces[id].broken:
+			continue
+		if pieces[id].model == null:
 			add_to(b, id)
+			continue
+		for m in pieces[id].model:
+			if not models.has(m[0]):
+				models[m[0]] = [[], PackedColorArray()]
+			models[m[0]][0].append(m[1])
+			models[m[0]][1].append(Color(0.62, 0.62, 0.62) if is_cracked(id) else Color.WHITE)
 	b.build(n)
+	for id in models:
+		MapProps.scatter(n, MapProps.mesh(id), models[id][0], models[id][1])
 
 
 ## Put a piece's mesh into a batch (the group's own, or the falling copy of a collapse).

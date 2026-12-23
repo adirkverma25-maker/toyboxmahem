@@ -17,7 +17,7 @@ def materials():
         granite=pbr('Granite', scan('rock_04', 'diff', gain=1.55, grey=.75), scan('rock_04', 'nor'), scan('rock_04', 'rough'), tint='c6c9c3'),
         cedar=pbr('Cedar', scan('fine_grained_wood', 'diff', gain=1.9), scan('fine_grained_wood', 'nor'), scan('fine_grained_wood', 'rough'), tint='f2dcc4'),
         darkwood=pbr('SmokedCedar', scan('fine_grained_wood', 'diff', gain=1.9), scan('fine_grained_wood', 'nor'), scan('fine_grained_wood', 'rough'), tint='a08a7c'),
-        lacquer=S.mat('Lacquer', S.lacquer()), glaze=S.mat('RoofGlaze', S.glaze()),
+        lacquer=S.mat('Lacquer', S.lacquer()), glaze=S.mat('RoofGlaze', S.glaze(), double=True),
         iron=pbr('BlackIron', tint='1d1f23', rough=.55, metal=.6))
     lit, wa = S.washi(True), S.washi(False)
     M.update(lit=pbr('LanternPaper', lit[0], lit[1], emit=lit[0], strength=1.5, rough=.8, tinted=False),

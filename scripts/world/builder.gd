@@ -27,6 +27,23 @@ func end() -> void:
 	part = {}
 
 
+## Modelled props to draw with build_models(): MapProps id -> [Transform3D]. use_models: this map draws them.
+var models := {}
+var use_models := false
+
+
+func model(id: String, pos: Vector3, yaw := 0.0, s := 1.0) -> void:
+	if not models.has(id):
+		models[id] = []
+	models[id].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), pos))
+
+
+func build_models(root: Node3D) -> void:
+	for id in models:
+		MapProps.scatter(root, MapProps.mesh(id), models[id]).name = id
+	models.clear()
+
+
 ## A plain node (sign, lamp) on building `struct` at its own height.
 func attach(node: Node3D, struct: String) -> void:
 	if destruction:

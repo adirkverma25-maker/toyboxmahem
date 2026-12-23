@@ -613,6 +613,11 @@ static func _building(B: Builder, root: Node3D, d: Dictionary, key: String, ligh
 
 
 static func _tree(B: Builder, base: Array, s: float, leaf: Material) -> void:
+	if B.use_models and not B._building_part():
+		var at := Vector3(base[0], base[1], base[2])
+		B.model("StreetTree%d" % (absi(roundi(at.x + at.z)) % 2), at, at.x * 1.7 + at.z * 2.3, s)
+		B.phys.cylinder(at + Vector3.UP * 1.3 * s, 1.3 * s, 0.3 * s, "wood")
+		return
 	var trunk := Mats.plastic("#8b5a2b", {"rough": 0.7, "clearcoat": 0.1})
 	B.cyl(base, 0.3 * s, 2.6 * s, trunk, "wood", 10, 0.22 * s)
 	var top: float = base[1] + 2.6 * s
@@ -622,6 +627,12 @@ static func _tree(B: Builder, base: Array, s: float, leaf: Material) -> void:
 
 
 static func _lamp_post(B: Builder, base: Array, pole: Material, glow: Material) -> void:
+	if B.use_models and not B._building_part():
+		var at := Vector3(base[0], base[1], base[2])
+		B.model("Lamp", at)
+		B.phys.cylinder(at + Vector3.UP * 2.1, 2.1, 0.12, "metal")
+		B.geo(Geo.sphere(0.295, 14, 10), glow, [at.x, at.y + 4.4, at.z])
+		return
 	B.cyl(base, 0.12, 4.2, pole, "metal", 8)
 	B.geo(Geo.sphere(0.32, 12, 8), glow, [base[0], base[1] + 4.4, base[2]])
 
@@ -644,6 +655,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	var M := Mats.env()
 	var batch := Batcher.new()
 	var B := Builder.new(batch, phys)
+	B.use_models = true
 	var animated := []
 	var white := Mats.plastic("#fffdf5", {"rough": 0.35})
 	var red := Mats.plastic("#e63946", {"rough": 0.3})
@@ -950,6 +962,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 		block_spots.append(Vector3(-23 + r.next() * 8, 1 + (i % 3) * 0.7, -20 + r.next() * 4))
 	B.build_studs(root)
 	batch.build(root)
+	B.build_models(root)
 	var loose := LooseBricks.new(phys, block_spots, root, Vector3(-22, 3, 2))
 	animated.append(loose.update)
 
@@ -990,8 +1003,9 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 # Split the two board extensions around the underpasses. Top faces of the ramps
 # meet the street at z = +/-23 and the service floor at z = +/-13.
 static func _districts(b: Builder, root: Node3D) -> void:
-	var paving := Real.mat("concrete_pavers",{"scale":2.4,"tint":"#d6c5ac"})
+	var paving := Real.mat("concrete_pavers",{"scale":2.4,"tint":"#f2ece2"})
 	var concrete := Real.mat("large_sandstone_blocks_01",{"scale":2.0,"tint":"#8396a8"})
+	var lining := Real.mat("plastered_wall",{"scale":3.2,"tint":"#b9bdbd"})
 	var steel := Mats.metal("#304366",.47)
 	var glow := Mats.glow("#ffcf77",2.2)
 	for side in [-1,1]:
@@ -1013,7 +1027,13 @@ static func _districts(b: Builder, root: Node3D) -> void:
 			for j in 3:
 				var cx: float = x-side*(4.5+j%2*1.5)
 				var cz: float = z+2*(j-1)
-				b.breakable_brick([cx-1,0,cz-.9],[cx+1,1.1+j*.45,cz+.9],["#d0593d","#e7ad33","#28646f"][j],"soft","freight")
+				# taller freight is two crates in one breakable piece
+				var tall: float = 1.1+j*.45
+				var count := 1 if j==0 else 2
+				var stack := []
+				for k in count:
+					stack.append(["Crate",Transform3D(Basis(Vector3.UP,PI*k).scaled(Vector3(1,tall/count/1.1,1)),Vector3(cx,tall/count*k,cz))])
+				b.breakable_brick([cx-1,0,cz-.9],[cx+1,tall,cz+.9],"#a5825f","soft","freight",false,{"model":stack})
 		for z in range(-12,13,4):
 			b.box([x-2.5,-.56,z-.13],[x+2.5,-.4,z+.13],steel,"")
 			b.box([x-1,-.59,z-.11],[x+1,-.56,z+.11],glow,"")
@@ -1022,7 +1042,12 @@ static func _districts(b: Builder, root: Node3D) -> void:
 				b.box([rib-.11,-3.6,z-.13],[rib+.11,-.4,z+.13],steel,"metal")
 		for j in [-1,1]:
 			var cx: float = x+j*1.65
-			b.breakable_box([cx-.62,-3.6,j*4-.6],[cx+.62,-2.5,j*4+.6],steel,"soft","service")
+			b.breakable_box([cx-.62,-3.6,j*4-.6],[cx+.62,-2.5,j*4+.6],steel,"soft","service","metal",
+				{"model":[["Locker",Transform3D(Basis(),Vector3(cx,-3.6,j*4))]]})
+		# cast lining so the street paving does not run down the tunnel walls (visual only)
+		for k in [-1,1]:
+			b.box([x+2.5*k-.02,-3.6,-13],[x+2.5*k+.02,-.4,13],lining,"")
+		b.box([x-2.5,-.42,-13],[x+2.5,-.395,13],lining,"")
 		for k in [-1,1]:
 			var wall: float=x+k*2.31
 			b.box([wall-.045,-3.23,-13],[wall+.045,-3.15,13],glow,"")
