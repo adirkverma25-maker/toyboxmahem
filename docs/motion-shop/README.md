@@ -23,9 +23,34 @@ The animation can help you read a reload or charge. Finishes share the original 
 
 ![Jackpot in the training range](jackpot.png)
 
+## Melee skins and combos
+
+| Weapon | Skin | Coins |
+|---|---|---:|
+| Toy Sword | Koi Current | 500 |
+| Twin Tacks | Comet Twins | 500 |
+| Riot Shield | Rosette | 500 |
+| Toy Spear | Lantern Pike | 350 |
+| Toy Pickaxe | Geode | 350 |
+
+Hits in a row now step through three different swings per weapon (`MeleeModel.VIEW_KEYS`, then `COMBO`; `ARM_COMBO` is the toy's arm). A pause of 0.9 s starts over. Each skin adds a finisher to the third hit, and each Toy Knife model has its own trick on the third slash (`Knife._trick`). Damage, reach and timing are the same on every swing.
+
+![Third hits](melee_finishers.jpg)
+![Koi Current in the shop](melee_shop.jpg)
+
+The models are built by `tools/art/melee_skins.py` into `assets/melee/skins.glb`.
+
+## Reload styles
+
+`scripts/weapons/reload_styles.gd` gives 14 guns their own reload movement, and 10 skins a bigger version of it. Reload times and the moment ammo arrives are untouched. Reduced Motion turns the flourishes off.
+
+![Reloads](reloads.jpg)
+
+`tools/anim_sheet.tscn` draws these sheets: `godot --path . res://tools/anim_sheet.tscn -- --autotest=x --out=<directory> [--only=<text>]`. Needs a window.
+
 ## Multiplayer
 
-Protocol 148 carries a flag for the active ranged finish. The local player sees animation and remote players see the resting finish. Third-person Toy Knives keep the shared melee model. A 148 build requires a matching relay. See the [online setup checklist](../codex/STORY_AND_ONLINE.md#b1-online-play-already-working) for release coordination.
+Protocol 148 carries a flag for the active ranged finish. The local player sees animation and remote players see the resting finish. Third-person Toy Knives keep the shared melee model. Melee skins are the same: only you see yours. Other players see the normal weapon. A 148 build requires a matching relay. See the [online setup checklist](../codex/STORY_AND_ONLINE.md#b1-online-play-already-working) for release coordination.
 
 ## Balance
 

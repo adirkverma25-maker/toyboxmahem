@@ -75,6 +75,12 @@ func _process(_dt: float) -> void:
 		preview.clock += _dt
 		if preview.has("skin"):
 			preview.skin.pose(fmod(preview.clock + 2.6,4.0)/4.0)
+		elif preview.has("melee"):
+			# show off the finisher every couple of seconds
+			var show: Dictionary = preview.melee
+			var turn := fmod(preview.clock, 2.4) / 0.9
+			MeleeModel.animate(show.node, show.kind, turn if turn < 1.0 else 0.0, 2, show.skin, preview.clock)
+			show.node.transform = show.rest * (show.node.get_meta("extra") as Transform3D)
 		elif preview.has("knife"):
 			var blade: Knife = preview.knife
 			blade.inspect()
@@ -1557,6 +1563,8 @@ func skins(back_to: String, id := "atm", confirm := false) -> void:
 		id = Finishes.selected("knife")
 		if id == "":
 			id = "karambit"
+	if Cfg.MELEE.has(id):
+		id = Finishes.for_melee(id)
 	if not Finishes.LIST.has(id):
 		id = "plasti9"
 	var gun := Finishes.weapon(id)
@@ -1625,11 +1633,12 @@ func skins(back_to: String, id := "atm", confirm := false) -> void:
 	controls.add_child(UI.btn("Turn around","ghost",true,func(): preview.pivot.rotate_y(PI)))
 	controls.add_child(UI.btn("Replay motion","ghost",true,func():
 		preview.clock = -2.6
+		if preview.has("melee"): preview.clock = 0.0
 		if preview.has("knife"): preview.knife.inspect()))
 	controls.add_child(UI.label("● %d AVAILABLE" % Progress.coins,UI.BOLD,16,UI.SUN))
 	info.add_child(controls)
 	var palette := UI.hbox(5)
-	palette.add_child(UI.label("ANIMATED FINISH   /   FIRST PERSON    ",UI.BOLD,16,UI.SHIELD))
+	palette.add_child(UI.label("ANIMATED SKIN   /   FIRST PERSON    ",UI.BOLD,16,UI.SHIELD))
 	if item.has("palette"):
 		for color in item.palette.split(" "):
 			var swatch := ColorRect.new()
@@ -1819,9 +1828,12 @@ func _thumb(id: String, px: Vector2i, finish := "") -> Control:
 		m.add_child(knife)
 		preview.knife = knife
 	elif Cfg.MELEE.has(id):
-		var inner := MeleeModel.build(id)
-		inner.rotation = Vector3(0, PI / 2, 0.35)
+		var worn := finish if finish != "" else (Finishes.selected(id) if id != "knife" else "")
+		var inner := MeleeModel.build(id, false, worn)
+		inner.rotation = Vector3(0, PI / 2, 0.35) if id != "riotShield" else Vector3(0, 0.35 + (PI if finish != "" else 0.0), 0)
 		m.add_child(inner)
+		if finish != "":
+			preview.melee = {"node": inner, "kind": id, "skin": finish, "rest": inner.transform}
 	else:
 		var gun := WeaponModel.build(id)
 		var paint := finish if finish != "" else Finishes.selected(id)
@@ -2278,6 +2290,9 @@ func _melee_info(vv: VBoxContainer, id: String) -> void:
 	var md: Dictionary = Cfg.MELEE[id]
 	if id == "knife":
 		vv.add_child(UI.btn("Knife skins", "ghost", true, func(): skins(melee_back,"knife")))
+	for skin in Finishes.LIST:
+		if Finishes.LIST[skin].get("melee", "") == id:
+			vv.add_child(UI.btn("Skin shop   /   " + str(Finishes.LIST[skin].title), "ghost", true, func(): skins(melee_back,skin)))
 	vv.add_child(_wtitle(md.name, U.col(md.color)))
 	vv.add_child(UI.rich("[color=#fff8ecbf]Melee weapon for %ss - take it instead of a blaster[/color]" % Cfg.CLASSES[Cfg.class_of_gun(id)].name, 15))
 	vv.add_child(UI.para("Slash at close range or hold aim to charge a stab. A full charge deals 80 from the front or 150 from behind." if id == "knife" else "Quick, wide swings that hit everyone in front of you." if id == "sword" else "Slower thrusts with long reach that hit everyone in front of you.", 16, 1.0))

@@ -819,6 +819,8 @@ func _autotest() -> void:
 			"festival": menus.skins("main","clockwork")
 			"loadout-skins": menus.skins("main","atm")
 			"loadout-knife": menus.skins("main","xeno")
+			"loadout-melee": menus.skins("main","koi")
+			"loadout-shield": menus.skins("main","rosette")
 			"starter": menus.starter()
 			"settings": menus.settings_screen("main")
 			"controls": menus.controls("main")

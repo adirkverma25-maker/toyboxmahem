@@ -18,11 +18,17 @@ var attack_t := -1.0
 var heavy := false
 var clock := 0.0
 var _side := 1.0
+var _hand: Node3D
+## which slash of the run is playing (0, 1, 2: the third is each knife's own trick) and when the last one was
+var _cut := 0
+var _last_cut := -9.0
+var still := false
 
 
 func _init(hand: Node3D) -> void:
 	add_child(body)
 	body.add_child(hand)
+	_hand = hand
 	hand.position = Vector3(0, -0.04, 0.01)
 	body.add_child(prop)
 	visible = false
@@ -191,6 +197,9 @@ func attack(is_heavy: bool) -> void:
 	inspect_t = -1.0
 	draw_t = 9.0
 	_side = -_side
+	if not is_heavy:
+		_cut = (_cut + 1) % 3 if clock - _last_cut < 0.7 else 0
+		_last_cut = clock
 
 
 static func _ease(x: float) -> float:
@@ -244,8 +253,53 @@ func update(dt: float, sway: Vector2, bob: float) -> void:
 			var out := _span(a, 0, 0.12) * (1 - _span(a, 0.55, 1))
 			pos += Vector3(lerpf(0.06, -0.3, cut if _side > 0 else 1 - cut), 0.08 - 0.12 * cut, -0.1) * out
 			rot += Vector3(-0.6, 0, lerpf(-0.8, 1.5, cut if _side > 0 else 1 - cut)) * out
+			if _cut == 2 and not still:
+				_trick(a, out)
 	pos += Vector3(sway.x, sway.y + bob + sin(clock * 1.7) * 0.003, 0)
 	body.transform = Transform3D(U.euler(rot.x + sway.y * 2, rot.y + sway.x * 2.5, rot.z), pos)
+	_reach()
+
+
+## The forearm runs from the wrist to an elbow low on the right, however the wrist is turned. Fixed to the
+## hand, it swung up in front of the camera on every slash.
+func _reach() -> void:
+	var arm: Node3D = _hand.get_node_or_null("arm")
+	if arm == null:
+		return
+	var held := body.transform * _hand.transform
+	var wrist := held * Vector3(0.0, -0.02, 0.06)
+	var along := (wrist - Vector3(0.36, -0.62, -0.12)).normalized()
+	var x := along.cross(Vector3.BACK).normalized()
+	arm.transform = held.affine_inverse() * Transform3D(Basis(x, along, x.cross(along)), wrist - along * 0.25)
+
+
+## The third slash in a run, one for each knife. a = progress of the slash, out = how far the arm is out.
+func _trick(a: float, out: float) -> void:
+	var spin := _span(a, 0.04, 0.5)
+	match kind:
+		"butterfly":  # a handle whips round and snaps shut
+			(p.h1 as Node3D).rotation.x = TAU * spin
+		"karambit":  # round the finger ring
+			(p.spin as Node3D).rotation.x = -TAU * 2 * spin
+		"dagger":  # flipped to a reverse grip and back
+			prop.rotation.x = -PI * _bell(a, 0.0, 0.22, 0.6)
+		"xeno":  # the spines stand up as it bites
+			for j in 3:
+				(p["spine%d" % j] as Node3D).rotation.x += 0.9 * out
+				(p["spine%d" % j] as Node3D).scale = Vector3.ONE * (1 + 0.45 * out)
+			(p.glow as StandardMaterial3D).emission_energy_multiplier += 4 * out
+		"champion":  # rolled along the blade, streamers out
+			prop.rotation.y = TAU * spin
+			(p.orbit as Node3D).visible = out > 0.02
+			(p.orbit as Node3D).scale = Vector3.ONE * (0.3 + out)
+		"overdrive":  # the blade flies apart and pulls itself back together
+			for j in 5:
+				var ang := j * TAU / 5 + spin * TAU
+				(p["shard%d" % j] as Node3D).position = Vector3(cos(ang) * 0.07 * out, 0.038 + j * 0.038 + 0.05 * out, sin(ang) * 0.07 * out)
+
+
+static func _bell(t: float, a: float, b: float, c: float) -> float:
+	return _span(t, a, b) * (1 - _span(t, b, c))
 
 
 ## The part that makes each knife itself. d = draw 0..1 (1 = done), u = inspect 0..1 (-1 = not inspecting).

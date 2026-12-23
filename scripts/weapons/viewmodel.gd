@@ -42,6 +42,11 @@ var melee_kind := ""
 var melee_t := 0.0
 var melee_len := 0.5
 var melee_hold := false
+## which hit of the combo is playing, seconds since the last swing ended, and the skin on the melee weapon
+var melee_step := 0
+var _melee_idle := 9.0
+var melee_skin := ""
+var _still := false
 ## Riot Shield raised (and how much of it is left, 0..1)
 var blocking := false
 var block_frac := 1.0
@@ -173,12 +178,16 @@ func knife_update(dt: float, on: bool) -> void:
 	holder.visible = false
 	melee_node.visible = false
 	item_node.visible = false
+	knife.still = _still
 	knife.update(dt, Vector2(sway_x, sway_y), -absf(cos(bob_phase)) * 0.012 * bob_amt)
 
 
 ## Melee swing (kind: sword / spear, swing: seconds).
 func melee(kind: String, swing: float) -> void:
+	var was := melee_kind
 	_ensure_melee(kind)
+	melee_step = (melee_step + 1) % MeleeModel.combo_len(kind) if kind == was and _melee_idle < MeleeModel.COMBO_RESET else 0
+	_melee_idle = 0.0
 	melee_len = swing
 	melee_t = swing
 	inspect_t = 0
@@ -192,11 +201,16 @@ func hold_melee(kind: String, on: bool) -> void:
 
 
 func _ensure_melee(kind: String) -> void:
-	if kind == melee_kind:
+	var skin := Finishes.selected(kind) if kind != "knife" else ""
+	if kind == melee_kind and skin == melee_skin:
 		return
 	for c in melee_node.get_children():
+		melee_node.remove_child(c)
 		c.queue_free()
-	var m := MeleeModel.build(kind, true)
+	melee_skin = skin
+	melee_step = 0
+	_melee_idle = 9.0
+	var m := MeleeModel.build(kind, true, skin)
 	m.scale = Vector3.ONE * (0.85 if kind == "spear" else 0.55 if kind == "riotShield" else 1.0)
 	melee_node.add_child(m)
 	melee_kind = kind
@@ -221,7 +235,9 @@ func _make_hand(color: String, cuff: String, side: float) -> Node3D:
 	g.add_child(_part(Geo.capsule(0.03, 0.05, 4, 10), glv, Vector3(-side * 0.025, -0.02, -0.035), Vector3(0, 0, PI / 2)))
 	g.add_child(_part(Geo.capsule(0.018, 0.04, 4, 8), glv, Vector3(side * 0.045, 0.03, -0.02), Vector3(0.6, 0, side * 0.4)))
 	g.add_child(_part(Geo.cylinder(0.05, 0.052, 0.04, 16), cuff_mat, Vector3(side * 0.01, -0.05, 0.06), Vector3(PI / 2 - 0.5, 0, 0)))
-	g.add_child(_part(Geo.capsule(0.045, 0.42, 4, 12), skin, Vector3(side * 0.06, -0.15, 0.25), Vector3(PI / 2 - 0.55, 0, side * -0.25)))
+	var arm := _part(Geo.capsule(0.045, 0.42, 4, 12), skin, Vector3(side * 0.06, -0.15, 0.25), Vector3(PI / 2 - 0.55, 0, side * -0.25))
+	arm.name = "arm"
+	g.add_child(arm)
 	# seam line + joint dot on the toy arm
 	g.add_child(_part(Geo.sphere(0.02, 10, 8), cuff_mat, Vector3(side * 0.05, -0.07, 0.11)))
 	return g
@@ -317,6 +333,8 @@ func set_weapon(id: String, instant := false) -> void:
 func _reset_parts() -> void:
 	if current == null:
 		return
+	if not current.revolver:
+		current.transform = Transform3D.IDENTITY  # put away in the middle of a reload spin
 	for k in current.parts:
 		if current.rest.has(k):
 			(current.parts[k] as Node3D).transform = current.rest[k]
@@ -382,6 +400,7 @@ func on_land(strength: float) -> void:
 
 func update(dt: float, c: Dictionary) -> void:
 	time += dt
+	_still = c.reducedMotion
 	_update_flying(dt)
 	if current and (current.bolt_action or current.lever_action):
 		bolt_t = maxf(0, bolt_t - dt * 1.8)
@@ -478,6 +497,13 @@ func update(dt: float, c: Dictionary) -> void:
 		rz += tilt[2] * rv
 		pos.y += 0.02 * rv
 		pos.x -= 0.04 * rv
+	var style := _reload_style(ws, c.reducedMotion)
+	if not style.is_empty():
+		var flair := ReloadStyles.pose(style[0], style[1])
+		rx += flair[0].x * rv
+		ry += flair[0].y * rv
+		rz += flair[0].z * rv
+		pos += flair[1] * rv
 	# fire animation of moving parts
 	fire_anim = maxf(0, fire_anim - dt * 8)
 	_animate_parts(dt, c, rf, rv)
@@ -567,6 +593,8 @@ func update(dt: float, c: Dictionary) -> void:
 		m.update_ammo_indicator(ws.mag / ws.cfg.magSize, ws.mag)
 	if m.revolver:
 		_twirl(dt, m)
+	elif m.real:
+		_reload_spin(m, ReloadStyles.spin(style[0], style[1]) if not style.is_empty() else Basis())
 
 
 ## Throwing knives: wind the hand back past the ear, snap it forward and let the middle knife go, then thumb
@@ -632,8 +660,13 @@ func _update_melee(dt: float) -> float:
 	if melee_t > 0:
 		melee_t = maxf(0, melee_t - dt)
 		k = 1 - melee_t / melee_len
+	else:
+		_melee_idle += dt
 	melee_node.visible = true
-	var pz := MeleeModel.pose(melee_kind, k)
+	var pz := MeleeModel.pose(melee_kind, k, melee_step)
+	var model: Node3D = melee_node.get_child(0)
+	MeleeModel.animate(model, melee_kind, k, melee_step, melee_skin, time, _still)
+	pz = pz * (model.get_meta("extra") as Transform3D)
 	_block_k = U.damp(_block_k, 1.0 if blocking and melee_kind == "riotShield" else 0.0, 14.0, dt)
 	if _block_k > 0.001:
 		var bp := MeleeModel.block_pose()
@@ -747,6 +780,52 @@ func _animate_parts(dt: float, c: Dictionary, rf: float, rv: float) -> void:
 
 
 
+## The skin on the blaster in hand ("" = original).
+func _finish_id() -> String:
+	return Finishes.selected(current_id) if current and current.has_meta("finish") else ""
+
+
+## [style, progress] of the reload flourish playing now, or [] when there isn't one.
+func _reload_style(ws: WeaponState, reduced: bool) -> Array:
+	if reduced or ws == null or not ws.reloading or not current.real or current.revolver:
+		return []
+	var style := ReloadStyles.of(current_id, _finish_id())
+	if style.is_empty():
+		return []
+	if ws.cfg.has("reloadPerShell"):
+		var ph := ws.shell_phase()
+		return [style[ph], ws.shell_t()] if style.has(ph) else []
+	return [style, ws.reload_progress()]
+
+
+## Turn the gun round the trigger finger; both hands stay where they are.
+func _reload_spin(m: WeaponModel, turn: Basis) -> void:
+	if turn == Basis():
+		if m.transform != Transform3D.IDENTITY:
+			m.transform = Transform3D.IDENTITY
+			hand_r.transform = Transform3D(U.euler(0.25, 0, 0), m.right_grip)
+		return
+	var piv := m.right_grip + Vector3(0, 0.03, -0.03)
+	var tw := Transform3D(Basis(), piv) * Transform3D(turn) * Transform3D(Basis(), -piv)
+	m.transform = tw
+	var inv := tw.affine_inverse()
+	hand_r.transform = inv * Transform3D(U.euler(0.25, 0, 0), m.right_grip)
+	hand_l.transform = inv * hand_l.transform
+
+
+## Centre of a magazine in its own space (kept on the node).
+func _mag_middle(mag: Node3D) -> Vector3:
+	if not mag.has_meta("middle"):
+		var box := AABB()
+		var first := true
+		for mi: MeshInstance3D in _meshes(mag):
+			var b := mi.transform * mi.mesh.get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+		mag.set_meta("middle", box.get_center())
+	return mag.get_meta("middle")
+
+
 ## Reload beat (fraction of the reload) by name, for the current gun.
 func _beat(name: String, fallback: float) -> float:
 	for b in WeaponState.RELOAD_BEATS.get(current_id, []):
@@ -842,7 +921,17 @@ func _real_reload(ws: WeaponState, rf: float, rv: float, c: Dictionary) -> void:
 				hand = ch_at.lerp(lg, U.smoothstep(b_ch + 0.04, 1.0, rf))
 			if not m.rest.has("charge"):
 				hand = base.lerp(lg, U.smoothstep(b_in + 0.06, 1.0, rf))
-		mag.position = r.origin + m.mag_dir * mag_off
+		mag.transform = Transform3D(r.basis, r.origin + m.mag_dir * mag_off)
+		var flip: Dictionary = {} if c.reducedMotion else ReloadStyles.of(current_id, _finish_id()).get("mag", {})
+		if not flip.is_empty() and rf > b_in - 0.24 and rf < b_in:
+			# the fresh magazine leaves the palm, turns over and lands in the well
+			var ft := clampf((rf - (b_in - 0.24)) / 0.24, 0, 1)
+			var up := sin(ft * PI)
+			var turn: Vector3 = flip.turn
+			var mid := _mag_middle(mag)
+			var spun := U.euler(turn.x * TAU * U.smoothstep(0.1, 0.92, ft), turn.y * TAU * U.smoothstep(0.1, 0.92, ft), turn.z * TAU * U.smoothstep(0.1, 0.92, ft))
+			mag.transform = Transform3D(Basis(), (flip.arc as Vector3) * up) * mag.transform * Transform3D(Basis(), mid) * Transform3D(spun) * Transform3D(Basis(), -mid)
+			hand += Vector3(-0.03, -0.05, 0.02) * up
 		hand_rot = Vector3(1.15, 0, 0.25)  # forearm angled down and away, not across the view
 		_prev_rf = rf
 	elif p.has("mag"):
@@ -919,6 +1008,9 @@ func _drop_mag(was_empty: bool) -> void:
 	add_child(d)
 	d.transform = holder.transform * current.transform * mag.transform
 	var v := holder.basis * (current.mag_dir * 2.2) + Vector3(U.rand(-0.1, 0.1), -0.3, 0.1)
+	var style := {} if _still else ReloadStyles.of(current_id, _finish_id())
+	if style.has("toss"):
+		v = style.toss + Vector3(U.rand(-0.1, 0.1), 0, U.rand(-0.1, 0.1))
 	_flying.append([d, v, Vector3(U.rand(-4, 4), U.rand(-2, 2), U.rand(-3, 3)), 0.9, true])
 
 

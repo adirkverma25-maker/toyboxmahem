@@ -29,6 +29,12 @@ const LIST := {
 	"thunderspring": {"title": "Storm Glass", "cost": 350, "palette": "4345AE 151534 CCACFF 80FFFF FFFF9A", "description": "A lightning bolt breaks into ten floating pieces on firing. They reconnect as the bolt closes."},
 	"tumbleweed": {"title": "Sidewinder", "cost": 350, "palette": "C96926 3D1936 F3BE44 B2FF78 FFF4AE", "description": "A lime head leads the linked scales through a ripple with every burst. The tail settles last."},
 	"walloper": {"title": "Bass Drop", "cost": 500, "palette": "7223B3 201832 FA4BA6 6DFFF4 EAE3FF", "description": "Three speaker rings pulse out of phase with each hit of recoil. Nine bars fall away like a fading beat."},
+	# melee skins: `melee` is the weapon they fit, the models are in assets/melee/skins.glb
+	"koi": {"title":"Koi Current", "cost":500, "melee":"sword", "palette":"1F3450 15202C DFE6EC 53E6FF F0581C", "description":"Two koi curl round the guard of a curved blade. The third cut in a row turns the whole sword through a full circle."},
+	"comets": {"title":"Comet Twins", "cost":500, "melee":"dualBlades", "palette":"B88A45 1F3450 DFE6EC FF8A2B 6AA8FF", "description":"One blade burns warm and one runs cold. The third hit rolls both of them through a double windmill."},
+	"lanternPike": {"title":"Lantern Pike", "cost":350, "melee":"spear", "palette":"A82C1A 27456A B88A45 F1DFB8 DFE6EC", "description":"A paper lantern swings under the blade as you move. The third thrust comes out of a double twirl."},
+	"rosette": {"title":"Rosette", "cost":500, "melee":"riotShield", "palette":"FFC42E E8324F 2F8FE8 29B07A 7D4BE0", "description":"A leaded sun window you can see through. The third bash spins the glass like a wheel."},
+	"geode": {"title":"Geode", "cost":350, "melee":"pickaxe", "palette":"6F6A78 8A5A3C 8B4FE0 6A22D6 E6D6FF", "description":"Six shards orbit the crystal head and fly outward on the strike. The third swing flips the pick right over."},
 	"karambit": {"title": Knife.NAMES.karambit, "cost": 350},
 	"dagger": {"title": Knife.NAMES.dagger, "cost": 250},
 	"xeno": {"title": Knife.NAMES.xeno, "cost": 500},
@@ -37,7 +43,14 @@ const LIST := {
 }
 
 static func weapon(id: String) -> String:
-	return "knife" if id in Knife.KINDS else id
+	return "knife" if id in Knife.KINDS else str(LIST.get(id, {}).get("melee", id))
+
+## The skin that fits a melee weapon ("" if none does).
+static func for_melee(kind: String) -> String:
+	for id in LIST:
+		if LIST[id].get("melee", "") == kind:
+			return id
+	return ""
 
 static func selected(gun: String) -> String:
 	var saved = Settings.get_v("finishes")

@@ -141,9 +141,20 @@ func _repaint(map: Dictionary) -> void:
 		m.material_override = cache[mat]
 
 
+var _melee_step := 0
+var _melee_prev := 0.0
+var _melee_last := -9.0
+
 # ---- melee weapon (third person): in hand for melee fighters, the arm swings it
 ## t = seconds left on the swing, kind = sword / spear, swing = full swing length, held = it's their weapon
 func set_melee(t: float, kind := "sword", swing := 0.5, held := false, blocking := false) -> void:
+	# a swing timer that jumps up is a new swing: step through the combo as the first-person view does
+	var now := Time.get_ticks_msec() / 1000.0
+	if t > _melee_prev + 0.02:
+		_melee_step = (_melee_step + 1) % MeleeModel.combo_len(kind) if kind == _melee_kind and now - _melee_last < MeleeModel.COMBO_RESET else 0
+	if t > 0:
+		_melee_last = now
+	_melee_prev = t
 	if t <= 0 and not held:
 		if _melee:
 			_melee.visible = false
@@ -165,7 +176,7 @@ func set_melee(t: float, kind := "sword", swing := 0.5, held := false, blocking 
 		if c != _melee:
 			(c as Node3D).visible = false
 	if t > 0 or kind == "riotShield":
-		var pose := MeleeModel.arm_dir(kind, 1 - t / maxf(swing, 0.01)) if t > 0 else MeleeModel.arm_dir(kind, 0.0)
+		var pose := MeleeModel.arm_dir(kind, 1 - t / maxf(swing, 0.01), _melee_step) if t > 0 else MeleeModel.arm_dir(kind, 0.0)
 		if kind == "riotShield" and blocking and t <= 0:
 			pose = [MeleeModel.BLOCK_ARM[0].normalized(), MeleeModel.BLOCK_ARM[1]]
 		arm_r.basis = _from_down(pose[0])

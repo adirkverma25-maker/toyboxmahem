@@ -39,6 +39,53 @@ func test_buttons() -> void:
 	check(menu.preview.knife.kind == "xeno", "knife preview")
 	menu.free()
 
+func test_melee(kind: String, skin: String) -> void:
+	check(Finishes.for_melee(kind) == skin, "shop entry " + kind)
+	var toy := MeleeModel.build(kind, true, skin)
+	check(toy.find_children("*", "MeshInstance3D", true, false).size() > 0, "model " + skin)
+	toy.free()
+	var vm := Viewmodel.new()
+	add_child(vm)
+	vm.hold_melee(kind, true)
+	check(vm.melee_skin == skin, "worn " + skin)
+	var context := {"ws":null,"mouseDX":0,"mouseDY":0,"reducedMotion":false}
+	var md: Dictionary = Cfg.MELEE[kind]
+	var seen := []
+	var rest: Transform3D
+	for hit in 4:
+		vm.update(0.016, context)
+		if hit == 0:
+			rest = vm.melee_node.transform
+		vm.melee(kind, md.swing)
+		seen.append(vm.melee_step)
+		vm.update(md.swing * 0.45, context)
+		check(not vm.melee_node.transform.is_equal_approx(rest), "swing %d %s" % [hit, kind])
+		vm.update(md.swing, context)
+	check(seen == [0, 1, 2, 0], "combo " + kind)
+	vm.update(2.0, context)
+	vm.melee(kind, md.swing)
+	check(vm.melee_step == 0, "combo resets " + kind)
+	for detached in [vm.hand_l,vm.hand_r,vm.flash]:
+		if detached.get_parent() == null:
+			detached.free()
+	vm.free()
+
+
+## Every flourish starts and ends at rest, so nothing jumps when a reload begins, ends or is cut short.
+func test_reloads() -> void:
+	for table in [ReloadStyles.STYLES, ReloadStyles.SKINS]:
+		for id in table:
+			check(Cfg.WEAPONS.has(id), "style for a real gun " + id)
+			var per_shell: bool = Cfg.WEAPONS[id].has("reloadPerShell")
+			var parts: Array = [table[id].get("open", {}), table[id].get("close", {})] if per_shell else [table[id]]
+			for style in parts:
+				for t in [0.0, 1.0]:
+					var at := ReloadStyles.pose(style, t)
+					check(at[0].is_zero_approx() and at[1].is_zero_approx() and ReloadStyles.spin(style, t).is_equal_approx(Basis()), "rest %s %s" % [id, t])
+				for s in style.get("spin", []):
+					check(is_equal_approx(float(s[3]), roundf(s[3])) and s[1] <= 1.0, "whole turns " + id)
+
+
 func test_viewmodel() -> void:
 	var vm := Viewmodel.new()
 	add_child(vm)
@@ -109,7 +156,14 @@ func _ready() -> void:
 			knife.inspect()
 			knife.update(0.5, Vector2.ZERO, 0)
 			check(knife.kind == id and knife.inspect_t > 0, id)
+			for i in 3:
+				knife.attack(false)
+				knife.update(0.15, Vector2.ZERO, 0)
+			check(knife._cut == 2, "third slash " + id)
 			knife.free()
+			continue
+		if Cfg.MELEE.has(gun):
+			test_melee(gun, id)
 			continue
 		var model := WeaponModel.build(id)
 		var orig := model.muzzle.transform
@@ -126,6 +180,7 @@ func _ready() -> void:
 		check(skin.tracks[0].transform.is_equal_approx(pose) and model.muzzle.transform == orig, "rest " + id)
 		model.free()
 	test_viewmodel()
+	test_reloads()
 	check(not Finishes.equip("atm","plasti9"), "incompatible")
 	Accounts.use_epic("skin_one","Tester")
 	var profile: String = Accounts.current().id
