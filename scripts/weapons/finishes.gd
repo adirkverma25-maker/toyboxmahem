@@ -2,6 +2,10 @@ class_name Finishes
 extends RefCounted
 ## Ranged finishes use the base weapon ID. Knife variants use their existing model IDs.
 const LIST := {
+	"roaster": {"title":"Solar Flare", "cost":350, "palette":"BE344C 291633 FFB145 FF7B33 FFEDAC", "description":"Ten ember fins twist down the wand as the flame catches."},
+	"mortar": {"title":"Moonrise", "cost":500, "palette":"274874 121534 D59336 58F9EA FFF6CB", "description":"A lunar dial travels up the barrel and returns as the next round seats."},
+	"yoyo": {"title":"Camellia", "cost":250, "palette":"CF3163 372349 AD2466 FFBED0 FFE8BB", "description":"Two enamel flowers spin in opposite directions as the disc returns."},
+	"clockwork": {"title":"Escapement", "cost":500, "palette":"246A66 152844 E69938 62FFF3 F9EDCE", "description":"A toothed brass wheel turns with each wind of the crank."},
 	"plasti9": {"title": "Pinwheel", "cost": 250, "palette": "FF365C 481F69 FFC321 56FFEC FFF2CA", "description": "Each tap turns the candy vanes. Inspect spins them into a blur."},
 	"atm": {"title": "Jackpot", "cost": 500, "palette": "137962 092637 FDBD43 FFF2BF EB284B", "description": "Three reels tumble on reload and stop left to right on 777. The last reel lands near the end of the reload."},
 	"foamFury": {"title": "High Tide", "cost": 350, "palette": "0C61D2 0E234B 42ECE9 86FFFF FFF3BD", "description": "The wave rolls toward the muzzle during a burst. A tiny propeller coasts to a stop when you let go."},
@@ -97,7 +101,9 @@ func mount(model: Node3D, id: String) -> void:
 	var baked: Node = load("res://assets/skins/" + id + ".scn").instantiate()
 	for piece in baked.get_children():
 		var anchor := model
-		if piece.name == "Magazine" and parts.has("mag"):
+		if id == "yoyo":
+			anchor = parts.disc
+		elif piece.name == "Magazine" and parts.has("mag"):
 			anchor = parts.mag
 		elif id == "plasti9" and piece.name != "Grip":
 			anchor = parts.charge
@@ -130,8 +136,15 @@ func update(dt: float, id: String, c: Dictionary, inspect: float, reload: float)
 		return
 	if inspect > 0:
 		pose(1.0 - inspect / 2.4)
+	elif id == "clockwork" and ws.reloading:
+		pose(clampf(ws.reload_t / ws.cfg.crank.time,0.0,1.0))
+	elif id == "yoyo":
+		pose(clampf((c.now - ws.next_fire + 0.05) / 0.6, 0, 1))
 	elif ws.reloading:
 		pose(reload)
+	elif id == "roaster" and c.now - ws.last_shot < 0.16:
+		phase = fmod(phase + dt * 0.85, 1.0)
+		pose(phase)
 	elif id == "atm":
 		pose(0)
 	elif id == "starlightZapper":

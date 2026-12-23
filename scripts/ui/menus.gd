@@ -63,6 +63,8 @@ func _init(callbacks: Dictionary, aud, inp: GInput) -> void:
 
 
 func _process(_dt: float) -> void:
+	if current=="updates" and updates.status=="downloading" and is_instance_valid(download_bar):
+		download_bar.value = 100.0 * updates.request.get_downloaded_bytes() / updates.candidate.size
 	var win := UI.win_size()
 	var z := clampf(minf(win.y / 900.0, win.x / 1500.0), 0.7, 1.35) * UI.px(self)
 	root.scale = Vector2(z, z)
@@ -134,7 +136,69 @@ func hide_menus() -> void:
 
 
 ## After a map change, start the match that was asked for (otherwise open the main menu).
+const Updates = preload("res://scripts/core/game_updates.gd")
+var updates: Updates
+var update_tile: Button
+var download_bar: ProgressBar
+
+func init_updates() -> void:
+	if updates: return
+	# Keep transfers alive when the map change reloads the game scene.
+	updates = get_tree().root.get_node_or_null("DesktopUpdates")
+	if not updates:
+		updates = Updates.new()
+		updates.name = "DesktopUpdates"
+		get_tree().root.add_child(updates)
+	updates.changed.connect(refresh_update)
+
+func refresh_update() -> void:
+	if current == "updates":
+		update_screen()
+	elif current == "main" and is_instance_valid(update_tile):
+		update_tile.text = {"available":"UPDATE AVAILABLE", "downloading":"DOWNLOADING UPDATE", "ready":"INSTALL UPDATE"}.get(updates.status,"GAME UPDATES")
+
+func update_screen() -> void:
+	init_updates()
+	current = "updates"
+	var v := _screen(720)
+	v.add_child(UI.title("Game updates",48))
+	v.add_child(UI.label("INSTALLED    " + updates.installed, UI.BOLD, 20, UI.TEAL))
+	v.add_child(UI.para(updates.message,21))
+	if updates.status=="downloading":
+		download_bar = ProgressBar.new()
+		download_bar.max_value = 100
+		download_bar.custom_minimum_size.y = 28
+		v.add_child(download_bar)
+	var action: Button
+	match updates.status:
+		"available": action = UI.btn("Download update","primary",false,updates.download)
+		"ready": action = UI.btn("Close game and run Setup" if updates.asset==Updates.WINDOWS else "Close game and open zip","primary",false,updates.install)
+		"checking","downloading": pass
+		_: action = UI.btn("Check for updates","primary",false,updates.check)
+	if action: v.add_child(action)
+	var mode_name := "Download automatically" if updates.auto_download else ("Check only" if updates.automatic else "Off")
+	var toggle := UI.btn("At startup    /    " + mode_name,"ghost",true,func():
+		updates.set_auto(not updates.auto_download, updates.automatic)
+		update_screen())
+	v.add_child(toggle)
+	v.add_child(UI.para("Choose a startup option above. Downloads come from GitHub. You decide when to install. Your profile and saves stay on this device.",16))
+	v.add_child(UI.btn("Open GitHub releases","ghost",true,func(): OS.shell_open(Updates.RELEASES)))
+	var leave := UI.btn("Back","ghost",true,open_after_load)
+	leave.set_meta("is_back",true)
+	v.add_child(leave)
+	_focus_later(action if action else leave)
+
+static var update_boot := false
+
 func open_after_load() -> void:
+	if not update_boot and Updates.supported() and not Engine.has_meta("dev_noinput"):
+		update_boot = true
+		init_updates()
+		if "--updates" in OS.get_cmdline_user_args():
+			update_screen()
+			updates.check()
+			return
+		if updates.automatic and updates.status=="idle": updates.check()
 	if resume_mode != "":
 		# "Start match" on another map: the scene was rebuilt for it, so go straight into the match
 		var selected := resume_mode
@@ -650,6 +714,11 @@ func main() -> void:
 	# right: the chosen game and the big PLAY button
 	var right := UI.vbox(14)
 	right.custom_minimum_size.x = 450
+	if Updates.supported():
+		init_updates()
+		update_tile = UI.btn("Game updates","ghost",true,update_screen)
+		right.add_child(update_tile)
+		refresh_update()
 	right.add_child(_mode_card())
 	var go := UI.btn("Play", "primary", false, play)
 	go.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1552,6 +1621,13 @@ func skins(back_to: String, id := "atm", confirm := false) -> void:
 	render.custom_minimum_size = Vector2(260,130)
 	render.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	info.add_child(render)
+	var controls := UI.hbox(10)
+	controls.add_child(UI.btn("Turn around","ghost",true,func(): preview.pivot.rotate_y(PI)))
+	controls.add_child(UI.btn("Replay motion","ghost",true,func():
+		preview.clock = -2.6
+		if preview.has("knife"): preview.knife.inspect()))
+	controls.add_child(UI.label("● %d AVAILABLE" % Progress.coins,UI.BOLD,16,UI.SUN))
+	info.add_child(controls)
 	var palette := UI.hbox(5)
 	palette.add_child(UI.label("ANIMATED FINISH   /   FIRST PERSON    ",UI.BOLD,16,UI.SHIELD))
 	if item.has("palette"):
@@ -1762,7 +1838,10 @@ func _thumb(id: String, px: Vector2i, finish := "") -> Control:
 		m.add_child(gun)
 	var aabb := _model_aabb(m)
 	m.position = -aabb.get_center()
-	vp.add_child(m)
+	var pivot := Node3D.new()
+	vp.add_child(pivot)
+	pivot.add_child(m)
+	if finish != "": preview.pivot = pivot
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = maxf(aabb.size.y, aabb.size.x * px.y / float(px.x)) * 1.15 + 0.01

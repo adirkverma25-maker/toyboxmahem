@@ -3,6 +3,7 @@ extends SceneTree
 func _initialize():
 	var folder := "res://build/skin-bake/"
 	for id in load("res://scripts/weapons/cfg.gd").WEAPON_ORDER:
+		if OS.get_cmdline_user_args() and id not in OS.get_cmdline_user_args(): continue
 		var f: String = id + ".json"
 		var groups = JSON.parse_string(FileAccess.get_file_as_string(folder+f))
 		var root := Node3D.new()

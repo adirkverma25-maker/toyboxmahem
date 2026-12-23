@@ -506,7 +506,7 @@ const MOVE := {
 	"airAccel": 14.0,
 	"airControl": 0.3,
 	"coyoteTime": 0.12,
-	"jumpBuffer": 0.13,
+	"jumpBuffer": 0.16,
 	"slideDuration": 0.8,
 	"slideCooldown": 2.0,
 	"slideBoost": 10.5,

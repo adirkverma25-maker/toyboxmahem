@@ -858,11 +858,11 @@ func jump(pos = null) -> void:
 
 func land(mat: String, strength: float, pos = null) -> void:
 	footstep(mat, pos, 1 + strength * 1.5)
-	_play("land", func(): return [_T("sine", 120, 60, 0, 0.1, _E(0.003, 0.12, 0.7))], 0.25 * strength, pos)
+	_play("land", func(): return [_T("sine", 120, 60, 0, 0.1, _E(0.003, 0.12, 0.7)), _C(0.038, 1100, 0.38), _C(0.072, 1720, 0.22)], 0.32 * strength, pos)
 
 
 func slide() -> void:
-	_play("slide", func(): return [_N("pink", "bandpass", 800, 0.8, 0, _E(0.03, 0.7, 0.6), 300)], 0.35)
+	_play("slide", func(): return [_N("pink", "bandpass", 800, 0.8, 0, _E(0.014, 0.54, 0.6), 300), _T("sine", 142, 56, 0, 0.16, _E(0.003, 0.16, 0.48)), _C(0.038, 1450, 0.26)], 0.35)
 
 
 func dash(pos = null) -> void:

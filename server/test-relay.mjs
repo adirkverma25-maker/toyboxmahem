@@ -3,7 +3,7 @@
 import { Matchmaker } from './worker.js';
 
 const base = (process.argv[2] || 'ws://127.0.0.1:8787').replace(/\/+$/, '');
-const V = 147;
+const V = 148;
 const room = 'T' + Math.random().toString(36).slice(2, 7).toUpperCase();
 
 function client(role, name, code = room) {

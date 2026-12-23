@@ -532,6 +532,11 @@ func spawn(at: Vector3, y: float, now: float) -> void:
 	spawn_protect_until = now + Cfg.COMBAT.spawnProtection
 	yaw = y
 	pitch = 0
+	jumped = false
+	last_grounded = -10.0
+	jump_buffer_at = -10.0
+	_slide_buffer_at = -10.0
+	slide_ready_at = now
 	sliding = false
 	dashing = false
 	stunned_until = 0.0
@@ -787,13 +792,15 @@ func move(intent: Intent, dt: float, now: float, ev: Dictionary = {}) -> void:
 	elif sliding:
 		slide_t -= dt
 		var cur := Vector2(vel.x, vel.z).length()
-		var ns := maxf(M.crouchSpeed, cur - 9 * dt)
+		# Braking into a slide shortens the stop. Carry more speed when carving forward.
+		var brake := maxf(0.0, -_slide_dir.dot(intent.wish))
+		var ns := maxf(M.crouchSpeed, cur - (7.6 + 15.0 * brake) * dt)
 		# slight steering
 		if intent.wish.length_squared() > 0.01:
-			_slide_dir = _slide_dir.lerp(intent.wish, 1.5 * dt).normalized()
+			_slide_dir = _slide_dir.lerp(intent.wish, 1.0 - exp(-2.5 * dt)).normalized()
 		vel.x = _slide_dir.x * ns
 		vel.z = _slide_dir.z * ns
-		if slide_t <= 0 or (not grounded and now - last_grounded > 0.25):
+		if slide_t <= 0 or (brake > 0.55 and ns <= M.walkSpeed) or (not grounded and now - last_grounded > 0.25):
 			sliding = false
 			slide_ready_at = now + M.slideCooldown
 	elif grounded:
@@ -803,6 +810,9 @@ func move(intent: Intent, dt: float, now: float, ev: Dictionary = {}) -> void:
 		var dz := tz - vel.z
 		var dl := Vector2(dx, dz).length()
 		var accel: float = M.groundAccel if intent.wish.length_squared() > 0.01 else M.groundDecel
+		# Class weight affects changes of direction without changing top speed.
+		accel *= lerpf(1.0, class_speed, 0.55)
+		if tx * vel.x + tz * vel.z < 0: accel *= 1.18
 		var step := minf(dl, accel * dt)
 		if dl > 1e-5:
 			vel.x += dx / dl * step

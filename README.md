@@ -19,7 +19,9 @@ You need Windows 10 or 11 (64-bit) and about 250 MB of space.
 4. Follow the setup wizard. Click **Next** and **Install**. It installs just for you, so it doesn't ask for an admin password.
 5. Start the game from the desktop shortcut or the Start menu (**Toybox Mayhem**).
 
-**Updating:** download the latest Setup.exe and run it. It installs over the old version and keeps your progress.
+**Updating on Windows** — Open **Game updates** in the lobby or **Check for Toybox Mayhem updates** in the Windows Start menu. Choose **Download update**, then **Close game and run Setup**. Setup uses your existing installation folder. No uninstall is needed. If you have an older version without this screen, run the latest Setup over the existing installation once after the updater ships.
+
+The startup button cycles through **Check only** (default), **Download automatically** and **Off**. Automatic downloads are verified and wait for you to install. Updates come from published GitHub releases. Unreleased changes on a branch are excluded. Epic builds use the Epic launcher.
 
 **Uninstalling:** go to Windows **Settings → Apps → Installed apps**, find **Toybox Mayhem**, then **Uninstall**. Your progress is kept in `%APPDATA%\Godot\app_userdata\Toybox Mayhem`. Delete that folder too if you want a completely fresh start.
 
@@ -35,7 +37,7 @@ Works on Intel and Apple Silicon Macs (macOS 11 or newer).
    - If macOS says the app is **"damaged"** or nothing above works, open **Terminal** and run `xattr -cr "/Applications/Toybox Mayhem.app"`, then double-click it again.
 4. After the first time it opens with a normal double-click.
 
-Your progress is kept in `~/Library/Application Support/Godot/app_userdata/Toybox Mayhem`.
+For GitHub updates on Mac, use **Game updates** in the lobby, download the update and select **Close game and open zip**. Replace the application in Applications. Your progress is kept in `~/Library/Application Support/Godot/app_userdata/Toybox Mayhem`.
 
 ## Play with friends online
 

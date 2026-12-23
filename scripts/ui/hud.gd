@@ -419,6 +419,9 @@ func reset() -> void:
 
 # ------------------------------------------------------------------ feedback
 func hit(kind: String) -> void:
+	# Keep a kill or critical marker visible through trailing pellets.
+	if hit_t > 0.12 and (hit_kind == "kill" or (hit_kind == "head" and kind == "hit")):
+		return
 	hit_kind = kind
 	hit_t = 0.22
 

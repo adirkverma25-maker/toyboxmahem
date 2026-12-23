@@ -42,6 +42,7 @@ Source: "..\build\ToyboxMayhem.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\icon\toybox_icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
+Name: "{group}\Check for Toybox Mayhem updates"; Filename: "{app}\ToyboxMayhem.exe"; Parameters: "-- --updates"; IconFilename: "{app}\toybox_icon.ico"
 Name: "{group}\Toybox Mayhem"; Filename: "{app}\ToyboxMayhem.exe"; IconFilename: "{app}\toybox_icon.ico"
 Name: "{group}\Uninstall Toybox Mayhem"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Toybox Mayhem"; Filename: "{app}\ToyboxMayhem.exe"; IconFilename: "{app}\toybox_icon.ico"; Tasks: desktopicon

@@ -82,6 +82,11 @@ func _ready() -> void:
 	check(not Progress.unlock("skin:atm") and not Finishes.equip("atm","atm"), "locked")
 	Progress.grant(100000)
 	check(not Progress.unlock("skin:unknown") and not Progress.unlock("skin:brickbreaker"), "validate id and ownership")
+	var match_data := {"kills":3,"objective":200,"headshots":0,"revives":0,"bestStreak":3,"won":false,"place":4,"difficulty":"normal"}
+	var earned := Progress.award(match_data)
+	match_data.kills=2
+	var below := Progress.award(match_data)
+	check(earned.total-below.total==Progress.REWARDS.perPop+15,"all-rounder threshold")
 	test_buttons()
 	for gun in Cfg.WEAPON_ORDER:
 		check(Finishes.LIST.has(gun),gun)

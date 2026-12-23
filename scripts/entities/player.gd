@@ -129,6 +129,9 @@ func _apply_hand() -> void:
 ## Called when the player respawns.
 func on_spawn() -> void:
 	_apply_hand()
+	sprint_amt = 0
+	fov_kick = 0
+	land_dip = [0.0, 0.0]
 	recoil_pitch = 0
 	recoil_yaw = 0
 	trauma = 0
@@ -399,9 +402,7 @@ func update(dt: float, now: float, carrying := false) -> void:
 		# recoil recovery (frame-rate independent, after a short delay)
 		if now - cw.last_shot > cw.cfg.recoveryDelay:
 			var rate: float = cw.cfg.recoveryRate * dt
-			recoil_pitch = maxf(0, recoil_pitch - rate) + minf(0, recoil_pitch + rate)
-			if recoil_pitch < 0:
-				recoil_pitch = minf(0, recoil_pitch + rate)
+			recoil_pitch = move_toward(recoil_pitch, 0.0, rate)
 			var yr := rate * 0.8
 			recoil_yaw = 0.0 if absf(recoil_yaw) <= yr else recoil_yaw - signf(recoil_yaw) * yr
 	# ---------------- abilities (dash is part of movement)
@@ -544,7 +545,7 @@ func update_camera(dt: float, _now: float) -> void:
 	var shake_on := (0.3 if reduced else 1.0) if Settings.get_v("cameraShake") else 0.0
 	var ws := a.weapon()
 	# vertical FOV from horizontal setting, plus ADS zoom and a little sprint kick
-	var sprinting := a.alive and intent.sprint and a.speed > Cfg.MOVE.walkSpeed * 1.1 and not a.crouching
+	var sprinting := a.alive and a.grounded and a.ads < 0.1 and a.fire_kick < 0.1 and intent.sprint and a.speed > Cfg.MOVE.walkSpeed * 1.1 and not a.crouching
 	sprint_amt = U.damp(sprint_amt, 1.0 if sprinting else 0.0, 8, dt)
 	fov_kick = U.damp(fov_kick, (4.0 if sprinting and not reduced else 0.0) + (8.0 if a.dashing and not reduced else 0.0), 8, dt)
 	var zoom := 1 + (ws.zoom() - 1) * a.ads if ws and a.alive else 1.0
@@ -618,7 +619,7 @@ func update_viewmodel(dt: float, now: float) -> void:
 		return
 	var ws := a.weapon()
 	vm.update(dt, {
-		"ws": ws, "ads": a.ads, "sprint": sprint_amt, "speed": a.speed, "grounded": a.grounded, "crouch": a.crouch_t,
+		"vertical": a.vel.y, "weight": 1.0 / a.class_speed, "ws": ws, "ads": a.ads, "sprint": sprint_amt, "speed": a.speed, "grounded": a.grounded, "crouch": a.crouch_t,
 		"mouseDX": last_mouse.x, "mouseDY": last_mouse.y, "now": now, "reducedMotion": Settings.get_v("reducedMotion"),
 		"infinite": a.has_buff("infinite", now), "sliding": a.sliding, "charge": ws.charge_at(now) if ws else 0.0, "cloaked": a.cloaked,
 	})

@@ -212,6 +212,9 @@ func award(r: Dictionary) -> Dictionary:
 		lines.append(["2nd place", REWARDS.second])
 	elif r.place == 3:
 		lines.append(["3rd place", REWARDS.third])
+	# Reward playing the objective while fighting. Paid once per completed match.
+	if obj >= 2 and k >= 3:
+		lines.append(["All-rounder  /  3 pops and 200 objective points", 15])
 	var total := 0
 	for l in lines:
 		total += int(l[1])

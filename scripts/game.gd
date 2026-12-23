@@ -795,6 +795,8 @@ func _autotest() -> void:
 		match screen:
 			"play": menus.play()
 			"loadout": menus.collection("main")
+			"updates": menus.update_screen()
+			"festival": menus.skins("main","clockwork")
 			"loadout-skins": menus.skins("main","atm")
 			"loadout-knife": menus.skins("main","xeno")
 			"starter": menus.starter()

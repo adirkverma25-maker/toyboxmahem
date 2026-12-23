@@ -27,6 +27,8 @@ var sway_y := 0.0
 var bob_phase := 0.0
 var bob_amt := 0.0
 var sprint_t := 0.0
+var slide_blend := 0.0
+var lift := 0.0
 var inspect_t := 0.0
 var fire_anim := 0.0
 var spin_speed := 0.0
@@ -396,7 +398,10 @@ func update(dt: float, c: Dictionary) -> void:
 	var parts := m.parts
 	var rm := 0.35 if c.reducedMotion else 1.0
 	equip_t = minf(1, equip_t + dt / 0.32)
-	sprint_t = U.damp(sprint_t, c.sprint, 10, dt)
+	var weight: float = c.get("weight", 1.0)
+	sprint_t = U.damp(sprint_t, c.sprint * (1.0 - c.ads), (10.0 if c.sprint > sprint_t else 22.0) / weight, dt)
+	slide_blend = U.damp(slide_blend, 1.0 if c.sliding else 0.0, 13.0 / weight, dt)
+	lift = U.damp(lift, 0.0 if c.grounded else clampf(c.get("vertical",0.0) / 10.0,-1,1), 10.0 / weight, dt)
 	spring_step(kick_z, 260, 22, dt)
 	spring_step(kick_rot, 240, 20, dt)
 	spring_step(kick_roll, 200, 18, dt)
@@ -427,7 +432,10 @@ func update(dt: float, c: Dictionary) -> void:
 	ry += sprint_t * 0.75
 	rz += sprint_t * 0.2
 	# crouch/slide tilt
-	rz += 0.25 if c.sliding else 0.0
+	var inertia: float = 0.0 if c.reducedMotion else (1.0 - c.ads) * weight
+	rz += (slide_blend * 0.26 + sin(bob_phase) * sprint_t * 0.045) * inertia
+	pos.y -= (lift * 0.025 + slide_blend * 0.026) * inertia
+	rx -= lift * 0.085 * inertia
 	# equip raise
 	var e := 1 - U.smoothstep(0, 1, equip_t)
 	pos.y -= e * 0.3
