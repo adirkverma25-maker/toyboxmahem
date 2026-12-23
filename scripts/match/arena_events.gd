@@ -6,6 +6,7 @@ extends Node3D
 
 const IDS := ["crane", "marbles", "lowgrav", "blackout", "supply"]
 const INFO := {
+	"meteor": {"title":"Meteor incoming!", "sub":"Evacuate the marked tower", "warn":8.0, "time":4.0},
 	"crane": {"title": "Wrecking crane!", "sub": "It swings through where the red line is", "warn": 6.0, "time": 4.0},
 	"marbles": {"title": "Marble storm!", "sub": "Get out of the red circle", "warn": 6.0, "time": 9.0},
 	"lowgrav": {"title": "Low gravity!", "sub": "Jump high for 30 seconds", "warn": 4.0, "time": 30.0},
@@ -62,13 +63,23 @@ func update(dt: float, clock: float, authority: bool) -> void:
 ## Choose an event and where it happens.
 func _plan() -> Dictionary:
 	var id: String
+	var choices := IDS.duplicate()
+	var targets := []
+	if g.map.id=="toycity" and g.destruction:
+		for key in ["press","works"]:
+			if g.destruction.structs[key].fallen==999: targets.append(key)
+		if not targets.is_empty(): choices.append("meteor")
 	if forced == "all":
-		id = IDS[(IDS.find(_last) + 1) % IDS.size()]
-	elif IDS.has(forced):
+		id = choices[(choices.find(_last) + 1) % choices.size()]
+	elif choices.has(forced):
 		id = forced
 	else:
-		id = U.pick(IDS.filter(func(x): return x != _last))
+		id = U.pick(choices.filter(func(x): return x != _last))
 	_last = id
+	if id=="meteor":
+		var target: String=U.pick(targets)
+		var tower: Dictionary=ArenaToyCity.BUILDINGS[target]
+		return {"show":id,"target":target,"x":(tower.x0+tower.x1)*.5,"y":tower.roof,"z":0,"yaw":0,"seed":0}
 	var living: Array = g.actors.filter(func(a): return a.alive)
 	var at: Vector3 = U.pick(living).pos if living.size() else U.pick(g.spawn_points)
 	if id == "supply":
@@ -111,6 +122,18 @@ func start(msg: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(msg.seed)
 	match id:
+		"meteor":
+			_ring(e,at,6.2)
+			_ring(e,Vector3(at.x,0,0),9.8)
+			var rock := SphereMesh.new()
+			rock.radius=1.45
+			rock.height=2.9
+			e.rock=_mesh(e,rock,_mat("#ff6425",.15,.55,2.1),at+Vector3.UP*15)
+			var flame := CylinderMesh.new()
+			flame.top_radius=.08
+			flame.bottom_radius=1.23
+			flame.height=6
+			_mesh(e,flame,_mat("#ffbe38",0,.45,1.7),Vector3.UP*3,e.rock)
 		"crane":
 			_setup_crane(e)
 		"marbles":
@@ -119,7 +142,11 @@ func start(msg: Dictionary) -> void:
 			_setup_supply(e)
 	_running.append(e)
 	var info: Dictionary = INFO[id]
-	g.hud.announce(info.title, info.sub, 3.0)
+	if id=="meteor":
+		var tower_name := "Daily Play" if msg.target=="press" else "Block Works"
+		g.hud.announce(info.title,"Evacuate "+tower_name,info.warn)
+	else:
+		g.hud.announce(info.title, info.sub, 3.0)
 	g.audio.announce()
 	print("[events] %s at %s" % [id, str(at.snapped(Vector3.ONE * 0.1))])
 
@@ -143,6 +170,25 @@ func _tick(e: Dictionary, dt: float, authority: bool) -> void:
 			"blackout":
 				_lights(e, true)
 	match e.id:
+		"meteor":
+			e.rock.position.y=e.at.y+1.4+13.6*(1.0-minf(t*t,1.0))
+			if t>=1.0 and not e.landed:
+				e.landed=true
+				for node in e.nodes: node.visible=false
+				g.fx.explosion(e.at,Vector3.UP,["#ff5322","#ffc434","#fffce1"],Settings.get_v("reducedMotion"))
+				g.audio.block_land(e.at)
+				if authority:
+					_blast(e.at,5.5,85,700)
+					# Break load-bearing panels through the regular network queue.
+					# Guests replay the same break and ensuing structural collapse.
+					var tower: Dictionary=g.destruction.structs[e.source.target]
+					g.destruction.last_by=null
+					for i in tower.ids:
+						if tower.fallen<=1: break
+						var panel: Dictionary=g.destruction.pieces[i]
+						if panel.level==0 and panel.bear>0 and not panel.broken:
+							g.destruction.break_piece(i,Vector3.DOWN)
+					print("[events] meteor ",e.source.target," remaining levels ",tower.fallen)
 		"crane":
 			_tick_crane(e, t, authority)
 		"marbles":

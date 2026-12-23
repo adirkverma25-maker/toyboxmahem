@@ -12,6 +12,9 @@ const BUILDINGS := {
 		"doors":[["e",0.0,3.0,3.0],["s",-19.5,2.0,2.8],["n",-19.0,2.0,2.8]]}
 }
 const VIEWS := [
+	[Vector3(33.4,1.4,10),Vector3(35,2,-3)],
+	[Vector3(-38,2,4),Vector3(-41,2,12)],
+	[Vector3(43,10,26),Vector3(29,3,1)],
 	[Vector3(34,30,33), Vector3(0,3,0)],
 	[Vector3(-4,2.35,5.8), Vector3(2,3,-4)],
 	[Vector3(0,5.9,-14), Vector3(0,8.9,-25)],
@@ -23,6 +26,8 @@ const VIEWS := [
 	[Vector3(0,2,6), Vector3(0,4,-10)]
 ]
 const PADS := [
+	{"pos":Vector3(38,0,-5),"to":Vector3(22,7.2,-4)},
+	{"pos":Vector3(-38,0,5),"to":Vector3(-22,7.2,4)},
 	{"pos":Vector3(-10,0,3),"to":Vector3(-17,7.2,3)},
 	{"pos":Vector3(10,0,-3),"to":Vector3(17,7.2,-3)},
 	{"pos":Vector3(-13,0,-13),"to":Vector3(-5,6,-22)},
@@ -51,6 +56,8 @@ static func sectors() -> Array:
 
 static func height(x: float,z: float) -> float:
 	# Long, walkable approaches on both sides of a level shrine terrace.
+	if absf(x)>30:
+		return -.55*(1-smoothstep(1.8,3.6,absf(absf(x)-34)))
 	var r := Vector2(x,absf(z)-25).length()
 	return clampf((17.0-r)*0.55,0.0,6.0)
 
@@ -59,6 +66,8 @@ var phys: Phys
 var b: Builder
 var meshes := {}
 var draws := {}
+var streams := []
+var bamboo: MultiMesh
 var lights := []
 var roof := Mats.std("#28384a",0.56)
 var red := Mats.std("#a02e21",0.43)
@@ -74,6 +83,9 @@ func instances() -> void:
 	var sheet := KIT.instantiate()
 	for child in sheet.get_children():
 		if child is MeshInstance3D: meshes[str(child.name)]=child.mesh
+	var district := preload("res://assets/lantern/districts.glb").instantiate()
+	for id in ["Grove","Fern"]: meshes[id]=district.get_node(id).mesh
+	district.free()
 	for id in draws:
 		var inst := MultiMeshInstance3D.new()
 		inst.name=id
@@ -83,6 +95,7 @@ func instances() -> void:
 		mm.instance_count=draws[id].size()
 		for i in mm.instance_count: mm.set_instance_transform(i,draws[id][i])
 		inst.multimesh=mm
+		if id=="Grove": bamboo=mm
 		root.add_child(inst)
 	sheet.free()
 
@@ -92,10 +105,10 @@ func terrain() -> void:
 	var faces := PackedVector3Array()
 	var field := Geo.new()
 	var paths := Geo.new()
-	for x in range(-34,34):
+	for x in range(-45,47):
 		for z in range(-34,34):
 			var p := Vector2(x+0.5,z+0.5).abs()
-			var road := p.length()<9 or p.x<3 or p.y<4 or (absf(p.x-21)<3 and p.y<24) or (absf(p.y-22)<2 and p.x>14)
+			var road := absf(p.x-39)<1.5 or p.length()<9 or p.x<3 or p.y<4 or (absf(p.x-21)<3 and p.y<24) or (absf(p.y-22)<2 and p.x>14)
 			var mesh := paths if road else field
 			for d in [Vector2i(0,0),Vector2i(0,1),Vector2i(1,0),Vector2i(1,0),Vector2i(0,1),Vector2i(1,1)]:
 				var u: int=x+d.x
@@ -109,16 +122,16 @@ func terrain() -> void:
 	phys.trimesh(faces,"stone")
 	root.add_child(field.mesh_instance(grass))
 	root.add_child(paths.mesh_instance(paving))
-	b.box([-34,-2,-34],[34,-0.06,34],wood,"")
+	b.box([-45,-2,-34],[47,-.6,34],wood,"")
 	for sign_ in [-1,1]:
-		phys.box(Vector3(34.5*sign_,15,0),Vector3(.5,18,35),"wood")
-		phys.box(Vector3(0,15,34.5*sign_),Vector3(35,18,.5),"wood")
-		for i in range(-34,34):
+		phys.box(Vector3(1+46.5*sign_,15,0),Vector3(.5,18,35),"wood")
+		phys.box(Vector3(1,15,34.5*sign_),Vector3(47,18,.5),"wood")
+		for i in range(-45,47):
 			var y := height(i+.5,34)
 			b.box([i,-1,33.8*sign_-.2],[i+1,y+.9,33.8*sign_+.2],stone,"stone")
 			b.box([i,y+.9,33.8*sign_-.35],[i+1,y+1.08,33.8*sign_+.35],roof,"")
-		b.box([33.8*sign_-.2,0,-34],[33.8*sign_+.2,1,34],stone,"stone")
-		b.box([33.8*sign_-.35,1,-34],[33.8*sign_+.35,1.17,34],roof,"")
+		b.box([1+45.8*sign_-.2,0,-34],[1+45.8*sign_+.2,1,34],stone,"stone")
+		b.box([1+45.8*sign_-.35,1,-34],[1+45.8*sign_+.35,1.17,34],roof,"")
 	var sky := Weather.painted_sky(Mats.basic("#ffffff",ArenaValley.backdrop_texture(),false,true))
 	root.add_child(Geo.cylinder(70,70,80,64,1,true).mesh_instance(sky,Vector3(0,20,0),Basis(),false))
 
@@ -237,19 +250,91 @@ func assemble(parent: Node3D,physics: Phys) -> Dictionary:
 	for side in [-1,1]:
 		hill(side)
 		street(side)
+		river(side)
 	grove()
 	fountain()
 	instances()
 	batch.build(root)
-	var direction := Vector3(.44,-.78,.38).normalized()
-	var sun := Lighting.sun(root,"#fff1d6",4.8,direction,60)
+	var direction := Vector3(.67,-.74,.42).normalized()
+	var sun := Lighting.sun(root,"#ffe6b9",4.6,direction,73)
 	var pickups := [["turbo",4,0,3],["turbo",-4,0,3],["power",0,30,8],["infinite",0,-30,8]]
 	for s in [-1,1]:
 		pickups.append_array([["shield",s*17,0,9],["health",s*19,2,2.5],["health",s*23,-22*s,2.5],["health",s*5,23*s,8],["health",s*25,19*s,3],["health",s*8,0,2.5]])
 	var zones := []
+	for side in [-1,1]:
+		var x: float=side*39
+		zones.append({"name":"Bamboo Wharf" if side>0 else "River Market","min":[x-8,-34],"max":[x+8,34],"ambience":"brook"})
+		pickups.append(["health",x,0,3])
 	for h in sites():
 		var p: Vector3=h.pos
 		zones.append({"name":h.name,"min":[p.x-8,p.z-8],"max":[p.x+8,p.z+8],"ambience":"brick"})
 	zones.append({"name":"Lantern Hills","min":[-34,-34],"max":[34,34],"ambience":"brook"})
-	return {"root":root,"zones":zones,"pickup_probes":pickups,"animated":[],"sun":sun,"sun_dir":direction,
-		"point_lights":lights,"loose_bricks":null,"bounds":AABB(Vector3(-34,-1,-34),Vector3(68,29,68))}
+	return {"root":root,"bamboo":bamboo,"streams":streams,"zones":zones,"pickup_probes":pickups,"animated":[],"sun":sun,"sun_dir":direction,
+		"point_lights":lights,"loose_bricks":null,"bounds":AABB(Vector3(-45.2,-1,-34),Vector3(92,29,68))}
+
+func river(side: int) -> void:
+	var x := 34.0*side
+	var water := ShaderMaterial.new()
+	water.shader=preload("res://scripts/world/stream.gdshader")
+	streams.append([water,side])
+	b.box([x-2.72,-.59,-33.8],[x+2.72,-.17,33.8],water,"",{"cast":false})
+	for z in [-19,0,19]:
+		b.box([x-4,-.34,z-1.5],[x+4,.12,z+1.5],wood,"wood")
+		for i in range(-7,8):
+			b.box([x+i*.52-.25,.12,z-1.5],[x+i*.52+.25,.16,z+1.5],wood,"")
+		for sign_ in [-1,1]:
+			var edge: float=z+sign_*1.46
+			b.box([x-3.7,.84,edge-.08],[x+3.7,.96,edge+.08],red,"wood")
+			for j in range(-3,4,2):
+				b.cyl([x+j,.1,edge],.115,1,red,"wood",8)
+				b.cyl([x+j,1.1,edge],.135,.12,brass,"",8)
+			place("Toro",Vector3(x+side*4,0,edge),0,.67)
+		lantern_light(Vector3(x+side*4,1.8,z))
+	var pine := Mats.std("#b46b39",.64)
+	var fruit := [Mats.std("#ff852e",.42),Mats.std("#dd3750",.38),Mats.std("#99b653",.39)]
+	for z in [-21,-10,10,21]:
+		var cx := side*42.0
+		for i in [-1,1]:
+			for j in [-1,1]:
+				b.cyl([cx+i*2,0,z+j*2.9],.15,3.3,red,"wood",8)
+			b.obox([cx+i*1.45,3.7,z],[3.2,.23,7.8],Basis(Vector3.BACK,-.32*i),roof,"wood")
+			b.box([cx+i*2.92-.1,3.16,z-3.9],[cx+i*2.92+.1,3.37,z+3.9],red,"")
+			place("Chochin",Vector3(cx-side*2.42,2.56,z+i*2.3))
+		b.box([cx-.14,4.17,z-4],[cx+.14,4.37,z+4],brass,"")
+		for i in range(-2,3):
+			var back := cx+side*2
+			b.breakable_box([back-.11,0,z+i-.5],[back+.11,3.17,z+i+.5],pine,"soft","shutters","wood",{"round":.055})
+		b.breakable_box([cx-.83,0,z-1.48],[cx+.83,1.05,z+1.48],pine,"soft","counters","wood",{"round":.08})
+		# Dyed cloth shop curtains and three trays of fruit. Each tray falls
+		# with the counter in the same destruction group.
+		var dye := Mats.std("#2c506a" if z*side>0 else "#aa3824",.75)
+		var front := cx-side*2.78
+		for i in range(-2,3):
+			var mid: float=z+i*.72
+			b.box([front-.025,2.32,mid-.34],[front+.025,3.23,mid+.34],dye,"")
+			b.box([front-.032,2.39,mid-.34],[front+.032,2.43,mid+.34],brass,"")
+			b.geo(Geo.cylinder(.126,.126,.075,12),brass,[front,2.82,mid],Basis(Vector3.BACK,PI/2))
+		for i in 3:
+			var mid: float=z+i-.98
+			b.breakable_box([cx-.72,1.05,mid-.42],[cx+.72,1.15,mid+.42],brass,"decor","counters","wood",{"rests":true})
+			for j in 4:
+				var px := cx-.5+j*.33
+				b.breakable_box([px-.16,1.15,mid-.16],[px+.16,1.47,mid+.16],fruit[i],"decor","counters","wood",{"rests":true,"round":.15})
+		lantern_light(Vector3(cx-side*1.8,2.7,z))
+	var rng := RandomNumberGenerator.new()
+	rng.seed=321+side
+	for z in range(-32,33,2):
+		if abs(z)<=2 or abs(abs(z)-19)<3: continue
+		for bank in [30.7,37.2]:
+			if abs(z+side*5)<2 and bank>33: continue
+			var bx: float = side*bank
+			if rng.randf()<.65:
+				var scale := rng.randf_range(.77,1.33)
+				place("Grove",Vector3(bx,-.13,z),rng.randf()*TAU,scale)
+				phys.cylinder(Vector3(bx,1.65,z),1.8,.29,"wood")
+			for k in 3:
+				var px := bx+rng.randf_range(-.92,.92)
+				var pz := z+rng.randf_range(-1,1)
+				place("Fern",Vector3(px,height(px,pz),pz),rng.randf()*TAU,rng.randf_range(.54,1.16))
+	for z in range(-33,34,3):
+		place("Grove",Vector3(side*44.7,0,z),rng.randf()*TAU,1.4)
