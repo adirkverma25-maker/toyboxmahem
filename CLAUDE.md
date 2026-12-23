@@ -137,3 +137,5 @@ Beta 16.20 (story only, protocol unchanged): chapters 2-4 (Brookhollow, the Bedr
 Beta 16.21: the story overlay (captions, objective header, letterbox bars) vanished in 16.20 because hiding the chat menu hid `menu_box.get_parent().get_parent()` = the whole `overlay` (a `panel_at` box's parent is the panel; a label's grandparent is). The story test now checks the overlay, the objective header and talk captions are visible.
 
 Weapon animation pass (looks only, protocol unchanged): `ReloadStyles` (per-gun reload poses, spins, magazine flips and tosses, skins override), three-hit melee combos (`MeleeModel.COMBO` / `ARM_COMBO`), five melee skins (`Finishes.LIST` entries with a `melee` key, models in `assets/melee/skins.glb`), a trick per knife on the third slash. `Knife._reach` aims the forearm at an elbow low on the right each frame; the hand's `arm` part must keep that name. See `docs/motion-shop/README.md`.
+
+3.0.0: the realism pass on Lantern Hills and Toy City, the weapon animation pass above and the melee skins. `config/version` and the numeric file versions are now both 3.0.0 (the 1.99.N numbers were only for the 2.0 betas).
