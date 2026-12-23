@@ -182,6 +182,9 @@ func build(bounds: AABB, cache_key := "", step := 1.6, connectors := []) -> void
 	_ray.hit_back_faces = true
 	var mn := bounds.position
 	var mx := bounds.end
+	# The normal walk probe already covers the first metre below grade.
+	# Include lower storeys on maps that declare a deeper floor.
+	var extra_depth := -mn.y if mn.y < -1.0 else 0.0
 	var cands := []
 	var x := mn.x + 0.8
 	while x <= mx.x - 0.8:
@@ -189,9 +192,9 @@ func build(bounds: AABB, cache_key := "", step := 1.6, connectors := []) -> void
 		while z <= mx.z - 0.8:
 			var y := mx.y - 0.5
 			var guard := 0
-			while guard < 8 and y > -0.5:
+			while guard < 8 and y > -0.5 - extra_depth:
 				guard += 1
-				var hit := _cast(Vector3(x, y, z), Vector3.DOWN, y + 1)
+				var hit := _cast(Vector3(x, y, z), Vector3.DOWN, y + 1.0 + extra_depth)
 				if hit.is_empty():
 					break
 				var top: float = hit.position.y

@@ -136,7 +136,7 @@ func _init_game() -> void:
 	# pick-ups are dropped onto whatever surface is under them
 	var spots := []
 	for pr in arena.pickup_probes:
-		var d := phys.ray_dist(Vector3(pr[1], pr[3], pr[2]), Vector3.DOWN, pr[3] + 2, true)
+		var d := phys.ray_dist(Vector3(pr[1], pr[3], pr[2]), Vector3.DOWN, pr[3] + 2 - minf(arena.bounds.position.y, 0), true)
 		spots.append({"kind": pr[0], "pos": Vector3(pr[1], 0.0 if d == INF else pr[3] - d, pr[2])})
 	await _step("Teaching toys to walk", 0.5)
 	nav = NavGraph.new(phys)
@@ -149,8 +149,10 @@ func _init_game() -> void:
 	await nav.build_async(arena.bounds, "%s-%d" % [map.id, hash("%s|%d|%d" % [str(connectors), phys.static_fingerprint(), destruction.fingerprint()])], 1.6, connectors)
 	var hy: float = map.highY
 	# never on a breakable floor panel (it could be gone by the time someone spawns there)
-	spawn_points = nav.spawn_points(22, func(n): return n.open >= 6 and n.pos.y < hy - 1 and n.get("under", -1) < 0)
-	shelf_spawns = nav.spawn_points(10, func(n): return n.pos.y > hy and n.open >= 3 and n.get("under", -1) < 0)
+	# Keep first contact in the original arena. Side districts are flank routes.
+	var spawn_limit := 34.0 if map.id in ["toycity","lantern"] else INF
+	spawn_points = nav.spawn_points(22, func(n): return absf(n.pos.x) < spawn_limit and n.open >= 6 and n.pos.y < hy - 1 and n.get("under", -1) < 0)
+	shelf_spawns = nav.spawn_points(10, func(n): return absf(n.pos.x) < spawn_limit and n.pos.y > hy and n.open >= 3 and n.get("under", -1) < 0)
 	print("[nav] %d nodes in sealed pockets (no spawns there)" % nav.sealed_nodes().size())
 	weather = Weather.new()
 	r.world.add_child(weather)
@@ -529,6 +531,24 @@ func _autotest() -> void:
 		while match_.phase != "playing":
 			await get_tree().process_frame
 		var bad := 0
+		if map.id in ["toycity","lantern"]:
+			for side in [-1,1]:
+				var city: bool = map.id=="toycity"
+				var entry := Vector3(42*side,0,-24) if city else Vector3(28*side,0,0)
+				var exit_point := Vector3(42*side,0,24) if city else Vector3(39*side,0,0)
+				var middle := Vector3(42*side,-3.6,0) if city else Vector3(34*side,.12,0)
+				var point := nav.nearest(middle,false,1.8)
+				var left := nav.nearest(entry,false,2)
+				var right := nav.nearest(exit_point,false,2)
+				var clear := mini(point,mini(left,right))>=0
+				if clear:
+					for end in [left,right]:
+						if nav.path(end,point).is_empty() or nav.path(point,end).is_empty(): clear=false
+				if city and not pickups.list().any(func(item): return item.kind=="turbo" and item.pos.distance_to(middle)<.1):
+					print("[interiors] missing tunnel boost ", middle)
+					bad+=1
+				if not clear: bad+=1
+				print("[interiors] two-way route via ",middle,": ",clear)
 		var shot_i := 0
 		var blds: Dictionary = {"rome": ArenaRome.BUILDINGS, "valley": ArenaValley.BUILDINGS, "lantern": Maps.Lantern.BUILDINGS}.get(Maps.selected().id, ArenaToyCity.BUILDINGS)
 		for key in blds:
@@ -933,7 +953,7 @@ func _autotest() -> void:
 	print("[autotest] team scores %s, player pops %d deaths %d hp %.0f pos %s" % [str(match_.team_scores), player.actor.kills, player.actor.deaths, player.actor.health, str(player.actor.pos)])
 	var stuck := 0
 	for b in bots:
-		if b.actor.alive and b.actor.pos.y < -1:
+		if b.actor.alive and b.actor.pos.y < arena.bounds.position.y - 1:
 			stuck += 1
 	print("[autotest] bots below the floor: %d" % stuck)
 	var mk := 0

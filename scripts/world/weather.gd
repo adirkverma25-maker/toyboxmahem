@@ -103,6 +103,8 @@ func apply(id: String) -> void:
 		"snowy": {"bg": "#c3d0de", "fog": ["#d3deea", 30.0, 170.0], "hemi": ["#e6efff", "#8592a8"], "amb": 1.0, "sun": "#dbe6ff", "power": 0.65, "exposure": 0.9},
 		"fall": {"bg": "#e6b279", "fog": ["#e3b487", 60.0, 230.0], "hemi": ["#ffe0b8", "#85552f"], "amb": 0.95, "sun": "#ffba6b", "power": 1.05, "exposure": 0.96},
 	}[id]
+	if id=="sunny" and sky.has("daylight"):
+		look.merge(sky.daylight,true)
 	sky.background = look.bg
 	sky.fog = look.fog
 	sky.hemi = [look.hemi[0], look.hemi[1], float(sky.hemi[2]) * float(look.amb)]

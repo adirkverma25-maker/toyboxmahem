@@ -1,9 +1,9 @@
 class_name ArenaToyCity
-## Map 3: TOY CITY. A hobby-table model city: five model buildings around a fountain plaza, a park, a parking
+## Map 3: TOY CITY. A hobby-table model city: seven model buildings around a fountain plaza, a park, a parking
 ## lot and a market street, with a model railway running round the edge of the table. Jump pads take you up
 ## to the rooftops and ziplines link them.
 
-const CITY := {"x0": -34.0, "x1": 34.0, "z0": -34.0, "z1": 34.0}
+const CITY := {"x0": -50.0, "x1": 52.0, "z0": -34.0, "z1": 34.0}
 ## buildings: footprint, roof height, arcade side (open ground floor) and depth, colours
 ## buildings: footprint, roof height, arcade side (open ground floor) and depth, colours. All of them are hollow:
 ## doors on the ground floor, a floor per storey and a switchback staircase that ends in a roof hatch.
@@ -26,10 +26,20 @@ const BUILDINGS := {
 	"hotel": {"x0": 12.0, "x1": 24.0, "z0": 14.0, "z1": 25.0, "roof": 10.0, "arcade": "n", "depth": 3.0, "wall": "#ffd166", "trim": "#7b2cbf", "win": "#bde0fe", "floor": "#8d5a97",
 		"stairs": {"axis": "x", "a": 24.2, "bdir": 1, "s": 15.0, "dir0": 1},
 		"doors": [["n", 15.5, 2.2, 2.8], ["n", 20.5, 2.2, 2.8], ["w", 20.0, 2.0, 2.8]]},
+	"press": {"x0":-47.4,"x1":-36.4,"z0":-8.0,"z1":8.0,"roof":10.8,"arcade":"e","depth":3.0,
+		"wall":"#77c2bc","trim":"#1c3d58","win":"#ffc457","floor":"#ba875b",
+		"stairs":{"axis":"z","a":-46.6,"bdir":-1,"s":3.0,"dir0":-1},
+		"doors":[["e",0.0,3.0,3.0],["s",-44.0,2.0,2.8],["n",-44.0,2.0,2.8]]},
+	"works": {"x0":36.4,"x1":47.4,"z0":-8.0,"z1":8.0,"roof":12.0,"arcade":"w","depth":3.0,
+		"wall":"#da7648","trim":"#ffd669","win":"#7cbed4","floor":"#b7a187",
+		"stairs":{"axis":"z","a":46.6,"bdir":1,"s":0.8,"dir0":1},
+		"doors":[["w",0.0,3.0,3.0],["n",44.0,2.0,2.8],["s",44.0,2.0,2.8]]},
 }
 
 ## jump pads: feet on the pad -> landing spot (y is snapped to whatever is below at load)
 const PADS := [
+	{"pos":Vector3(-35,0,13),"to":Vector3(-40,10.8,5)},
+	{"pos":Vector3(35,0,-13),"to":Vector3(40,12,-5)},
 	{"pos": Vector3(-3, 0, -9.5), "to": Vector3(-3, 9, -17)},  # plaza -> town hall
 	{"pos": Vector3(6.5, 0, 6), "to": Vector3(20, 12, 4.5)},  # plaza -> department store
 	{"pos": Vector3(-7, 0, 6), "to": Vector3(-20.5, 16, 18.5)},  # plaza -> apartments
@@ -39,6 +49,8 @@ const PADS := [
 ]
 ## ziplines: feet positions at each end (rooftop ends sit a metre above the roof, just inside the edge)
 const ZIPS := [
+	{"a":Vector3(-37.5,11.8,-5),"b":Vector3(-24,8,-6)},
+	{"a":Vector3(37.5,13,4),"b":Vector3(24,13,4)},
 	{"a": Vector3(-19, 17.0, 12.8), "b": Vector3(-6, 10.0, -14.8)},  # apartments <-> town hall
 	{"a": Vector3(6.5, 10.0, -14.8), "b": Vector3(14.8, 13.0, -7.2)},  # town hall <-> department store
 	{"a": Vector3(18, 13.0, 7.2), "b": Vector3(17, 11.0, 14.8)},  # department store <-> hotel
@@ -650,19 +662,20 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 
 	# ---------------------------------------------------------------- THE TABLE
 	# play surface (painted baseboard) and the table around it
-	B.box([-37, -1.5, -37], [37, 0, 37], wood, "wood", {"visual": false})
+	B.box([-34,-4,-34],[34,0,34],wood,"wood",{"visual":false})
+	_districts(B,root)
 	var board := Real.ground(baseboard_texture(), baseboard_texture(true), [
 		{"id": "asphalt_02", "scale": 5.0}, {"id": "concrete_pavers", "scale": 2.4, "tint": "#f2ece2"}, {"id": "leafy_grass", "scale": 4.0},
 	], Rect2(-34, -34, 68, 68))
 	root.add_child(Real.ground_mesh(Rect2(-34, -34, 68, 68), 0.005, board))
-	B.box([-37, -1.5, -37], [37, -0.02, 37], wood, "", {"tile": 1.0 / 10})
-	# raised wooden lip round the edge, then invisible walls
-	for e in [[[-34.6, 0, -34.6], [34.6, 0.5, -34.0]], [[-34.6, 0, 34.0], [34.6, 0.5, 34.6]], [[-34.6, 0, -34.0], [-34.0, 0.5, 34.0]], [[34.0, 0, -34.0], [34.6, 0.5, 34.0]]]:
-		B.box(e[0], e[1], M.bed_wood, "wood", {"round": 0.12})
-	phys.box(Vector3(0, 20, C.z0 - 0.5), Vector3(36, 21, 0.5), "wood")
-	phys.box(Vector3(0, 20, C.z1 + 0.5), Vector3(36, 21, 0.5), "wood")
-	phys.box(Vector3(C.x0 - 0.5, 20, 0), Vector3(0.5, 21, 36), "wood")
-	phys.box(Vector3(C.x1 + 0.5, 20, 0), Vector3(0.5, 21, 36), "wood")
+	B.box([-53,-5,-37],[55,-4,37],wood,"",{"tile":.1})
+	for side in [-1,1]:
+		var z: float = side*34.3
+		var x: float = side*51.3+1
+		B.box([-53,-4,z-.3],[55,.5,z+.3],M.bed_wood,"wood")
+		B.box([x-.3,-4,-34],[x+.3,.5,34],M.bed_wood,"wood")
+		phys.box(Vector3(1,18,z),Vector3(52,23,.3),"wood")
+		phys.box(Vector3(x,18,0),Vector3(.3,23,35),"wood")
 	# table legs and the hobby room far below and around (visual only)
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
@@ -719,6 +732,43 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	var lights := []
 	for key in BUILDINGS:
 		_building(B, root, BUILDINGS[key], key, lights)
+	for side in [-1,1]:
+		var id := "press" if side<0 else "works"
+		var height: float=BUILDINGS[id].roof
+		B.begin(id,height)
+		var nameplate := sign_mat("DAILY PLAY" if side<0 else "BLOCK WORKS","#1c3d58","#ffde88")
+		var sign_board := Geo.plane(8.2,1.62).mesh_instance(nameplate,Vector3(36.18*side,5.4,0),Basis(Vector3.UP,-side*PI/2))
+		root.add_child(sign_board)
+		B.attach(sign_board,id)
+		_ac_unit(B,[42*side,height,0],PI/2)
+		if side>0:
+			for z in [-6,-3]:
+				B.cyl([44,height,z],.74,4.7,pole,"metal",16,.57)
+				for j in 3:
+					B.cyl([44,height+2.1+j,z],.7,.4,orange,"",16)
+		else:
+			B.cyl([-44,height,5],.14,5,pole,"metal",8)
+			for j in 4:
+				B.cyl([-44,height+2+j*.84,5],1.12-j*.23,.16,white,"",16)
+			B.cyl([-44,height+5,5],.22,.32,lamp_glow,"",8)
+		B.end()
+		for z in [-1,1]:
+			_lamp_post(B,[35.2*side,0,9.8*z],pole,lamp_glow)
+			_lamp_post(B,[45.7*side,0,22*z],pole,lamp_glow)
+			for j in 3:
+				_tree(B,[(35+j*5.8)*side,0,32*z],1.21+j*.24,leaf if j%2 else leaf2)
+			_tree(B,[47*side,0,11*z],1.48,leaf)
+			if side>0:
+				for i in 4: _cone(B,[38,0,z*(14+i*2)],orange,white)
+			else:
+				for i in 4:
+					_tree(B,[-47.5,0,z*(15+i*4.4)],1.3,leaf2 if i%2 else leaf)
+				B.begin(id,3.6)
+				for i in range(-3,4):
+					var awning := red if i%2 else white
+					B.obox([-41+i,3.26,z*8.63],[1,.16,1.63],E(.32*z,0,0),awning,"")
+					B.box([-41.5+i,2.71,z*9.4-.06],[-40.5+i,3.06,z*9.4+.06],awning,"")
+				B.end()
 	var tb: Dictionary = BUILDINGS.townhall
 	# town hall: front steps, a clock gable and a flagpole on the roof
 	for i in 3:
@@ -911,6 +961,8 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 
 	# ---------------------------------------------------------------- GAMEPLAY DATA
 	var zones := [
+		{"name":"Print Row","min":[-50,-34],"max":[-34,34],"ambience":"brick"},
+		{"name":"Foundry Yard","min":[34,-34],"max":[52,34],"ambience":"garage"},
 		{"name": "Town Hall", "min": [-11, -27], "max": [11, -11], "ambience": "brick"},
 		{"name": "Department Store", "min": [11.5, -9], "max": [27, 9], "ambience": "closet"},
 		{"name": "Apartments", "min": [-27, 11], "max": [-13, 26], "ambience": "bed"},
@@ -922,6 +974,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 		{"name": "Fountain Plaza", "min": [-34, -34], "max": [34, 34], "ambience": "rug"},
 	]
 	var pickup_probes := [
+		["turbo",-42,0,-1], ["turbo",42,0,-1], ["health",-40,4,13], ["health",40,-4,15],
 		["health", 0, -10.5, 3], ["health", -10, 8, 3], ["health", 10, -10, 3], ["health", -20, -19, 3],
 		["health", 20, -17, 3], ["health", 0, 15.5, 3], ["health", -4, -17.5, 12], ["health", 21, -4.5, 15],
 		["shield", -19, 17.5, 19], ["shield", 19.5, 18, 13], ["turbo", -28, 0, 3], ["infinite", -17.5, -2.5, 10], ["health", 4, -20, 2.5], ["health", 21, -3, 2.5], ["shield", -18.5, 20, 2.5],
@@ -930,6 +983,58 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	return {
 		"root": root, "zones": zones, "pickup_probes": pickup_probes, "animated": animated, "sun": sun, "sun_dir": sun_dir,
 		"point_lights": [lamp, fill] + lights, "loose_bricks": loose,
-		"bounds": AABB(Vector3(C.x0, 0, C.z0), Vector3(C.x1 - C.x0, 28, C.z1 - C.z0)),
+		"bounds": AABB(Vector3(C.x0, -3.6, C.z0), Vector3(C.x1 - C.x0, 31.6, C.z1 - C.z0)),
 		"window": {"x0": -55.0, "x1": 15.0, "y0": 10.0, "y1": 50.0, "z": -120.0},
 	}
+
+# Split the two board extensions around the underpasses. Top faces of the ramps
+# meet the street at z = +/-23 and the service floor at z = +/-13.
+static func _districts(b: Builder, root: Node3D) -> void:
+	var paving := Real.mat("concrete_pavers",{"scale":2.4,"tint":"#d6c5ac"})
+	var concrete := Real.mat("large_sandstone_blocks_01",{"scale":2.0,"tint":"#8396a8"})
+	var steel := Mats.metal("#304366",.47)
+	var glow := Mats.glow("#ffcf77",2.2)
+	for side in [-1,1]:
+		var x: float = side*42
+		var lo := -50 if side<0 else 34
+		var hi := -34 if side<0 else 52
+		b.box([lo,-4,-34],[x-2.5,0,34],paving,"stone")
+		b.box([x+2.5,-4,-34],[hi,0,34],paving,"stone")
+		b.box([x-2.5,-.4,-13],[x+2.5,0,13],paving,"stone")
+		b.box([x-2.5,-4,-13],[x+2.5,-3.6,13],concrete,"stone")
+		for sign_ in [-1,1]:
+			var z: float = 28.5*sign_
+			b.box([x-2.5,-4,z-5.5],[x+2.5,0,z+5.5],paving,"stone")
+			b.slab([x,0,23*sign_],[x,-3.6,13*sign_],5,.35,concrete,"stone")
+			for k in [-1,1]:
+				var rail: float = x+2.55*k
+				b.box([rail-.1,0,18*sign_-4],[rail+.1,.84,18*sign_+4],steel,"metal")
+				b.box([rail-.11,.84,18*sign_-4],[rail+.11,.93,18*sign_+4],glow,"")
+			for j in 3:
+				var cx: float = x-side*(4.5+j%2*1.5)
+				var cz: float = z+2*(j-1)
+				b.breakable_brick([cx-1,0,cz-.9],[cx+1,1.1+j*.45,cz+.9],["#d0593d","#e7ad33","#28646f"][j],"soft","freight")
+		for z in range(-12,13,4):
+			b.box([x-2.5,-.56,z-.13],[x+2.5,-.4,z+.13],steel,"")
+			b.box([x-1,-.59,z-.11],[x+1,-.56,z+.11],glow,"")
+			for k in [-1,1]:
+				var rib: float = x+2.39*k
+				b.box([rib-.11,-3.6,z-.13],[rib+.11,-.4,z+.13],steel,"metal")
+		for j in [-1,1]:
+			var cx: float = x+j*1.65
+			b.breakable_box([cx-.62,-3.6,j*4-.6],[cx+.62,-2.5,j*4+.6],steel,"soft","service")
+		for k in [-1,1]:
+			var wall: float=x+k*2.31
+			b.box([wall-.045,-3.23,-13],[wall+.045,-3.15,13],glow,"")
+			b.box([wall-.055,-1.03,-13],[wall+.055,-.85,13],steel,"")
+	var sheet := preload("res://assets/lantern/districts.glb").instantiate()
+	var crane := sheet.get_node("Gantry")
+	crane.owner=null
+	crane.reparent(root,false)
+	crane.position=Vector3(48,0,26)
+	sheet.free()
+	b.box([47,0,25],[49,1.2,27],steel,"metal")
+	for x in [47.2,48.8]:
+		for z in [25.2,26.8]:
+			b.cyl([x,1.2,z],.14,17,steel,"metal",8)
+	b.box([45,8.54,15.55],[51,9.17,16.45],steel,"metal",{"visual":false})

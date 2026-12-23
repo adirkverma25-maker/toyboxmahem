@@ -11,12 +11,12 @@ static func get_map(id: String) -> Dictionary:
 		"lantern":
 			return {
 				"id":"lantern", "name":"Lantern Hills",
-				"blurb":"An Edo-era festival beneath cherry blossoms. Hold the fountain court or take the lantern paths to the twin shrines.",
+				"blurb":"An Edo-era festival beneath cherry blossoms. Fight through the fountain court, cross the bamboo riverbanks or climb the twin shrines.",
 				"loading":"Lighting the paper lanterns", "build":Lantern.build,
-				"ambient":func(_arena,_phys,_fx,audio): return Petals.new(audio),
+				"ambient":func(arena,_phys,_fx,audio): return Petals.new(audio,arena),
 				"pads":Lantern.PADS,"zips":Lantern.ZIPS,"hillSites":Lantern.sites(),
 				"sectors":Lantern.sectors(),"homes":[0,3,1],"highY":5.6,"blockDrops":false,
-				"sky":{"background":"#87b5dc","fog":["#f2d7cf",80.0,200.0],"env":.58,"exposure":.98,"hemi":["#ffe7cc","#887956",.9]},
+				"sky":{"daylight":{"fog":["#c3d3c7",28.0,108.0],"hemi":["#ffe8c2","#58776d"],"power":1.06,"sun":"#ffe2ae"},"background":"#87b5dc","fog":["#d2dcca",36.0,118.0],"env":.58,"exposure":.98,"hemi":["#ffe7cc","#887956",.9]},
 				"menuCam":{"r":32.0,"h":23.0},"views":Lantern.VIEWS,
 				"ffaIntro":"Take the tea house roof, cross the shrine lines or slip through the pagodas.",
 			}
@@ -52,14 +52,15 @@ static func get_map(id: String) -> Dictionary:
 		"toycity":
 			return {
 				"id": "toycity", "name": "Toy City",
-				"blurb": "New. A model city on a hobby table: five rooftops linked by ziplines, jump pads up from the streets, a fountain plaza, a park, a market square and a model railway round the edge.",
+				"blurb": "Ride the lines between seven rooftops, flank through the service tunnels or fight through the construction yard.",
 				"loading": "Painting the model city",
 				"build": ArenaToyCity.build,
 				"ambient": func(_arena, _phys, _fx, audio): return ToyCityAmbient.new(audio),
 				"pads": ArenaToyCity.PADS, "zips": ArenaToyCity.ZIPS,
 				"hillSites": ArenaToyCity.HILL_SITES.duplicate(true), "sectors": ArenaToyCity.sectors(), "homes": ArenaToyCity.HOMES.duplicate(),
 				"highY": 8.0, "blockDrops": false,
-				"sky": {"background": "#e9dcc6", "fog": ["#e9dcc6", 110.0, 300.0], "env": 0.5, "exposure": 0.95, "hemi": ["#fff4e0", "#9a7b5a", 0.9]},
+				"sky": {"daylight":{"fog":["#efdbc9",48.0,162.0],"power":1.02,"hemi":["#fff1d9","#7686a0"]},"background": "#e9dcc6", "fog": ["#e9dcc6", 62.0, 175.0], "env": 0.5, "exposure": 0.95, "hemi": ["#fff4e0", "#9a7b5a", 0.9]},
+				"views":[[Vector3(22,15,32),Vector3(43,7,11)],[Vector3(-29,3,14),Vector3(-42,5,0)],[Vector3(42,-1.95,10),Vector3(42,-2,-10)],[Vector3(39,32,52),Vector3(0,2,0)]],
 				"menuCam": {"r": 33.0, "h": 34.0},
 				"ffaIntro": "Seven toys start up on the rooftops. Jump pads and ziplines get you up there.",
 			}
