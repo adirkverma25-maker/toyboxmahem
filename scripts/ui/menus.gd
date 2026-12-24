@@ -2719,7 +2719,7 @@ func story_menu(earned := -1) -> void:
 	var index := clampi(int(data.chapter),0,book.size()-1)
 	var checkpoint := int(data.checkpoint)
 	if data.cleared.has(index) and index+1<book.size() and not data.cleared.has(index+1):
-		index+=1  # a chapter added after you finished the last one (the epilogue)
+		index+=1  # a chapter added after you finished the last one
 		checkpoint=0
 	var action := "Replay" if data.cleared.has(index) else ("Begin" if index==0 else "Continue")
 	var go := UI.btn(action+"   /   "+book[index].TITLE,"primary",false,func(): cb.story.call(index,checkpoint))

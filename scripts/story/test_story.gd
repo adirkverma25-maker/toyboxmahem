@@ -80,7 +80,7 @@ func run(g, name: String, shots: String) -> void:
 			for j in 88:
 				g._world_tick(0.25,false)
 				s.tick(0.25)
-				if shots!="" and ((index==0 and j in [16,25,59,81]) or (index!=0 and j==15) or (index==7 and j==30)):
+				if shots!="" and ((index==0 and j in [16,25,59,81]) or (index!=0 and j==15) or (index==7 and j==30) or (index==8 and j in [6,28]) or (index==9 and j in [8,30,54])):
 					await capture(g,shots,"film_%d_%d"%[index,j])
 				if s.ending: break
 			break
@@ -246,6 +246,8 @@ func run(g, name: String, shots: String) -> void:
 					if s.current()!=step or s.waiting>0 or s.talking(): break
 					for u in s.brood.units.duplicate(): s.brood.hurt(u,99999)
 					s.tick(0.05)
+			"beams","mirrors","takes","lineup","candles","dolls","lamplighter":
+				await play_act(g,s,step,index,shots)
 			"battle","duo":
 				if step[0]=="duo":
 					s.tick(1.4)
@@ -391,7 +393,8 @@ func run(g, name: String, shots: String) -> void:
 		s.tick(0.01)
 	check(s.ending,"finished")
 	if index==2: check(s.data.flags.has("ink") and s.data.flags.has("seal") and s.data.flags.has("scroll") and s.data.flags.has("build"),"crafted")
-	if index in [2,3,4]: check(hubs==3,"three downtimes")
+	if index in [2,3,4,8,9]: check(hubs==3,"three downtimes")
+	check(Actor.gravity_scale==1.0 and not g.weather.power_cut,"no act leaks out of its beat")
 	print("[campaign-clock] ",index," ",s.data.seconds," ",s.data.to_scroll)
 	print("[story] talks %d camps %d patrols %d alien fights %d" % [talks,camps,patrols,aliens])
 	print("[story] failures=",failures)
@@ -438,11 +441,11 @@ func play_hub(g,s,step,index,shots) -> void:
 		if shots!="" and hubs==1:
 			for n in 6: s.tick(0.03)
 			await capture(g,shots,"armory_%d"%index)
-		var want: String=["atm","ranger","repeater"][index-2]
+		var want: String={2:"atm",3:"ranger",4:"repeater",8:"sizzler",9:"thunderspring"}[index]
 		s.menu.sel=s.menu.ids.find(["gun",want])
 		press(s,"inspect")
 		check(s.data.guns.has(want) and s.gun==want,"bought "+want)
-		var ab: String=["dash","grapple","rewind"][index-2]
+		var ab: String={2:"dash",3:"grapple",4:"rewind",8:"burst",9:"dash"}[index]
 		s.menu.sel=s.menu.ids.find(["ability",ab])
 		press(s,"inspect")
 		check(s.actor.abilities==[ab],"ability "+ab)
@@ -476,6 +479,289 @@ func play_hub(g,s,step,index,shots) -> void:
 			await capture(g,shots,"site_"+site)
 	else:
 		check(s.waiting>0 or (s.talking() and s.menu.is_empty()) or s.current()!=step,"downtime over")
+
+func pop_all(s) -> void:
+	for u in s.brood.units.duplicate():
+		if u.kind!="lamplighter" and u.kind!="wick": s.brood.hurt(u,99999)
+
+func look_at(s,p: Vector3) -> void:
+	var d: Vector3=p-s.actor.eye_pos()
+	s.actor.yaw=atan2(-d.x,-d.z)
+	s.actor.pitch=asin(clampf(d.normalized().y,-1,1))
+
+func snap(g,s,shots,id: String,from: Vector3,at: Vector3) -> void:
+	if shots=="": return
+	s.actor.teleport(from)
+	for n in 6:
+		look_at(s,at)
+		s.actor.health=s.actor.max_health
+		g._game_tick(0.02,0.02,false)
+	look_at(s,at)
+	g._game_tick(0.01,0.01,false)
+	await capture(g,shots,id)
+
+## Flood the floor of an excursion site from where you arrive, one toy-width at a time: true if you can walk to p.
+var walked := {}
+func reaches(s,index,which: int,p: Vector3) -> bool:
+	var key := "%d:%d"%[index,which]
+	var o: Vector3=s.Jn.origin(which)
+	if not walked.has(key):
+		var seen := {}
+		var first: Vector3=s.Jn.arrive(index,which)-o
+		var todo := [Vector2i(roundi(first.x),roundi(first.z))]
+		seen[todo[0]]=true
+		while not todo.is_empty():
+			var c: Vector2i=todo.pop_back()
+			for d in [Vector2i(1,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(0,-1)]:
+				var n: Vector2i=c+d
+				if seen.has(n) or absi(n.x)>31 or absi(n.y)>31: continue
+				if not s.g.phys.capsule_fits(o+Vector3(n.x,s.Jn.local_height(s.Jn.SITES[index][which],n.x,n.y)+0.3,n.y),0.34,0.45): continue
+				seen[n]=true
+				todo.append(n)
+		walked[key]=seen
+	var q := p-o
+	for x in range(-2,3):
+		for z in range(-2,3):
+			if walked[key].has(Vector2i(roundi(q.x)+x,roundi(q.z)+z)): return true
+	return false
+
+## Chapters 8 and 9: every job, its fail state and its way through.
+func play_act(g,s,step,index,shots) -> void:
+	var a = s.acts
+	var Jn = s.Jn
+	var over := func(): return s.waiting>0 or s.talking() or s.current()!=step
+	match step[0]:
+		"beams":
+			for m in s.route[s.beat+1][4].mirrors+[step[2],s.route[s.beat+2][2]]: check(reaches(s,8,0,m),"walk the backlot to %s"%m)
+			await snap(g,s,shots,"beams",Jn.at(8,0,0,27,0.3),Jn.at(8,0,0,8,2.5))
+			s.tick(0.01)
+			s.actor.teleport(a.lights[0].at+Vector3.UP*0.3)
+			for k in 14:
+				s.actor.teleport(a.lights[0].at+Vector3.UP*0.3)
+				s.tick(0.1)
+			check(not s.brood.units.is_empty(),"standing in a searchlight raises the alarm")
+			pop_all(s)
+			# there is a way through without being seen: wait for each light to swing off, then go
+			var hid := 0
+			for l in a.lights:
+				if not s.g.phys.los(l.from,Jn.at(8,0,-5,20.8,1.2),true): hid+=1
+			check(hid>0,"the painted flats hide you from a tower")
+			s.actor.teleport(step[2]+Vector3.UP*0.3)
+			s.tick(0.05)
+			check(over.call(),"crossed the backlot")
+		"mirrors":
+			for m in a.mirrors: check(s.g.phys.capsule_fits(m.at+Vector3(1.4,0.3,0),0.3,0.4),"room to stand at a mirror")
+			check(a.solved==0,"mirrors start wrong")
+			for i in a.mirrors.size():
+				var m = a.mirrors[i]
+				var next: Vector3=a.mirrors[i+1].at if i+1<a.mirrors.size() else a.screen
+				var way: Vector3=(next-m.at)
+				way.y=0
+				check(s.g.phys.ray_dist(m.at+Vector3.UP*1.5+way.normalized()*0.8,way.normalized(),way.length()-1.8,true)==INF,"beam %d has a clear path"%i)
+				if i==2: await snap(g,s,shots,"mirrors",Jn.at(8,0,-2,1.5,0.3),Jn.at(8,0,0,-20,4))
+				for k in 8:
+					if m.turn==m.right: break
+					s.actor.teleport(m.at+Vector3(1.2,0.3,0))
+					press(s,"inspect")
+				check(a.solved==i+1,"mirror %d passes the light on"%(i+1))
+				check(not s.brood.units.is_empty(),"ushers answer mirror %d"%(i+1))
+				pop_all(s)
+			for k in 60:
+				if over.call(): break
+				pop_all(s)
+				s.tick(0.1)
+			aliens+=1
+			check(over.call(),"the screen burns")
+		"takes":
+			for m in [step[2],s.route[s.beat+1][2],s.route[s.beat+2][2]]: check(reaches(s,8,1,m),"walk the soundstage to %s"%m)
+			s.equip("plasti9")
+			a.kept_gun="plasti9"
+			for i in 3:
+				check(a.take==i and a.take_state=="clap","take %d is called"%(i+1))
+				for k in 40:
+					if a.take_state=="fight": break
+					s.tick(0.1)
+				if i==0: check(s.gun=="knife","blades only")
+				if i==1: check(s.gun=="plasti9" and g.weather.power_cut,"your blaster back, lights out")
+				if i==2: check(Actor.gravity_scale<0.5 and not g.weather.power_cut,"moon gravity")
+				await snap(g,s,shots,"take_%d"%(i+1),Jn.at(8,1,0,14,0.3),Jn.at(8,1,0,-4,1.5))
+				for k in 30:
+					if s.brood.units.is_empty(): break
+					pop_all(s)
+				s.tick(0.05)
+			aliens+=3
+			check(over.call(),"all three takes")
+		"lineup":
+			check(a.suspects.size()==4,"four Dazzles")
+			await snap(g,s,shots,"lineup",Vector3(-3.6,0.3,-4.0),Vector3(-3.6,1.2,-10))
+			var fake = null
+			for x in a.suspects:
+				check(s.g.phys.capsule_fits(x.rig.position+Vector3.UP*0.3,0.3,0.45),"a Dazzle stands in the open")
+				if not x.real: fake=x
+			for x in a.suspects.duplicate():
+				s.actor.teleport(x.rig.position+Vector3(0,0.3,1.5))
+				press(s,"inspect")
+				check(s.talking() and x.asked,"each one answers")
+				await_lines(s)
+			s.actor.teleport(fake.rig.position+Vector3(0,0.3,1.5))
+			press(s,"inspect")
+			check(a.suspects.size()==3 and not s.brood.units.is_empty() and not a.sorting,"a wrong guess lets one loose")
+			pop_all(s)
+			for x in a.suspects.duplicate():
+				if x.real:
+					s.actor.teleport(x.rig.position+Vector3(0,0.3,1.5))
+					press(s,"inspect")
+			check(a.sorting and s.brood.units.size()==4,"the fakes turn")
+			for k in 30:
+				if over.call(): break
+				pop_all(s)
+				s.tick(0.05)
+			check(s.world.cast.duchessDazzle.visible,"the real Dazzle is back")
+			aliens+=1
+		"candles":
+			for c in a.candle_list: check(reaches(s,9,0,c.at),"walk the sill to %s"%c.at)
+			check(reaches(s,9,0,step[2]) and reaches(s,9,0,s.route[s.beat+2][2]),"walk to the lantern and home")
+			s.actor.teleport(Jn.at(9,0,2,26,0.3))
+			s.actor.spawn_protect_until=0
+			for k in 250:
+				if a.cold>=100: break
+				s.tick(0.1)
+			var hp: float=s.actor.health
+			s.tick(0.5)
+			check(a.cold>=100 and s.actor.health<hp,"the cold hurts")
+			for i in a.candle_list.size():
+				var c = a.candle_list[i]
+				check(s.g.phys.capsule_fits(c.at+Vector3(0,0.3,1.8),0.3,0.4),"room at candle %d"%(i+1))
+				if i==3: await snap(g,s,shots,"candles",Jn.at(9,0,2,14,0.3),Jn.at(9,0,-2,-12,2))
+				s.actor.teleport(c.at+Vector3(0,0.3,1.8))
+				s.actor.health=s.actor.max_health
+				hold(s,"inspect",1.4)
+				check(c.lit,"candle %d lit"%(i+1))
+				if i==0:
+					for k in 50: s.tick(0.1)
+					check(a.cold<1,"a candle warms you")
+				pop_all(s)
+			s.tick(0.05)
+			s.actor.teleport(step[2]+Vector3.UP*0.3)
+			s.tick(0.05)
+			aliens+=1
+			check(over.call(),"reached the old lantern")
+		"dolls":
+			for k in a.keys: check(reaches(s,9,1,k.at),"walk the attic to %s"%k.at)
+			check(reaches(s,9,1,s.route[s.beat+1][2]) and reaches(s,9,1,s.route[s.beat+2][2]),"walk to the chest and home")
+			print("[story] attic floor open ",walked["9:1"].size())
+			var d = a.doll_list[0]
+			s.actor.teleport(d.root.position+Vector3(0,0.3,5))
+			look_at(s,d.root.position+Vector3.UP*1.5)
+			a.t=1.0
+			var at: Vector3=d.root.position
+			for k in 10: s.tick(0.05)
+			check(d.root.position.distance_to(at)<0.01,"a nutcracker holds still while you watch")
+			await snap(g,s,shots,"dolls",d.root.position+Vector3(0.6,0.3,3.4),d.root.position+Vector3.UP*1.4)
+			a.t=1.0
+			s.actor.yaw+=PI
+			for k in 10: s.tick(0.05)
+			check(d.root.position.distance_to(at)>0.8,"it creeps up when you look away")
+			s.actor.spawn_protect_until=0
+			var hp: float=s.actor.health
+			for k in 60:
+				s.tick(0.05)
+				if s.actor.health<hp: break
+			check(s.actor.health<hp and d.root.position.distance_to(d.home)<0.5,"it hits you and goes back to its place")
+			for k in a.keys.duplicate():
+				check(s.g.phys.capsule_fits(k.at+Vector3(0,0.3,1.3),0.3,0.4),"room at a key")
+				s.actor.teleport(k.at+Vector3(0,0.3,1.3))
+				s.actor.health=s.actor.max_health
+				press(s,"inspect")
+				if shots!="" and k==a.keys[0]: await snap(g,s,shots,"attic",Jn.at(9,1,0,22,0.3),Jn.at(9,1,0,-10,2))
+			check(over.call(),"three keys")
+		"lamplighter":
+			await play_boss(g,s,step,shots,over)
+
+func play_boss(g,s,step,shots,over) -> void:
+	var a = s.acts
+	var boss = a.brood_unit
+	for k in 30: s.tick(0.05)
+	check(a.wicks.size()==3 and boss.shut,"three lanterns shield it")
+	var hp: float=boss.hp
+	s.brood.hurt(boss,500)
+	check(boss.hp==hp,"shots bounce off while they burn")
+	await snap(g,s,shots,"boss_1",Vector3(0,0.3,13),boss.root.position+Vector3.UP*1.6)
+	# its fire: a ring where you stand, then a hit if you stay
+	s.actor.spawn_protect_until=0
+	s.actor.health=s.actor.max_health
+	for k in 120:
+		s.tick(0.05)
+		if s.actor.health<s.actor.max_health: break
+	check(s.actor.health<s.actor.max_health,"standing in the fire ring hurts")
+	s.actor.health=s.actor.max_health
+	for w in a.wicks.duplicate(): s.brood.hurt(w,500)
+	s.tick(0.02)
+	check(a.open_t>0,"it drops when the lanterns break")
+	s.tick(0.02)
+	# a real shot from the ground reaches it
+	s.actor.teleport(Vector3(boss.root.position.x,0.3,boss.root.position.z+6))
+	hp=boss.hp
+	var origin: Vector3=s.actor.eye_pos()
+	var ray: Vector3=(boss.root.position+Vector3.UP*1.5-origin).normalized()
+	s.brood.fire(s.actor,s.actor.weapon(),origin,ray,origin,0.0)
+	check(boss.hp<hp,"a live shot lands")
+	# let it close again, unbeaten: the lanterns come back
+	for k in 200:
+		if a.open_t<=0: break
+		s.actor.health=s.actor.max_health
+		s.tick(0.05)
+	s.tick(0.05)
+	check(a.wicks.size()==3,"the lanterns come back")
+	for w in a.wicks.duplicate(): s.brood.hurt(w,500)
+	s.tick(0.05)
+	s.tick(0.02)
+	s.brood.hurt(boss,99999)
+	check(absf(boss.hp-a.BOSS_HP*2/3)<1,"one phase at a time")
+	s.actor.health=s.actor.max_health
+	s.tick(0.02)
+	check(a.phase==1 and g.weather.power_cut and not boss.root.visible,"it hides in the dark")
+	# popped here: you come back to this phase
+	s.actor.alive=false
+	s.tick(0.02)
+	for k in 6:
+		if s.talking(): s.tick(999.0)
+	s.tick(0.02)
+	a=s.acts
+	boss=a.brood_unit
+	check(a.phase==1 and not boss.is_empty(),"a restart keeps the phase")
+	for b in a.braziers:
+		check(s.g.phys.capsule_fits(b.at+Vector3(0,0.3,1.4),0.3,0.4),"room at a brazier")
+		s.actor.teleport(b.at+Vector3(0,0.3,1.4))
+		s.actor.health=s.actor.max_health
+		if b==a.braziers[1]: await snap(g,s,shots,"boss_2",Vector3(0,0.3,14),Vector3(-5,1.5,0))
+		s.actor.teleport(b.at+Vector3(0,0.3,1.4))
+		hold(s,"inspect",1.3)
+		check(b.lit,"brazier lit")
+		pop_all(s)
+	check(a.open_t>0 and boss.root.visible and not g.weather.power_cut,"three lights find it")
+	s.tick(0.02)
+	s.brood.hurt(boss,99999)
+	s.tick(0.02)
+	check(a.phase==2 and not boss.shut,"last phase, always open")
+	for k in 60:
+		s.actor.health=s.actor.max_health
+		s.tick(0.05)
+	await snap(g,s,shots,"boss_3",Vector3(-3,0.3,14),boss.root.position+Vector3.UP*1.4)
+	# stand still on the beams' path: they burn you
+	s.actor.teleport(a.centre+Vector3(0,0.3,9))
+	s.actor.spawn_protect_until=0
+	s.actor.health=s.actor.max_health
+	var burnt := false
+	for k in 160:
+		s.actor.pos=a.centre+Vector3(0,0.05,9)
+		s.tick(0.05)
+		if a.burnt>0: burnt=true
+		s.actor.health=s.actor.max_health
+	check(burnt,"the beams sweep the plaza")
+	s.brood.hurt(boss,99999)
+	s.tick(0.05)
+	check(over.call(),"the Lamplighter is out")
 
 ## Let a chat's lines play out until its question menu is back.
 func await_lines(s) -> void:

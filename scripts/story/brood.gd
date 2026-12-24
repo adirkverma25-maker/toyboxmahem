@@ -277,9 +277,9 @@ var next_burn := 0.0
 ## The shells carry more than hatchlings. Kinds: stalker (fast, leaps), spitter (lobs acid from range),
 ## trooper (soldier: strafes and fires plasma bursts; the head takes double), brute (armoured front, charges).
 ## Hatchlings from spawn() have no "kind" key and keep their old code; spawn_mix makes kind "hatchling".
-const HP := {"stalker":75.0,"spitter":110.0,"trooper":150.0,"brute":650.0,"hatchling":30.0,"anchor":90.0}
+const HP := {"stalker":75.0,"spitter":110.0,"trooper":150.0,"brute":650.0,"hatchling":30.0,"anchor":90.0,"wick":120.0,"lamplighter":4200.0}
 ## [height of the hit sphere's centre, radius] per part; part 1 is the head (double damage)
-const BOXES := {"stalker":[[0.62,0.62]],"spitter":[[0.95,0.8]],"trooper":[[1.15,0.5],[1.86,0.27]],"brute":[[1.45,1.2],[2.55,0.4]],"hatchling":[[0.38,0.6]],"anchor":[[0.0,0.6]]}
+const BOXES := {"stalker":[[0.62,0.62]],"spitter":[[0.95,0.8]],"trooper":[[1.15,0.5],[1.86,0.27]],"brute":[[1.45,1.2],[2.55,0.4]],"hatchling":[[0.38,0.6]],"anchor":[[0.0,0.6]],"wick":[[0.0,0.6]],"lamplighter":[[1.5,1.45],[3.35,0.62]]}
 const ALIEN := "#2c2740"
 ## Ground under a point (set by the runner per chapter) and whether to stand on what's there
 ## (floors, bridges: maps with buildings) rather than on the terrain function alone.
@@ -431,16 +431,21 @@ func spider(node: Node3D) -> Node3D:
 
 func alien_hurt(u: Dictionary, damage: float, quiet: bool) -> void:
 	if not units.has(u): return
+	# the Lamplighter behind its lanterns or hidden in the dark (acts.gd)
+	if u.get("shut",false):
+		if not quiet: g.audio.impact("metal",u.root.position,0.6)
+		return
 	# the brute's front plates turn most of a hit from the front (not while it gets its breath back)
 	if u.kind=="brute" and u.state!="tired":
 		var to_me: Vector3 = g.player.actor.pos-u.root.position
 		var fwd := Vector3(-sin(u.root.rotation.y),0,-cos(u.root.rotation.y))
 		if to_me.normalized().dot(fwd)>0.35: damage*=0.45
 	u.hp -= damage
+	if u.has("floor") and float(u.floor)>0: u.hp=maxf(u.hp,float(u.floor))
 	if not quiet: g.hud.hit("kill" if u.hp<=0 else "hit")
 	g.fx.hit_spark(u.root.position+Vector3.UP*BOXES[u.kind][0][0],"#9dff3a" if u.kind=="spitter" else "#ff8241",false,false)
 	if u.hp > 0: return
-	if u.kind!="anchor": kills+=1
+	if not u.kind in ["anchor","wick"]: kills+=1
 	var p: Vector3 = u.root.position+Vector3.UP*BOXES[u.kind][0][0]
 	g.fx.explosion(p,Vector3.UP,["#7647ad","#ff2642","#ffd27a"],u.kind=="brute")
 	g.audio.punch(true,p)
@@ -469,7 +474,7 @@ func stride(u: Dictionary, wish: Vector3, dt: float) -> void:
 				return
 
 func alien(u: Dictionary, dt: float, a: Actor) -> void:
-	if not units.has(u) or u.kind=="anchor": return
+	if not units.has(u) or u.kind in ["anchor","wick","lamplighter"]: return
 	var node: Node3D = u.root
 	var me := a.pos
 	var d: Vector3 = me-node.position

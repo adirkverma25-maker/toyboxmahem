@@ -9,6 +9,8 @@ const Ops = preload("res://scripts/story/operations.gd")
 const Field = preload("res://scripts/story/field.gd")
 const S = preload("res://scripts/story/scenes.gd")
 const Jn = preload("res://scripts/story/journeys.gd")
+const Acts = preload("res://scripts/story/acts.gd")
+var acts := Acts.new(self)
 var field: Field
 var field_bar: ProgressBar
 var field_wait := 0.0
@@ -20,7 +22,7 @@ static func index_of(value: String) -> int:
 	return clampi(value.to_int(),0,BOOK.size()-1)
 
 static func label(index: int) -> String:
-	return "Prologue" if index==0 else ("Finale" if index==6 else ("Epilogue" if index==7 else "Chapter %d" % index))
+	return "Prologue" if index==0 else ("Finale" if index==BOOK.size()-1 else "Chapter %d" % index)
 
 var g
 var actor: Actor
@@ -63,7 +65,7 @@ var sky := []
 
 ## Let the sun move across each chapter. Checkpoint loads resume the same light.
 func light_hour() -> float:
-	var span: float=[0.0,7.0,2.6,2.0,1.5,3.0,4.0,2.6][episode]
+	var span: float=[0.0,7.0,2.6,2.0,1.5,3.0,4.0,2.6,7.4,4.2][episode]
 	var base: float=BOOK[episode].hour
 	if route.is_empty(): return base
 	var fraction := float(beat)/route.size()
@@ -166,6 +168,8 @@ func say(text: String, seconds := 4.8) -> void:
 func close() -> void:
 	if not ending: persist()
 	if field: field.close()
+	acts.clear()
+	acts.r=null  # the two hold each other; let both go
 	g.combat.on_fire=Callable()
 	g.combat.story_slash=Callable()
 	g.pickups.show()
@@ -239,6 +243,7 @@ func reset_world() -> void:
 	field=null
 	field_wait=0
 	field_bar.hide()
+	acts.clear()
 	clear_bots()
 	g.combat.clear()
 	g.arena_events.reset()
@@ -254,7 +259,7 @@ func reset_world() -> void:
 	brood=Brood.new(g,world)
 	if episode==7: brood.ground=J.Lantern.height
 	brood.height_fn=ground_y
-	brood.structures=episode in [2,3,6,7]
+	brood.structures=episode in [2,3,6,7,8,9]
 	allies.clear()
 	camp_people.clear()
 	menu={}
@@ -347,6 +352,21 @@ func reset_world() -> void:
 			for i in 8:
 				var a := TAU*i/8.0
 				world.lamp(J.lantern(Vector3(cos(a)*5.5,0,sin(a)*5.5))+Vector3.UP*1.4,"#ffb36b",4.5,0.9)
+		8:
+			world.person("mechaMax",Vector3(-6,0,8))
+			world.person("boltBuddy",Vector3(-4,0,-10.4))
+			world.person("sergeantSnap",Vector3(-2.4,0,9.2))
+			world.person("princessPanic",Vector3(2.2,0,10.6))
+			world.person("duchessDazzle",Vector3(3.6,0,9.6))
+		9:
+			world.person("gearboxGus",Vector3(0,0,-10.4))
+			world.person("nitroNina",Vector3(-11,0,6.4))
+			world.person("turboTim",Vector3(-11,0,8.6))
+			world.person("sergeantSnap",Vector3(-2.4,0,9.4))
+			world.person("princessPanic",Vector3(2.2,0,9.4))
+			world.person("duchessDazzle",Vector3(4.0,0,9.0))
+			for p in [Vector3(-8,0,-10),Vector3(8,0,-10),Vector3(-8,0,12),Vector3(8,0,12),Vector3(-14,0,0),Vector3(12,0,0)]:
+				world.lamp(p+Vector3.UP*3.4,"#ffb36b",12,1.7)
 		6:
 			world.person("gearboxGus",Vector3(-9,0,0))
 			for k in range(beat,route.size()):
@@ -540,6 +560,7 @@ func prepare() -> void:
 		patrol_line=0
 	if kind=="jobs" and data.jobs.size()>=4: advance()
 	if journey_chapter(): journey_prepare(step)
+	acts.prepare(step)
 
 func persist() -> void:
 	if episode>=int(data.chapter) and not data.cleared.has(episode):
@@ -595,7 +616,7 @@ func cut(id: int) -> void:
 	g.r.set_viewmodel_visible(false)
 	hint.text=GInput.action_name("jump")+"    Skip"
 	heading.text="FALLEN CITY"
-	goal.text=["Over the edge","The crossing","The lights come back","Lanterns over the hills"][id]
+	goal.text=["Over the edge","The crossing","The lights come back","Lanterns over the hills","The last reel","Lights on"][id]
 	if scene==0:
 		actor.teleport(Vector3(0,1,9))
 		storm.rescue()
@@ -606,6 +627,10 @@ func cut(id: int) -> void:
 		world.canopy(false)
 		for i in 5:
 			world.person(["princessPanic","duchessDazzle","dinaMite","sergeantSnap","player"][i],Vector3(i*1.7-3.4,0,4.2))
+	elif scene==4:
+		reel()
+	elif scene==5:
+		star_night()
 	else:
 		# the festival: everyone on the south terrace, lanterns going up over both hills
 		sky.clear()
@@ -641,8 +666,80 @@ func film(dt: float) -> void:
 			cam.global_position=Vector3(sin(elapsed*0.3)*1.5,8.5+elapsed*0.25,-1.0+elapsed*0.4)
 			cam.look_at(Vector3(0,7.5+elapsed*0.45,21))
 			text="Panic|For everyone who didn’t make it back." if elapsed<4 else ("Dazzle|And for everyone who did." if elapsed<8 else "Bolt|Not one landing light in the sky tonight. Only lanterns.")
+		4:
+			var node: Node3D=sky[1]
+			node.position.x=lerpf(5.6,-1.5,clampf(elapsed/8.0,0,1))
+			node.position.y=0.4+sin(elapsed*1.3)*0.08
+			sky[0].material_override.albedo_color=Color(0.5,0.6,0.85)*(0.9+0.1*sin(elapsed*23))*(1.0 if elapsed<8.0 else maxf(0.0,1.0-(elapsed-8.0)))
+			node.visible=elapsed<8.6
+			cam.global_position=REEL+Vector3(sin(elapsed*0.4)*0.5,5.8,12.6-elapsed*0.42)
+			cam.look_at(REEL+Vector3(0,4.4,0))
+			text="Flicker|That’s live. Whatever that is, it’s walking there right now." if elapsed<4 else ("Dazzle|It stopped at our lamp post. It’s… putting it out." if elapsed<8 else "Snap|Get your coats.")
+		5:
+			sky[0].rotation.y=sin(elapsed*0.6)*0.35
+			var up := clampf(elapsed/2.5,0,1)
+			sky[0].scale=Vector3.ONE*lerpf(0.05,1.0,up)
+			sky[1].light_energy=7.0*up
+			for i in range(2,sky.size()):
+				var lamp: Node3D=sky[i]
+				lamp.visible=elapsed>2.0+i*0.06
+				lamp.position+=Vector3(sin(elapsed*0.7+i)*0.15,0.5+(i%5)*0.12,0)*dt*(1.0 if lamp.visible else 0.0)
+			cam.global_position=Vector3(sin(elapsed*0.22)*4.0,2.3+elapsed*0.16,15.5+elapsed*0.25)
+			cam.look_at(Vector3(0,lerpf(2.2,7.5,clampf((elapsed-1.0)/6.0,0,1)),-4))
+			text="Dazzle|There. Brookhollow just answered. And the market. Look!" if elapsed<4.5 else ("Nina|So this is what it looks like from down here." if elapsed<8.5 else ("Panic|The fountain looks good in the middle." if elapsed<12 else ("Dazzle|Say that again. Louder." if elapsed<14 else "Snap|Leave the gate open. Somebody might still be on the road.")))
 	say(text)
-	if elapsed>=[22.0,8.0,11.0,12.0][scene] or g.input.act_pressed("jump"): finish()
+	if elapsed>=[22.0,8.0,11.0,12.0,10.0,17.5][scene] or g.input.act_pressed("jump"): finish()
+
+## The reel at the end of chapter 8: a screen in front of the temple, and something tall crossing it.
+const REEL := Vector3(0,0,-9.5)
+func reel() -> void:
+	sky.clear()
+	for id in ["princessPanic","duchessDazzle","sergeantSnap","boltBuddy","mechaMax"]:
+		if world.cast.has(id): world.cast[id].hide()
+	var x := -3.6
+	for id in ["sergeantSnap","duchessDazzle","princessPanic","boltBuddy"]:
+		var rig: ToyRig=world.person(id,REEL+Vector3(x,0,5.2))
+		rig.set_meta("face_at",REEL+Vector3(x*0.4,0,0))
+		rig.set_meta("face_until",g.time+99.0)
+		x+=2.4
+	world.block(REEL+Vector3(0,4.4,-0.25),Vector3(12.6,7.2,0.2),world.coal)
+	var quad := QuadMesh.new()
+	quad.size=Vector2(12,6.7)
+	var screen := MeshInstance3D.new()
+	screen.mesh=quad
+	screen.material_override=Jn.Sites.picture()
+	world.add_child(screen)
+	screen.position=REEL+Vector3(0,4.4,0)
+	sky.append(screen)
+	var tall: Node3D=Acts.boss_model(world)
+	tall.scale=Vector3(1,1,0.12)
+	tall.position=REEL+Vector3(5.6,0.4,0.3)
+	sky.append(tall)
+	world.lamp(REEL+Vector3(0,4,4),"#9db8ff",13,1.6)
+
+## The last scene: everyone in the plaza, the glass star over the fountain, lanterns answering.
+func star_night() -> void:
+	sky.clear()
+	for id in world.cast: if is_instance_valid(world.cast[id]): world.cast[id].hide()
+	var ids := ["turboTim","nitroNina","sergeantSnap","princessPanic","duchessDazzle","player","dinaMite","gearboxGus","sparky"]
+	for i in ids.size():
+		var a := lerpf(-1.05,1.05,i/float(ids.size()-1))
+		var rig: ToyRig=world.person(ids[i],Vector3(sin(a)*8.5,0,3.5+cos(a)*3.6))
+		rig.set_meta("face_at",Vector3(sin(a)*3,0,20))
+		rig.set_meta("face_until",g.time+99.0)
+	var star: Node3D=world.group(Vector3(0,9.5,-3))
+	var glass := Mats.glow("#fff1c2",3.4)
+	for k in 5:
+		var arm: MeshInstance3D=world.mesh(Geo.cone(0.5,1.9,4),glass,Vector3.ZERO,star)
+		arm.rotation.z=k*TAU/5
+		arm.position=Vector3(-sin(k*TAU/5),cos(k*TAU/5),0)*1.0
+	world.mesh(Geo.sphere(0.6,12,8),glass,Vector3.ZERO,star)
+	sky.append(star)
+	sky.append(world.lamp(star.position,"#ffe2a0",38,0.0))
+	for i in 44:
+		var a := i*2.39996
+		var d := 9.0+sqrt(float(i))*3.6
+		sky.append(world.mesh(Geo.cylinder(0.2,0.15,0.36,8),world.ember,Vector3(cos(a)*d,3.0+(i%7)*1.1,sin(a)*d-8)))
 
 func opener(dt: float) -> void:
 	elapsed+=dt
@@ -876,6 +973,8 @@ func tick(dt: float) -> void:
 			elif episode==2: cut(1)
 			elif episode==6: cut(2)
 			elif episode==7: cut(3)
+			elif episode==8: cut(4)
+			elif episode==9: cut(5)
 			else: finish()
 		return
 	var use: bool=g.input.act_pressed("inspect")
@@ -900,6 +999,7 @@ func tick(dt: float) -> void:
 		work_job(dt,use,cycle)
 		return
 	if journey_chapter() and journey_tick(dt,use): return
+	if acts.tick(dt,use,step): return
 	if kind in ["battle","duo"]:
 		defend(dt,kind=="duo")
 		return
@@ -1096,6 +1196,7 @@ func mood(dt: float) -> String:
 	elif not route.is_empty():
 		var kind: String=current()[0]
 		hot = hot or kind in ["battle","duo","warden"] or not brood.units.is_empty() or active_job==3 or (kind=="storm" and storm_phase>0) or (kind=="lamps" and lamps.any(func(l): return l.on))
+	if acts.hot(): hot=true
 	if hot: fight_hold=5.0
 	else: fight_hold-=dt
 	return "fight" if fight_hold>0 else "calm"
@@ -1683,6 +1784,11 @@ func region_tick() -> void:
 	env.fog_depth_begin=f[0]
 	env.fog_depth_end=f[1]
 	fog_colour(Color(f[2]))
+
+## Pull the fog in or out at a site (a gust of snow) without touching its colour.
+func region_fog(begin: float, end: float) -> void:
+	g.r.env.environment.fog_depth_begin=begin
+	g.r.env.environment.fog_depth_end=end
 
 ## The weather redraws the fog colour every frame from its own base, so change that too.
 func fog_colour(c: Color) -> void:

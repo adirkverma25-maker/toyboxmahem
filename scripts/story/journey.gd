@@ -11,6 +11,8 @@ const BOOK := [
 	{"TITLE":"The long way home","COINS":75,"map":"valley","hour":15.8,"weather":"sunny","badge":"every_single_one"},
 	{"TITLE":"Raise the city","COINS":100,"map":"toycity","hour":8.4,"weather":"sunny","badge":"house_lights"},
 	{"TITLE":"The Lantern Festival","COINS":75,"map":"lantern","hour":17.6,"weather":"sunny","badge":"lantern_lights"},
+	{"TITLE":"The False City","COINS":100,"map":"rome","hour":9.6,"weather":"sunny","badge":"false_city"},
+	{"TITLE":"First Snow","COINS":150,"map":"toycity","hour":16.6,"weather":"snowy","badge":"first_snow"},
 ]
 const LIBRARY := Vector3(-5.3,3.25,-29.8)
 const SHOP := Vector3(-5,0,4)
@@ -32,7 +34,7 @@ static func lantern(v: Vector3) -> Vector3:
 	return Vector3(v.x,Lantern.height(v.x,v.z),v.z)
 
 static func start_at(i: int) -> Vector3:
-	return [Vector3(0,0,11),W.trail(146),Vector3(-8,0,7),Vector3(2,0,10),W.dune(0,18),W.trail(-146),Vector3(0,0,12),Vector3(0,0,9)][i]
+	return [Vector3(0,0,11),W.trail(146),Vector3(-8,0,7),Vector3(2,0,10),W.dune(0,18),W.trail(-146),Vector3(0,0,12),Vector3(0,0,9),Vector3(0,0,11),Vector3(0,0,11)][i]
 
 ## Each entry has a verb, player-facing goal, location, completion dialogue and optional payload.
 static func route(i: int) -> Array:
@@ -120,7 +122,54 @@ static func route(i: int) -> Array:
 			["duo","Eliminate Nitro Nina and Turbo Tim",Vector3(0,0,8),"Dazzle|The sky’s clear. We can finish this."],
 			["repair","Restore the town hall",Vector3(0,0,-12),"Panic|I saved a seat for you by the fountain.","townhall"],
 			["exit","Return the keystone to the plaza",Vector3(0,0,4),"Dazzle|Leave the road to Brookhollow open. They’re family now."]]
-		# Epilogue: the festival that folded the Lantern Library's lanterns. Lamps were landing signals for the
+		# The reversed beacon said "this place is looked after". The lost ones who followed it never arrived: a
+		# projector on the film set is showing them a Toy City that isn't there.
+		8: return [
+			["talk","Find whoever runs this place",Vector3(-6,0,9),"Marlow|You’re not on my call sheet."],
+			["swarm","Clear the ushers out of the forum",Vector3(0,0,-9),"Marlow|Those were not my ushers.",{"kinds":["trooper","trooper","stalker","stalker","hatchling","hatchling","hatchling"]}],
+			["talk","Ask the projectionist what went wrong",Vector3(-4,0,-9),"Flicker|It’s showing them home."],
+			["hub","Downtime on the set",Vector3(-11,0,-9),"",{"stage":1,"site":0,"sign":"WEST ROAD  ·  BACKLOT","to":Jn.arrive(8,0),"travel":"The backlot|Painted streets. Painted doors. Somebody left the lights on."}],
+			["beams","Cross the backlot unseen",Jn.at(8,0,0,2.4),"You|Through. Nobody saw a thing.",{"arrive":true,
+				"towers":[Jn.at(8,0,-13,19,9.0),Jn.at(8,0,13,14,9.0),Jn.at(8,0,-13,9,9.0),Jn.at(8,0,13,5,9.0)],
+				"paths":[[Jn.at(8,0,-9,19.5),Jn.at(8,0,9,18.5),7.0,0.0],[Jn.at(8,0,10,15.5),Jn.at(8,0,-9,15),8.0,1.2],[Jn.at(8,0,-9,10.5),Jn.at(8,0,9,9.5),6.5,2.4],[Jn.at(8,0,7,6),Jn.at(8,0,-7,6),5.5,0.6]]}],
+			["mirrors","Turn the light on the big screen",Jn.at(8,0,-10,-4),"You|There’s nothing behind it. Just sky.",{
+				"source":Jn.at(8,0,-17.4,-4),"mirrors":[Jn.at(8,0,-10,-4),Jn.at(8,0,-4,-10),Jn.at(8,0,8,-10),Jn.at(8,0,8,-18)],"screen":Jn.at(8,0,-1.4,-27.4),
+				"waves":[["stalker","stalker"],["trooper","spitter"],["trooper","trooper","hatchling","hatchling"],["brute","stalker","stalker"]]}],
+			["return","Back to the forum",Jn.arrive(8,0)+Vector3(3.8,0,0.8),"Flicker|The light on the road just went out. They’ve stopped coming.",{"to":Vector3(-11,0,-6),"brass":50,"flag":"screen","travel":"Restored Reels|Behind you, the picture is still smoking."}],
+			["hub","Downtime on the set",Vector3(12,0,-10),"",{"stage":2,"site":1,"sign":"EAST ROAD  ·  SOUNDSTAGE","to":Jn.arrive(8,1),"travel":"The soundstage|A red light over the door says QUIET PLEASE."}],
+			["takes","Survive the director’s three takes",Jn.at(8,1,0,2),"Loudspeaker|CUT. PRINT IT. DOORS.",{"arrive":true,
+				"waves":[["hatchling","hatchling","hatchling","hatchling","stalker","stalker"],["trooper","trooper","trooper","spitter"],["brute","stalker","stalker","stalker"]]}],
+			["loot","Open the prop boxes",Jn.at(8,1,2,-13.6),"Lost toy|Is this Toy City? The picture said it was Toy City.","slipstream"],
+			["return","Lead them out",Jn.arrive(8,1)+Vector3(3.8,0,0.4),"Marlow|Forty toys. That’s everybody.",{"to":Vector3(12,0,-6),"brass":50,"flag":"cast","travel":"Restored Reels|Forty toys, forty suitcases, one very long queue for tea."}],
+			["hub","Downtime on the set",Vector3(0,0,-9),"",{"stage":3,"leave":"Go and sort out the Dazzles"}],
+			["lineup","Work out which Dazzle is real",Vector3(-3,0,-9.4),"Dazzle|Thirty-one days. Three notes. Middle of the square. Thank you.",{
+				"spots":[Vector3(-9,0,-9.6),Vector3(-5.5,0,-9.6),Vector3(-2,0,-9.6),Vector3(1.6,0,-9.6)],"answers":[
+				{"real":true,"lines":["You|Tell me something only Dazzle would know.","Dazzle|Thirty-one days in a cage. Three notes, over and over, so Panic would know it was me.","Dazzle|And if one more toy says the fountain goes by the hotel, I’ll scream. Middle. Of. The square."]},
+				{"tell":"She was in that cage thirty-one days, not thirteen.","lines":["You|Tell me something only Dazzle would know.","Dazzle|Thirteen days in a cage. Three notes, over and over, so Panic would know it was me.","Dazzle|And the fountain belongs in the middle of the square. Obviously."]},
+				{"tell":"It’s three notes. Never four.","lines":["You|Tell me something only Dazzle would know.","Dazzle|Thirty-one days in a cage. I hummed the same four notes, so Panic would know it was me.","Dazzle|And the fountain belongs in the middle of the square. Everybody knows that."]},
+				{"tell":"She’d never put the fountain by the hotel.","lines":["You|Tell me something only Dazzle would know.","Dazzle|Thirty-one days in a cage. Three notes, over and over, so Panic would know it was me.","Dazzle|And I still say the fountain should go by the hotel. With benches."]}]}],
+			["search","Thread the last reel",Vector3(-4,0,-9),"Flicker|This isn’t a film. This is now."]]
+		# The finale. What sent the shells wanted the lights all along.
+		9: return [
+			["talk","Meet Gus in the plaza",Vector3(0,0,-9),"Gus|First snow. And every lamp on the south road’s gone out."],
+			["talk","Question Nina and Tim",Vector3(-10,0,7.5),"Nina|It’s called the Lamplighter. It eats light."],
+			["swarm","Stop the snuffers in the high street",Vector3(0,0,8),"Snap|They weren’t after us. They were after the lamps.",{"kinds":["trooper","trooper","trooper","stalker","stalker","spitter"]}],
+			["hub","Downtime in Toy City",Vector3(-12,0,-10),"",{"stage":1,"site":0,"sign":"LADDER  ·  WINDOW SILL","to":Jn.arrive(9,0),"travel":"The window sill|Forty rungs up. The glass is singing."}],
+			["candles","Light the way along the sill",Jn.at(9,0,0,-23),"You|There. It’s tiny. It’s still burning.",{"arrive":true,
+				"candles":[Jn.at(9,0,-4,17),Jn.at(9,0,6,8),Jn.at(9,0,-6,-1),Jn.at(9,0,6,-10),Jn.at(9,0,-3,-19)],
+				"waves":[[],["stalker","stalker"],["trooper","trooper"],["spitter","stalker","stalker"],["brute","trooper"]]}],
+			["search","Take the winter flame",Jn.at(9,0,0,-23.6),"You|Got you. Stay lit."],
+			["return","Carry the flame home",Jn.arrive(9,0)+Vector3(3.8,0,0.8),"Dazzle|Give it here. I’ll keep the wind off it.",{"to":Vector3(-10,0,-10),"brass":55,"flag":"flame","travel":"Toy City|You walk the whole way down with your hands cupped."}],
+			["hub","Downtime in Toy City",Vector3(12,0,-6),"",{"stage":2,"site":1,"sign":"STAIRS  ·  ATTIC","to":Jn.arrive(9,1),"travel":"The attic|Dust, boxes, and a lot of painted eyes."}],
+			["dolls","Find three glass keys",Jn.at(9,1,0,8),"You|Three. And they’ve stopped. They’ve all stopped.",{"arrive":true,
+				"keys":[Jn.at(9,1,-17,7),Jn.at(9,1,17,-1),Jn.at(9,1,-15,-16)],"dolls":[Jn.at(9,1,-7,3),Jn.at(9,1,9,7),Jn.at(9,1,13,-11),Jn.at(9,1,-5,-13)]}],
+			["loot","Open the chest under the window",Jn.at(9,1,0,-20.4),"You|A glass star. And somebody’s clockwork blaster.","clockwork"],
+			["return","Bring the star down",Jn.arrive(9,1)+Vector3(3.8,0,0.4),"Gus|That’ll throw a beam to the moon. Give me an hour.",{"to":Vector3(10,0,-6),"brass":55,"flag":"star","travel":"Toy City|Behind you, very quietly, a nutcracker salutes."}],
+			["hub","Downtime in Toy City",Vector3(0,0,-9),"",{"stage":3,"leave":"Tell Gus to light it"}],
+			["swarm","Hold the plaza",Vector3(0,0,8),"Panic|The street lamps are going out. One at a time.",{"kinds":["trooper","trooper","trooper","trooper","stalker","stalker","spitter","brute"],"ring":10.0}],
+			["lamplighter","Put out the Lamplighter",Vector3(1,0,1),"Nina|…It’s out. It’s actually out.",{"braziers":[Vector3(-9,0,-5),Vector3(9,0,6),Vector3(-7,0,10)],"wave":["stalker","stalker"]}],
+			["exit","Light the star",Vector3(0,0,-9),"Dazzle|Everybody ready? Let them see us from the moon."]]
+		# The festival that folded the Lantern Library's lanterns. Lamps were landing signals for the
 		# pods in the Bedroom market, so a hill full of lanterns is exactly what the last shell is waiting for.
 		_: return [
 			["talk","Meet Bolt at the fountain",lantern(Vector3(0,0,4.6)),"Bolt|Every lantern in my library was folded here. Tonight Lantern Hills lights them for everyone the shower took."],

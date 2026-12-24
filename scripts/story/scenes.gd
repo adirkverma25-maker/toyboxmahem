@@ -7,7 +7,7 @@ const J = preload("res://scripts/story/journey.gd")
 
 ## Who is speaking -> their toy in world.cast (talk-scene camera). Anyone else (Radio, Villager) gets a shot of you.
 const SPEAKERS := {"Panic":"princessPanic","Snap":"sergeantSnap","Gus":"gearboxGus","Bolt":"boltBuddy","Dazzle":"duchessDazzle",
-	"Dina-Mite":"dinaMite","Vendor":"captainClick","Bookseller":"boltBuddy","Medic":"sparky","Sparky":"sparky","Captain Click":"captainClick","Nina":"nitroNina","Tim":"turboTim"}
+	"Dina-Mite":"dinaMite","Vendor":"captainClick","Bookseller":"boltBuddy","Medic":"sparky","Sparky":"sparky","Captain Click":"captainClick","Nina":"nitroNina","Tim":"turboTim","Marlow":"mechaMax","Flicker":"boltBuddy","Mabel":"sparky"}
 
 ## Played when a chapter starts (once a session; not again after a restart).
 const INTRO := {
@@ -18,6 +18,8 @@ const INTRO := {
 	5:["Snap|Right. Five of us, one keystone and a very long walk.","Dazzle|They carried me here in a cage. I’d like to leave on my own feet.","Dina-Mite|I’ll take the heavy end. Somebody else take the complaining.","Panic|That’s me. I’ll do the complaining.","Snap|Stay with the lights. We’re going back up."],
 	6:["Gus|Morning. Bad news first: the city’s flat.","Panic|What’s the good news?","Gus|We’ve got a Scroll, a keystone and a lot of very angry builders."],
 	7:["Panic|Look at it. Every lantern in the hills, all at once.","Dazzle|The last time I saw this many lights in the sky, they were coming down to grab me.","Panic|Tonight they’re just lanterns. The whole city came out. Bolt’s waiting by the fountain."],
+	8:["Snap|Four days since the festival. We turned their beacon round. It told every lost toy out there to come home.","Panic|So where are they? The road’s empty.","Dazzle|Bolt counted forty lanterns on the road last night. They all stopped here. Then they went out.","Snap|Restored Reels. A film studio. I don’t like places where the doors are painted on."],
+	9:["Panic|It’s snowing! It’s actually snowing!","Dazzle|Panic. Look past the snow.","Panic|…Where are the lights? Brookhollow, the market… there’s nothing out there.","Snap|We’re the last window lit. Find Gus."],
 }
 
 ## Played when the beat starts (before any enemies move).
@@ -36,6 +38,16 @@ const BEFORE := {
 	"4:14":["Dazzle|Here they come! From every side!","Snap|Hold the camp! Nobody touches the keystone!"],
 	"6:3":["Nina|Well, well. The bathtub crew.","Tim|We had a nice thing going. You took our prisoner, our keystone and our ship.","Nina|Tim, sight down the street. I’ll cover the square."],
 	"7:6":["Dina-Mite|Pods! Coming straight down on the shrine!","Snap|Hold the terrace. Nobody touches that beacon."],
+	"8:1":["Marlow|Oh no. Not again. The ushers are back.","Snap|Those aren’t ushers."],
+	"8:4":["You|Searchlights. Four of them. If I keep to the flats I can make it across."],
+	"8:5":["You|One projector. Four mirrors. And a picture of home the size of a house.","You|Turn them until the light lands on that screen."],
+	"8:8":["Loudspeaker|QUIET ON SET. WE HAVE A NEW LEAD.","You|I didn’t audition.","Loudspeaker|EVERYBODY AUDITIONS."],
+	"8:12":["Snap|Four of them. Same crown, same voice, same terrible opinion of my hat.","Panic|Ask what she remembers. The cage was thirty-one days. She hums three notes. And the fountain goes in the middle of the square.","Panic|The fakes get something wrong. They always get something wrong."],
+	"9:2":["Snap|Movement on the high street! They’re climbing the lamp posts!"],
+	"9:4":["You|It’s so cold up here. The candles are still standing. If I light them, I can warm up at each one."],
+	"9:8":["You|Three glass keys. A lot of nutcrackers.","You|…That one was facing the other way."],
+	"9:12":["Gus|It’s lit! The flame’s in the star! Hold them off while it warms up!","Tim|They’re coming up both ends of the street!","Snap|Then we stand in the middle."],
+	"9:13":["Lamplighter|LITTLE CITY. SO BRIGHT. SO LATE.","Nina|That’s it. That’s the thing we flew for.","Dazzle|You used my voice to bring them in.","Lamplighter|I LIKED YOUR SONG.","Panic|Oh, you are SO getting popped."],
 }
 
 ## Played when a beat is done (in place of its one line in journey.gd).
@@ -78,11 +90,33 @@ const TALKS := {
 	"7:1":["Dazzle|There you are. I’ve been watching the Scroll all evening.","Dazzle|It found one more shell. It came down behind the North Shrine, and it hasn’t opened.","You|Shells that haven’t opened usually open at the worst moment.","Dazzle|That’s why I came to you and not the festival committee."],
 	"7:5":["Dazzle|It’s under the sanctuary floor. It isn’t a nest.","Dazzle|It’s a beacon. Every lantern we light tells them where to land.","Dina-Mite|Then the whole hill is a landing strip. Here they come!"],
 	"7:8":["Panic|Will you light it with me?","Panic|For everyone who didn’t make it back. And for everyone who did."],
+	"8:0":["Marlow|You’re not on my call sheet. Are you extras?","Snap|We’re looking for forty lost toys.","Marlow|Ah. Then you’ve seen the picture. Marlow, stage manager. Come away from the road, quickly.","Marlow|Something’s been running our projector. It isn’t showing our film."],
+	"8:1":["Marlow|Those were not my ushers. Mine say please.","Dazzle|They were guarding the road. Why guard a road?","Marlow|Ask Flicker, by the temple. He’s the projectionist. He hasn’t slept."],
+	"8:2":["Flicker|I threaded a chariot race. I swear I did. And up came a city. Your city. Every window lit.","Flicker|The lost ones saw it from the road. They cried. Then they walked right into the picture.","Panic|Into it?","Flicker|There’s no city behind a screen. There’s a door, and a lorry, and the soundstage.","Dazzle|It’s showing them home. That’s the cruellest thing I ever heard.","Flicker|Break the picture on the backlot, and nobody else gets fooled."],
+	"8:5":["You|The whole city just curled up and burned.","You|There’s nothing behind it. Just sky.","Radio|Flicker here! The light on the road’s gone out! They’ve stopped coming!"],
+	"8:6":["Marlow|I saw the smoke from the forum. Best thing we’ve ever shot.","Flicker|Forty of them are still on the soundstage. It won’t open for me. It only opens for actors."],
+	"8:8":["Loudspeaker|CUT.","Loudspeaker|…PRINT IT. DOORS.","You|I want that in writing."],
+	"8:9":["Lost toy|Is this Toy City? The picture said it was Toy City.","You|No. But I know the way to the real one.","Lost toy|Is the fountain really in the middle of the square?","You|Don’t start."],
+	"8:10":["Marlow|Forty toys. That’s everybody. Tea’s on the temple steps.","Snap|Hold on. Dazzle, weren’t you just over there?","Dazzle|I’ve been here the whole time.","Snap|…Then who’s that?"],
+	"8:13":["Flicker|Here goes. No label. Cold as a windowsill.","Panic|Is that… our plaza?","Flicker|There’s snow in it. This isn’t a film. This is now.","Dazzle|There’s something walking behind the hotel. Something tall."],
+	"9:0":["Gus|First snow. Pretty, isn’t it. I’d enjoy it more if the south road hadn’t gone dark.","Gus|Brookhollow went at four. The market at five. No smoke, no noise. Just off, like somebody pinched the wick.","Snap|The reel showed something tall, walking.","Gus|Then you want a word with our guests."],
+	"9:1":["Nina|Took you long enough. We’ve been saying it for weeks and all we get is biscuits.","Nina|It’s called the Lamplighter. It sent the shells. It built the beacons. It eats light.","Tim|Lamps, windows, fires. It gathers toys together so they’ll light more of them. Then it has supper.","Dazzle|How do you stop it?","Nina|Nobody has. But there’s one flame it could never swallow. Out on the window sill.","Tim|And you’d need a way to throw it. Glass. Good glass."],
+	"9:2":["Snap|They went for the lamps. Every one of them. They walked straight past me.","Panic|I’ve never been so insulted and so relieved."],
+	"9:4":["You|Five candles. You can see them all from here.","You|And there’s the flame. It’s tiny. It’s still burning."],
+	"9:6":["Dazzle|Give it here. I’ll keep the wind off it.","Gus|Now the glass. There was a star, on top of the big tree, years back. It’ll be in the attic with the rest of Christmas.","Dina-Mite|I don’t like that attic."],
+	"9:8":["You|Three keys. And they’ve stopped. They’ve all stopped.","You|…Thank you for your service. Please stay there."],
+	"9:10":["Gus|Look at the size of it. That’ll throw a beam to the moon.","Gus|I’ll build the mount. You talk to people. Might be a long night."],
+	"9:12":["Panic|The street lamps are going out. One at a time.","Snap|Close up! Backs together!"],
+	"9:13":["Nina|…It’s out. It’s actually out.","Tim|I can’t hear it any more. I’ve heard it my whole life.","Panic|Is everyone here? Is everyone HERE?","Snap|All here. All of us. I counted twice.","Gus|Then somebody light that star. It’s dark, and I’ve got a hotel to look at."],
+	"9:14":["Dazzle|Everybody ready?","Panic|Together. On three notes."],
 }
 
 ## Friends who walk with you (and shoot) from this beat on, outside patrols.
 static func party(ep: int, beat: int) -> Array:
 	if ep==1 and beat>=9: return ["princessPanic","sergeantSnap"]
+	if ep==8 and beat==1: return ["sergeantSnap","princessPanic"]
+	if ep==9 and beat==2: return ["sergeantSnap","duchessDazzle"]
+	if ep==9 and beat in [12,13]: return ["princessPanic","duchessDazzle","nitroNina","turboTim"]
 	return []
 
 const INN := Vector3(-9.8,0,-9.4)

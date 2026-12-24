@@ -1,20 +1,23 @@
 extends RefCounted
-## Fallen City chapters 2-4 (Brookhollow, the Bedroom market, the Sandpit) are built as journeys:
+## Fallen City chapters 2-4 (Brookhollow, the Bedroom market, the Sandpit) and 8-9 (sites.gd) are built as journeys:
 ## an event in town, downtime, an excursion somewhere new, downtime, a second excursion, downtime,
 ## then a last event back in town. Downtime ("hub" beats) puts the townsfolk out to talk to, opens the
 ## armory (blasters and abilities for brass) and lets you pick one friend to take on the next journey.
 ## Excursion sites are their own patches of ground far from the map, built here in code.
 const W = preload("res://scripts/story/world.gd")
 
-const CHAPTERS := [2,3,4]
+## chapters 8 and 9: their sites, townsfolk and lines
+const Sites = preload("res://scripts/story/sites.gd")
+
+const CHAPTERS := [2,3,4,8,9]
 const SITE_A := Vector3(-320,0,0)
 const SITE_B := Vector3(-320,0,230)
 const HALF := 32.0
 ## [chapter] -> the two excursion sites
-const SITES := {2:["crater","quarry"],3:["underbed","toychest"],4:["glass","castle"]}
-const SITE_NAMES := {"crater":"The crater meadow","quarry":"Hollow Quarry","underbed":"Under the bed","toychest":"Inside the toy chest","glass":"The glass flats","castle":"The old sandcastle"}
+const SITES := {2:["crater","quarry"],3:["underbed","toychest"],4:["glass","castle"],8:["backlot","soundstage"],9:["sill","attic"]}
+const SITE_NAMES := {"crater":"The crater meadow","quarry":"Hollow Quarry","underbed":"Under the bed","toychest":"Inside the toy chest","glass":"The glass flats","castle":"The old sandcastle","backlot":"The backlot","soundstage":"The soundstage","sill":"The frosted sill","attic":"The attic"}
 ## fog per site: [begin, end, colour]
-const FOG := {"crater":[6.0,58.0,"#b9a58c"],"quarry":[8.0,64.0,"#c9b796"],"underbed":[2.0,30.0,"#2a2634"],"toychest":[6.0,60.0,"#9c8668"],"glass":[3.0,44.0,"#e9cfa3"],"castle":[7.0,66.0,"#efd5a6"]}
+const FOG := {"crater":[6.0,58.0,"#b9a58c"],"quarry":[8.0,64.0,"#c9b796"],"underbed":[2.0,30.0,"#2a2634"],"toychest":[6.0,60.0,"#9c8668"],"glass":[3.0,44.0,"#e9cfa3"],"castle":[7.0,66.0,"#efd5a6"],"backlot":[14.0,90.0,"#c9b59a"],"soundstage":[10.0,70.0,"#4a4250"],"sill":[9.0,46.0,"#8fa9d0"],"attic":[5.0,40.0,"#3a3038"]}
 
 static func origin(which: int) -> Vector3:
 	return SITE_A if which==0 else SITE_B
@@ -54,7 +57,7 @@ static func local_height(site: String, u: float, v: float) -> float:
 			if r<13.4: return -2.4
 			if r<17.0: return lerpf(-2.4,flat,(r-13.4)/3.6)
 			return flat
-	return 0.0
+	return Sites.local_height(site,u,v)
 
 static func site_height(ep: int, x: float, z: float) -> float:
 	var which := which_at(x,z)
@@ -68,7 +71,7 @@ static func at(ep: int, which: int, u: float, v: float, lift := 0.0) -> Vector3:
 
 static func arrive(ep: int, which: int) -> Vector3:
 	# the toy chest is a closed box: you climb in over the near wall
-	return at(ep,which,0,12) if SITES[ep][which]=="toychest" else at(ep,which,0,26)
+	return at(ep,which,0,12) if SITES[ep][which]=="toychest" else at(ep,which,0,24 if SITES[ep][which]=="attic" else 26)
 
 # ------------------------------------------------------------------ the armory
 ## Blasters and abilities for brass. Plasti-9 and Foam Fury come with the story.
@@ -79,6 +82,7 @@ const ABILITIES := {"dash":40,"rewind":50,"grapple":60,"burst":70}
 ## Who is in town during downtime: [key, character, name, place, recruit]. Places are rough (snapped to open
 ## ground when they're put out). Recruits can come with you on an excursion.
 static func people(ep: int) -> Array:
+	if ep>=8: return Sites.people(ep)
 	match ep:
 		2: return [
 			["snap","sergeantSnap","Snap",Vector3(-5.7,0,1.4),true],
@@ -112,6 +116,7 @@ static func people(ep: int) -> Array:
 
 ## Where downtime keeps its armory stall (and its sign).
 static func armory(ep: int) -> Vector3:
+	if ep>=8: return Sites.armory(ep)
 	match ep:
 		3: return Vector3(-1,0,9)
 		4: return W.dune(6,-5)
@@ -120,7 +125,7 @@ static func armory(ep: int) -> Vector3:
 ## Lines for a toy in town: "about" (who they are) and "news" for downtime 1 / 2 / 3. The last news line is
 ## also what they say if you ask again.
 static func chat(ep: int, key: String, stage: int) -> Dictionary:
-	var d: Dictionary=TALK.get(ep,{}).get(key,{})
+	var d: Dictionary=(Sites.TALK if ep>=8 else TALK).get(ep,{}).get(key,{})
 	var news: Array=d.get("news",[[],[],[]])
 	return {"about":d.get("about",[]),"news":news[clampi(stage-1,0,news.size()-1)],"come":d.get("come",[])}
 
@@ -266,6 +271,7 @@ static func build(w, ep: int) -> void:
 			"toychest": toychest(w,ep,which)
 			"glass": glass(w,ep,which)
 			"castle": castle(w,ep,which)
+			_: Sites.build(w,site,origin(which))
 
 static func ground(w, site: String, o: Vector3) -> void:
 	var n := int(HALF)*2
@@ -291,7 +297,7 @@ static func ground(w, site: String, o: Vector3) -> void:
 	var mats := {"crater":Real.mat("leafy_grass",{"tint":"#8d8a5a","scale":3.0}),"quarry":Real.mat("large_sandstone_blocks_01",{"scale":3.5}),
 		"underbed":Real.mat("knitted_fleece",{"tint":"#6c6478","scale":2.0}),"toychest":Real.mat("wood_floor",{"tint":"#c79a6a","scale":3.0}),
 		"glass":Real.mat("coast_sand_01",{"tint":"#f1d2a4","scale":4.0}),"castle":Real.mat("coast_sand_01",{"scale":4.0})}
-	floor_mesh.material_override=mats[site]
+	floor_mesh.material_override=mats[site] if mats.has(site) else Sites.floor_mat(site)
 	w.add_child(floor_mesh)
 	var cs := CollisionShape3D.new()
 	cs.shape=floor_mesh.mesh.create_trimesh_shape()
