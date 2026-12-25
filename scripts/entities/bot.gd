@@ -1008,6 +1008,7 @@ func _zone_spot(o: Dictionary) -> Vector3:
 
 
 func _random_patrol_goal() -> Vector3:
+	if w.get("royale"): return w.royale.patrol(actor)
 	var nav: NavGraph = w.nav
 	var spawns: Array = w.spawn_points
 	var a := actor
@@ -1180,7 +1181,15 @@ func update(dt: float, now: float) -> void:
 		if nr != _nav_rev:
 			_nav_rev = nr
 			repath_soon()
-		_think(now)
+		var run=w.get("royale")
+		if run and run.flat(a.pos).distance_to(run.centre)>run.radius-minf(3.,run.radius*.25):
+			_perceive(now)
+			_set_state("patrol",now)
+			_set_goal(Vector3(run.target.x,0,run.target.y))
+		else:
+			_think(now)
+			if run and state=="patrol" and _has_goal and run.flat(_goal).distance_to(run.centre)>run.radius:
+				_has_goal=false
 	# after a Spring Hook the old path is useless
 	if _was_grappling and a.grapple == null:
 		_path = []

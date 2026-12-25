@@ -97,6 +97,7 @@ var alive := true
 var respawn_at := 0.0
 var last_damage_at := -99.0
 var spawn_protect_until := 0.0
+var royale:=false
 var weapons: Array = [null, null]
 ## the melee weapon taken instead of a blaster (sword / spear / pickaxe); melee_def() falls back to the class's own
 var melee_id := ""

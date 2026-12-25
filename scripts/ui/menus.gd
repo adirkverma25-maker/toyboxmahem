@@ -1023,6 +1023,11 @@ func play() -> void:
 		mode = "ffa"
 	var body := _shell("play")
 	var v := _page(body, "Choose your game")
+	v.add_child(UI.choice("Battle Royale", "Crossroads  •  Nine districts, random crate loot and a closing storm. One life.", false, func():
+		Maps.island_active=true
+		resume_mode="royale"
+		loading_map("Crossroads","Scattering 20 toys and stocking the crates…")
+		cb.load_map.call("island","royale"), "20 toys  /  Solo", 24, 16))
 	v.add_child(_section("Map"))
 	var maps := UI.grid(Maps.MAP_ORDER.size(), 14, 14)
 	var first: Control = null
@@ -1543,11 +1548,11 @@ static func _shrink(c: Control) -> Control:
 	return c
 
 
-func loading_map(nm: String) -> void:
+func loading_map(nm: String, hint := "Getting onto the room's map. You stay in the room.") -> void:
 	current = "loading"
 	var lv := _screen(460)
 	lv.add_child(UI.title("Loading " + nm))
-	lv.add_child(UI.para("Getting onto the room's map. You stay in the room."))
+	lv.add_child(UI.para(hint))
 
 
 # ------------------------------------------------------------------ loadout
@@ -2820,6 +2825,9 @@ func results(m: Match, actors: Array, me: Actor, reward: Dictionary) -> void:
 		var wn: String = m.winner.name if m.winner else "Nobody"
 		title_text = "You win the toy box!" if won else "%s wins" % wn
 		line = "%s You finished %s of %d." % ["%s reached %d pops." % [wn, m.kill_target()] if m.end_reason == "score" else "Time ran out.", ord.call(place), actors.size()]
+	if m.mode.id=="royale":
+		title_text="Last toy standing!" if won else "You placed #%d"%place
+		line="%s won Crossroads.   %d toys   •   %d pops"%[m.winner.name,actors.size(),me.kills]
 	_clear()
 	# the lobby's look: the blurred map washed in ink, the headline top left, your numbers on the left, the
 	# standings on the right and the buttons bottom right
@@ -2949,9 +2957,10 @@ func results(m: Match, actors: Array, me: Actor, reward: Dictionary) -> void:
 	var again := UI.btn("Play again", "primary", false, func(): cb.play_again.call())
 	again.custom_minimum_size.x = 300
 	acts.add_child(UI.btn("Lobby", "ghost", false, func(): cb.quit.call()))
-	acts.add_child(UI.btn("Loadout", "", false, func():
-		cb.quit.call()
-		collection("main")))
+	if m.mode.id!="royale":
+		acts.add_child(UI.btn("Loadout", "", false, func():
+			cb.quit.call()
+			collection("main")))
 	acts.add_child(again)
 	_focus_later(again)
 
