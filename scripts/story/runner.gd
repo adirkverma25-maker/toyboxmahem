@@ -169,6 +169,7 @@ func close() -> void:
 	if not ending: persist()
 	if field: field.close()
 	acts.clear()
+	StoryProps.clear()
 	acts.r=null  # the two hold each other; let both go
 	g.combat.on_fire=Callable()
 	g.combat.story_slash=Callable()
@@ -728,12 +729,7 @@ func star_night() -> void:
 		rig.set_meta("face_at",Vector3(sin(a)*3,0,20))
 		rig.set_meta("face_until",g.time+99.0)
 	var star: Node3D=world.group(Vector3(0,9.5,-3))
-	var glass := Mats.glow("#fff1c2",3.4)
-	for k in 5:
-		var arm: MeshInstance3D=world.mesh(Geo.cone(0.5,1.9,4),glass,Vector3.ZERO,star)
-		arm.rotation.z=k*TAU/5
-		arm.position=Vector3(-sin(k*TAU/5),cos(k*TAU/5),0)*1.0
-	world.mesh(Geo.sphere(0.6,12,8),glass,Vector3.ZERO,star)
+	StoryProps.put(star,"snow","Star",Vector3.ZERO,0.0,Vector3.ONE*1.35)
 	sky.append(star)
 	sky.append(world.lamp(star.position,"#ffe2a0",38,0.0))
 	for i in 44:

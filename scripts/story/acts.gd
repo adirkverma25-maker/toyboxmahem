@@ -122,8 +122,8 @@ func beams_start(p: Dictionary) -> void:
 		var pool: MeshInstance3D=r.world.mesh(Geo.cylinder(SPOT,SPOT,0.02,30),haze(Color(1.0,0.93,0.68,0.3)),Vector3.ZERO,node)
 		pool.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var glow: OmniLight3D=r.world.lamp(Vector3.ZERO,"#ffe9a8",6.0,2.0,node)
-		r.world.mesh(Geo.sphere(0.45,12,8),Mats.glow("#fff3cc",3.0),from,node)
-		lights.append({"from":from,"cone":cone,"ring":ring,"pool":pool,"glow":glow,"path":p.paths[i],"at":Vector3.ZERO})
+		var head: Node3D=StoryProps.put(node,"reels","Lamphead",from,0.0,Vector3.ONE*1.25)
+		lights.append({"from":from,"head":head,"cone":cone,"ring":ring,"pool":pool,"glow":glow,"path":p.paths[i],"at":Vector3.ZERO})
 	beams_move()
 
 ## Each light swings between two points at its own steady pace, so it can be learned.
@@ -137,6 +137,7 @@ func beams_move() -> void:
 		l.pool.position=at+Vector3.UP*0.05
 		l.glow.position=at+Vector3.UP*1.3
 		var up: Vector3=(l.from as Vector3)-at
+		l.head.look_at_from_position(l.from,at)
 		var y := up.normalized()
 		var x := y.cross(Vector3.FORWARD).normalized()
 		l.cone.transform=Transform3D(Basis(x,up,x.cross(y)),at+up*0.5)
@@ -197,15 +198,9 @@ func mirrors_start(p: Dictionary) -> void:
 		var right := heading(next-at)
 		var node: Node3D=r.world.group(at)
 		r.objective_nodes.append(node)
-		r.world.mesh(Geo.cylinder(0.55,0.7,0.25,16),r.world.steel,Vector3.UP*0.12,node)
-		r.world.mesh(Geo.cylinder(0.09,0.09,1.0,10),r.world.brass,Vector3.UP*0.6,node)
+		StoryProps.put(node,"reels","MirrorStand")
 		var head: Node3D=r.world.group(Vector3.UP*BEAM_Y,node)
-		var glass: MeshInstance3D=r.world.mesh(Geo.cylinder(0.62,0.62,0.07,28),Mats.metal("#e8f2ff",0.04),Vector3.ZERO,head)
-		glass.rotation.x=PI/2
-		r.world.mesh(Geo.torus(0.64,0.07,7,28),r.world.brass,Vector3.ZERO,head)
-		# an arrow on the rim shows where the light will go
-		var tip: MeshInstance3D=r.world.mesh(Geo.cone(0.13,0.4,8),r.world.beacon,Vector3(0,0,-0.75),head)
-		tip.rotation.x=-PI/2
+		StoryProps.put(head,"reels","MirrorHead")
 		mirrors.append({"at":at,"head":head,"right":right,"turn":posmod(right+[3,5,2,6][i%4],8)})
 	for i in mirrors.size()+1:
 		var beam: MeshInstance3D=r.world.mesh(Geo.box(0.12,0.12,1.0),Mats.glow("#fff0b8",4.0),Vector3.ZERO)
@@ -418,14 +413,11 @@ func candles_start(p: Dictionary) -> void:
 	candle_list.clear()
 	cold=0.0
 	hold_t=0.0
-	var wax := Mats.plastic("#f4ead2",{"rough":0.6})
 	for at in p.candles:
 		var node: Node3D=r.world.group(at)
 		r.objective_nodes.append(node)
-		r.world.mesh(Geo.cylinder(0.95,1.05,0.18,20),r.world.brass,Vector3.UP*0.09,node)
-		r.world.mesh(Geo.cylinder(0.42,0.46,1.5,18),wax,Vector3.UP*0.9,node)
-		r.world.mesh(Geo.cylinder(0.04,0.04,0.2,6),r.world.coal,Vector3.UP*1.74,node)
-		var flame: MeshInstance3D=r.world.mesh(Geo.cone(0.19,0.6,9),Mats.glow("#ffd27a",3.4),Vector3.UP*2.1,node)
+		StoryProps.put(node,"snow","Candle",Vector3.ZERO,at.z)
+		var flame: MeshInstance3D=StoryProps.put(node,"snow","Flame",Vector3(0,1.66,0),0.0,Vector3.ONE*0.62)
 		var light: OmniLight3D=r.world.lamp(Vector3.UP*2.3,"#ffae57",11,2.6,node)
 		var ring: MeshInstance3D=r.world.mesh(Geo.torus(4.2,0.05,5,48),r.world.ember,Vector3.UP*0.07,node)
 		ring.rotation.x=PI/2
@@ -446,6 +438,7 @@ func candles_tick(dt: float, step: Array) -> void:
 		if c.lit:
 			if d<4.2: warm=true
 			c.light.light_energy=2.6+0.3*sin(t*11+c.at.z)
+			c.flame.scale=Vector3(1,1.0+0.14*sin(t*13+c.at.z)+0.08*sin(t*29),1)*0.62
 			continue
 		left+=1
 		if d<far:
@@ -486,29 +479,8 @@ var keys := []
 var dip := 0.0
 
 func doll_model() -> Node3D:
-	var w = r.world
-	var n: Node3D=w.group(Vector3.ZERO)
-	var red := Mats.plastic("#b3202c",{"rough":0.4})
-	var blue := Mats.plastic("#23356e",{"rough":0.4})
-	var skin := Mats.plastic("#e8b98f",{"rough":0.5})
-	var white := Mats.plastic("#f3efe4",{"rough":0.8})
-	for side in [-1,1]:
-		w.mesh(Geo.cylinder(0.13,0.15,0.9,10),blue,Vector3(side*0.19,0.5,0),n)
-		w.block(Vector3(side*0.19,0.09,-0.07),Vector3(0.26,0.18,0.44),w.coal,n,0.04)
-		w.mesh(Geo.cylinder(0.1,0.1,0.95,9),red,Vector3(side*0.46,1.3,-0.03),n)
-		w.mesh(Geo.sphere(0.12,9,6),skin,Vector3(side*0.46,0.8,-0.05),n)
-		w.block(Vector3(side*0.42,1.74,0),Vector3(0.34,0.1,0.36),w.brass,n,0.03)
-		w.mesh(Geo.sphere(0.055,8,6),Mats.glow("#fff4d0",1.6),Vector3(side*0.11,2.12,-0.235),n)
-	w.mesh(Geo.cylinder(0.33,0.36,0.85,14),red,Vector3(0,1.35,0),n)
-	w.block(Vector3(0,1.0,0),Vector3(0.76,0.12,0.7),w.brass,n,0.03)
-	for k in 3: w.mesh(Geo.sphere(0.045,7,5),w.brass,Vector3(0,1.2+k*0.17,-0.35),n)
-	w.mesh(Geo.cylinder(0.25,0.24,0.5,14),skin,Vector3(0,2.05,0),n)
-	# the jaw, teeth and beard
-	w.block(Vector3(0,1.93,-0.23),Vector3(0.3,0.12,0.06),white,n,0.01)
-	w.block(Vector3(0,1.8,-0.21),Vector3(0.32,0.2,0.12),white,n,0.04)
-	w.block(Vector3(0,2.02,-0.27),Vector3(0.36,0.05,0.05),w.coal,n)
-	w.mesh(Geo.cylinder(0.27,0.29,0.55,16),w.coal,Vector3(0,2.55,0),n)
-	w.mesh(Geo.cylinder(0.3,0.3,0.07,16),w.brass,Vector3(0,2.32,0),n)
+	var n: Node3D=r.world.group(Vector3.ZERO)
+	StoryProps.put(n,"snow","Nutcracker")
 	return n
 
 func dolls_start(p: Dictionary) -> void:
@@ -524,12 +496,10 @@ func dolls_start(p: Dictionary) -> void:
 	for at in p.keys:
 		var node: Node3D=r.world.group(at)
 		r.objective_nodes.append(node)
-		var glass := Mats.glow("#9fe6ff",1.8)
-		r.world.block(Vector3(0,0.4,0),Vector3(0.8,0.8,0.8),r.world.wood,node,0.05)
-		var key: Node3D=r.world.group(Vector3.UP*1.25,node)
-		r.world.mesh(Geo.torus(0.17,0.05,6,18),glass,Vector3(0,0.2,0),key)
-		r.world.block(Vector3(0,-0.12,0),Vector3(0.08,0.5,0.08),glass,key)
-		r.world.block(Vector3(0.1,-0.3,0),Vector3(0.18,0.07,0.07),glass,key)
+		StoryProps.put(node,"snow","Gift",Vector3.ZERO,at.x)
+		var key: Node3D=r.world.group(Vector3.UP*1.45,node)
+		StoryProps.put(key,"snow","Key")
+		r.world.lamp(Vector3.UP*1.5,"#8fdcff",4.0,1.3,node)
 		keys.append({"at":at,"node":node,"key":key,"got":false})
 
 func watched(node: Node3D) -> bool:
@@ -622,32 +592,7 @@ func unit(node: Node3D, k: String, hp: float) -> Dictionary:
 
 static func boss_model(w, parent: Node3D = null) -> Node3D:
 	var n: Node3D=w.group(Vector3.ZERO,parent)
-	var cloak := Real.mat("rough_linen",{"tint":"#1d1a30","scale":1.5})
-	var trim := Mats.metal("#8b6a3f",0.35)
-	var glow := Mats.glow("#ffb347",3.2)
-	w.mesh(Geo.cylinder(0.55,1.55,2.9,18),cloak,Vector3(0,1.1,0),n)
-	for k in 9:
-		var a := k*TAU/9
-		var rag: MeshInstance3D=w.mesh(Geo.cone(0.34,1.2,5),cloak,Vector3(cos(a)*1.25,-0.75,sin(a)*1.25),n)
-		rag.rotation.x=PI
-	w.mesh(Geo.sphere(0.85,16,10),cloak,Vector3(0,2.5,0),n).scale=Vector3(1.35,0.7,1.0)
-	w.mesh(Geo.torus(0.62,0.09,7,26),trim,Vector3(0,2.75,0),n).rotation.x=PI/2
-	# a lamp where the head should be
-	w.mesh(Geo.sphere(0.4,14,10),glow,Vector3(0,3.35,0),n)
-	for k in 6:
-		var a := k*TAU/6
-		w.block(Vector3(cos(a)*0.44,3.35,sin(a)*0.44),Vector3(0.07,0.95,0.07),trim,n)
-	w.mesh(Geo.cone(0.72,0.75,6),trim,Vector3(0,4.15,0),n)
-	w.mesh(Geo.cylinder(0.56,0.56,0.1,6),trim,Vector3(0,2.88,0),n)
-	for side in [-1,1]:
-		var arm: Node3D=w.group(Vector3(side*1.05,2.5,0),n)
-		arm.rotation=Vector3(0.75,0,side*0.35)
-		w.mesh(Geo.cylinder(0.2,0.13,1.9,9),cloak,Vector3(0,-0.9,0),arm)
-		for k in 3: w.mesh(Geo.cone(0.05,0.5,5),trim,Vector3((k-1)*0.1,-2.05,0),arm).rotation.x=PI
-	# the long hook it snuffs lamps with
-	var pole: Node3D=w.group(Vector3(1.75,1.7,-1.2),n)
-	w.mesh(Geo.cylinder(0.06,0.06,5.2,8),trim,Vector3.UP*0.6,pole)
-	w.mesh(Geo.torus(0.42,0.06,6,16),trim,Vector3(0,3.4,-0.35),pole).rotation.y=PI/2
+	StoryProps.put(n,"snow","Lamplighter")
 	w.lamp(Vector3(0,3.35,0),"#ffb347",13,2.6,n)
 	return n
 
@@ -671,10 +616,11 @@ func boss_start(step: Array) -> void:
 	for at in step[4].braziers:
 		var b: Node3D=r.world.group(r.clear_spot(at,0.5))
 		r.objective_nodes.append(b)
-		r.world.mesh(Geo.cylinder(0.62,0.4,0.5,12),r.world.brass,Vector3.UP*1.0,b)
-		r.world.mesh(Geo.cylinder(0.12,0.3,0.8,9),r.world.steel,Vector3.UP*0.4,b)
-		r.world.solid(b.position+Vector3.UP*0.6,Vector3(0.7,1.2,0.7))
-		var flame: MeshInstance3D=r.world.mesh(Geo.cone(0.4,1.1,9),r.world.ember,Vector3.UP*1.7,b)
+		StoryProps.put(b,"snow","Brazier")
+		var flame: Node3D=r.world.group(Vector3.UP*1.3,b)
+		for k in 5:
+			var a := k*TAU/5
+			StoryProps.put(flame,"snow","Flame",Vector3(cos(a),0,sin(a))*(0.0 if k==0 else 0.27),a,Vector3.ONE*(1.15 if k==0 else 0.62+0.07*k))
 		var light: OmniLight3D=r.world.lamp(Vector3.UP*2.2,"#ff9b4a",13,3.0,b)
 		braziers.append({"at":b.position,"flame":flame,"light":light,"lit":true})
 	r.field_bar.show()
@@ -707,9 +653,8 @@ func make_wicks() -> void:
 	wicks.clear()
 	for k in 3:
 		var node: Node3D=r.world.group(brood_unit.root.position)
-		r.world.mesh(Geo.sphere(0.3,12,8),Mats.glow("#ff7a2a",3.0),Vector3.ZERO,node)
-		r.world.mesh(Geo.torus(0.4,0.05,6,18),r.world.brass,Vector3.ZERO,node)
-		r.world.mesh(Geo.cone(0.35,0.3,6),r.world.brass,Vector3.UP*0.42,node)
+		StoryProps.put(node,"snow","Wick")
+		r.world.lamp(Vector3.ZERO,"#ff9a3c",5.0,1.4,node)
 		var u := unit(node,"wick",120.0)
 		u.i=k
 		wicks.append(u)
@@ -787,6 +732,8 @@ func boss_tick(dt: float, step: Array) -> void:
 			r.g.player.add_trauma(0.3)
 		f.ring.hide()
 		fires.erase(f)
+	for b in braziers:
+		b.flame.scale.y=1.0+0.16*sin(t*12+b.at.x)+0.07*sin(t*31)
 	match phase:
 		0: phase_lanterns(dt,node)
 		1: phase_dark(dt,step)

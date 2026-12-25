@@ -159,22 +159,14 @@ const TOWERS := [Vector3(-13,8,19),Vector3(13,8,14),Vector3(-13,8,9),Vector3(13,
 static func backlot(w, o: Vector3) -> void:
 	var canvas := Real.mat("rough_linen",{"tint":"#d8b98c","scale":2.5})
 	var timber := Real.mat("oak_veneer_01",{"tint":"#a77f58","scale":2.0})
-	var shades := ["#d9785a","#e3b35c","#6fa3a0","#c9a6c4","#8fae6b"]
 	# painted shop fronts, propped up from behind: cover from the lights, lanes between them
 	var flats := [[-5,22,5,0],[6,20,5,0],[0,17,4,0],[-8,14.5,5,0],[7,13,4,0],[-1,11.5,4,0],[8,8.5,5,0],[-6,8,5,0]]
 	for i in flats.size():
 		var f: Array=flats[i]
 		var p: Vector3=o+Vector3(f[0],2.0,f[1])
-		wall(w,p,Vector3(f[2],4.0,0.25),Real.mat("rough_linen",{"tint":shades[i%5],"scale":2.5}))
-		w.block(p+Vector3(0,2.15,0.05),Vector3(f[2]+0.5,0.35,0.5),timber)
-		for side in [-1,1]:
-			var x: float=side*f[2]*0.28
-			w.block(p+Vector3(x,0.45,0.15),Vector3(0.95,1.1,0.06),Mats.glow("#ffdf9a",0.5))
-			w.block(p+Vector3(x,0.45,0.19),Vector3(0.07,1.1,0.05),timber)
-			var strut: MeshInstance3D=w.block(p+Vector3(x,-0.5,-0.9),Vector3(0.12,3.4,0.12),timber)
-			strut.rotation.x=0.5
-		w.block(p+Vector3(0,-1.0,0.15),Vector3(0.9,2.0,0.06),timber)
-		w.sign_at(["BAKERY","HOTEL","HOME","TOYS","CINEMA","SHOES","BANK","TEA"][i],p+Vector3(0,1.45,0.2),0.007)
+		w.solid(p,Vector3(f[2],4.0,0.25))
+		StoryProps.put(w,"reels","Flat%d"%i,o+Vector3(f[0],0,f[1]))
+		w.sign_at(["BAKERY","HOTEL","HOME","TOYS","CINEMA","SHOES","BANK","TEA"][i],p+Vector3(0,1.29,0.17),0.0058)
 	# side walls keep you in the lane; a gate at the end of it
 	for side in [-1,1]:
 		wall(w,o+Vector3(side*15,2.5,17),Vector3(0.6,5,26),canvas)
@@ -185,30 +177,29 @@ static func backlot(w, o: Vector3) -> void:
 	w.block(o+Vector3(0,5.6,4),Vector3(7.2,0.9,0.5),timber)
 	w.sign_at("STAGE ONE",o+Vector3(0,5.6,4.3),0.009)
 	for t in TOWERS:
-		w.block(o+Vector3(t.x,t.y*0.5,t.z),Vector3(0.5,t.y,0.5),w.steel)
-		w.solid(o+Vector3(t.x,t.y*0.5,t.z),Vector3(0.6,t.y,0.6))
+		StoryProps.put(w,"reels","Tower",o+Vector3(t.x,0,t.z),PI*0.5 if t.x<0 else -PI*0.5)
+		w.solid(o+Vector3(t.x,t.y*0.5,t.z),Vector3(1.0,t.y,1.0))
 	# the big screen: Toy City, every window lit, and nobody home (acts.gd burns it)
-	wall(w,o+Vector3(0,6.5,-28.4),Vector3(23,13.2,0.6),w.coal)
-	for side in [-1,1]: wall(w,o+Vector3(side*12.2,7,-28),Vector3(1.0,14,1.2),timber)
+	wall(w,o+Vector3(0,6.8,-28.5),Vector3(23.6,12.6,0.3),w.coal)
+	w.solid(o+Vector3(0,7,-28.3),Vector3(25,14,0.7))
+	StoryProps.put(w,"reels","Screen",o+Vector3(0,0,-28.3),PI)
 	var screen := MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size=Vector2(22,12.2)
+	quad.size=Vector2(23.2,12.4)
 	screen.mesh=quad
 	screen.material_override=picture()
 	screen.name="picture"
 	w.add_child(screen)
-	screen.position=o+Vector3(0,6.6,-28.0)
+	screen.position=o+Vector3(0,6.8,-28.2)
 	w.lamp(o+Vector3(0,6,-22),"#ffd9a0",20,1.6)
-	# the projector
-	var pr: Node3D=w.group(o+Vector3(-19,0,-4))
-	w.block(Vector3(0,0.7,0),Vector3(1.6,1.4,1.6),w.steel,pr,0.08)
-	w.block(Vector3(0.1,1.6,0),Vector3(2.0,1.0,1.0),w.coal,pr,0.08)
-	for x in [-0.55,0.45]: w.mesh(Geo.cylinder(0.62,0.62,0.18,24),w.brass,Vector3(x,2.6,0),pr).rotation.x=PI/2
-	w.mesh(Geo.cylinder(0.24,0.3,0.6,14),w.steel,Vector3(1.3,1.5,0),pr).rotation.z=PI/2
+	# the projector, and crates of props to fight round
+	StoryProps.put(w,"reels","Projector",o+Vector3(-19,0,-4))
 	w.solid(o+Vector3(-19,1.2,-4),Vector3(2,2.4,1.6))
-	# crates of props to fight round
 	for c in [Vector3(-14,0,-20),Vector3(14,0,-8),Vector3(-15,0,-12),Vector3(15,0,-22),Vector3(2,0,-3)]:
-		wall(w,o+c+Vector3(0,0.75,0),Vector3(2.2,1.5,1.6),timber,0.05)
+		w.solid(o+c+Vector3(0,0.75,0),Vector3(2.2,1.5,1.6))
+		StoryProps.put(w,"reels","CrateBig",o+c,0.0 if c.x<5 else PI)
+	StoryProps.put(w,"reels","Cases",o+Vector3(3.9,0,-2.6),0.5)
+	StoryProps.put(w,"reels","Clapper",o+Vector3(-6.4,0,1.6),PI*0.86)
 	Jn_sign(w,o+Vector3(2.4,0,26.8),"RESTORED REELS")
 
 static func soundstage(w, o: Vector3) -> void:
@@ -222,8 +213,7 @@ static func soundstage(w, o: Vector3) -> void:
 	for z in [-12,-2,8,18]:
 		w.block(o+Vector3(0,10.2,z),Vector3(42,0.16,0.16),w.steel)
 		for x in [-14,-5,5,14]:
-			w.mesh(Geo.cylinder(0.28,0.42,0.6,10),w.steel,o+Vector3(x,9.8,z))
-			w.mesh(Geo.cylinder(0.36,0.36,0.06,12),Mats.glow("#ffe2ae",1.8),o+Vector3(x,9.48,z))
+			StoryProps.put(w,"reels","Lamphead",o+Vector3(x,9.35,z)).rotation=Vector3(-PI*0.42,0.35*signf(-x),0)
 	for p in [Vector3(-11,8.6,-8),Vector3(11,8.6,-8),Vector3(-11,8.6,12),Vector3(11,8.6,12)]:
 		w.lamp(o+p,"#ffe2ae",21,2.4)
 	# the painted sky behind the set and a half-built temple to hide behind
@@ -232,30 +222,28 @@ static func soundstage(w, o: Vector3) -> void:
 	for k in 7:
 		var cloud: MeshInstance3D=w.mesh(Geo.sphere(1.4,12,8),Mats.plastic("#eef3f8",{"rough":0.9}),o+Vector3(-17+k*5.6,6.4+1.2*sin(k*2.1),-19.0))
 		cloud.scale=Vector3(1.8,0.6,0.15)
-	var marble := Real.mat("marble_01",{"scale":2.5})
 	for c in [Vector3(-9,0,-6),Vector3(9,0,-6),Vector3(-9,0,8),Vector3(9,0,8)]:
-		w.mesh(Geo.cylinder(0.75,0.9,5,16),marble,o+c+Vector3.UP*2.5)
-		w.solid(o+c+Vector3.UP*2.5,Vector3(1.5,5,1.5))
-		w.block(o+c+Vector3.UP*5.1,Vector3(2.1,0.4,2.1),marble)
-	for c in [[Vector3(-4,0,1),1.3],[Vector3(5,0,-1),1.3],[Vector3(0,0,-11),1.6]]:
-		wall(w,o+c[0]+Vector3.UP*0.6,Vector3(2.6,1.2,1.1),marble,0.05)
-	# the camera on its crane, the director's chair, a clapperboard the size of a door
-	var cam: Node3D=w.group(o+Vector3(15,0,14))
-	w.block(Vector3(0,0.4,0),Vector3(2.4,0.8,2.4),w.steel,cam,0.08)
-	w.block(Vector3(-1.4,3.0,-1.6),Vector3(0.3,0.3,6),w.steel,cam).rotation.x=0.6
-	w.block(Vector3(-1.6,4.9,-4.0),Vector3(1.0,1.0,1.7),w.coal,cam,0.06)
-	w.solid(o+Vector3(15,1,14),Vector3(2.4,2,2.4))
-	var chair: Node3D=w.group(o+Vector3(-15,0,15))
-	for x in [-0.6,0.6]: w.block(Vector3(x,0.8,0),Vector3(0.1,1.6,1.0),timber,chair)
-	w.block(Vector3(0,0.9,0),Vector3(1.2,0.08,0.9),dark,chair)
-	w.block(Vector3(0,1.6,-0.45),Vector3(1.2,0.5,0.06),dark,chair)
-	w.sign_at("DIRECTOR",Vector3(0,1.6,-0.5),0.0035,chair).rotation.y=PI
-	# prop boxes with toys in them, stacked at the back
+		StoryProps.put(w,"reels","Column",o+c)
+		w.solid(o+c+Vector3.UP*2.5,Vector3(1.6,5,1.6))
+	for c in [Vector3(-4,0,1),Vector3(5,0,-1),Vector3(0,0,-11)]:
+		w.solid(o+c+Vector3.UP*0.6,Vector3(2.6,1.2,1.1))
+		StoryProps.put(w,"reels","Plinth",o+c)
+	# the camera on its crane, the director's chair, the slate
+	StoryProps.put(w,"reels","Crane",o+Vector3(15,0,14),0.5)
+	w.solid(o+Vector3(15,1,14),Vector3(2.0,2,2.4))
+	StoryProps.put(w,"reels","Chair",o+Vector3(-15,0,15),-0.6)
+	w.sign_at("DIRECTOR",o+Vector3(-15,1.88,15)+Vector3(0,0,0.53).rotated(Vector3.UP,-0.6),0.0026).rotation.y=-0.6
+	StoryProps.put(w,"reels","Clapper",o+Vector3(-11.5,0,18.5),PI+0.4)
+	# prop boxes with toys in them, stacked at the back, and everything the toys were carrying
 	for k in 10:
 		var p := o+Vector3(-16+k*3.5,0.7,-16.6)
-		wall(w,p,Vector3(2.2,1.4,1.6),timber,0.05)
-		w.sign_at("PROPS",p+Vector3(0,0,0.84),0.005)
-		if k%3==0: wall(w,p+Vector3(0.2,1.3,0),Vector3(1.9,1.2,1.4),timber,0.05)
+		w.solid(p,Vector3(2.2,1.4,1.6))
+		StoryProps.put(w,"reels","CrateProp",p-Vector3.UP*0.7,PI if k%2 else 0.0)
+		w.sign_at("PROPS",p+Vector3(0,0.02,0.87),0.0045)
+		if k%3==0:
+			w.solid(p+Vector3(0.2,1.3,0),Vector3(1.9,1.2,1.4))
+			StoryProps.put(w,"reels","CrateTop",p+Vector3(0.2,0.7,0),PI if k%2 else 0.0)
+		if k%2==1: StoryProps.put(w,"reels","Cases",p+Vector3(1.75,-0.7,0.9),k*1.3)
 	Jn_sign(w,o+Vector3(2.4,0,26.4),"RESTORED REELS")
 
 ## The candles along the sill (local points), in walking order.
@@ -263,62 +251,42 @@ const CANDLES := [Vector3(-4,0,17),Vector3(6,0,8),Vector3(-6,0,-1),Vector3(6,0,-
 
 static func sill(w, o: Vector3) -> void:
 	var paint := Real.mat("white_planks_clean",{"tint":"#cfdcec","scale":4.0})
-	var snow := Mats.plastic("#f3f8ff",{"rough":0.95})
-	var ice := Mats.metal("#a9d4f2",0.12)
-	# the window: frames and four tall panes, frosted, with the night behind them
-	var pane := StandardMaterial3D.new()
-	pane.albedo_color=Color("#39538a")
-	pane.emission_enabled=true
-	pane.emission=Color("#2a4378")
-	pane.emission_energy_multiplier=0.7
-	pane.roughness=0.25
+	# the window: four tall frosted bays, with the night behind them and snow blown up against the glass
 	for k in 4:
-		w.block(o+Vector3(-15.6,8,-22+k*15),Vector3(0.2,15,14),pane)
-		w.block(o+Vector3(-15.2,8,-29.6+k*15),Vector3(1.0,16,0.9),paint)
-	w.block(o+Vector3(-15.2,8,30.4),Vector3(1.0,16,0.9),paint)
-	w.block(o+Vector3(-15.2,8.5,0),Vector3(0.8,0.7,61),paint)
+		StoryProps.put(w,"snow","WindowBay",o+Vector3(-15.4,0,-22+k*15))
+		StoryProps.put(w,"snow","Bank",o+Vector3(-15.1,0,-22+k*15),0.0,Vector3(1.0+0.25*(k%2),1.0-0.2*(k%2),1 if k%2 else -1))
 	w.solid(o+Vector3(-15.4,8,0),Vector3(1,16,64))
-	# frost creeping up the glass
-	var rng := RandomNumberGenerator.new()
-	rng.seed=2412
-	for i in 46:
-		var f: MeshInstance3D=w.mesh(Geo.sphere(1.0,9,6),snow,o+Vector3(-15.4,rng.randf_range(0,2.6),rng.randf_range(-29,29)))
-		f.scale=Vector3(0.12,rng.randf_range(0.5,1.6),rng.randf_range(0.6,1.8))
-	# the outer lip of the sill, a curtain hanging past it, and a long way down
+	# the outer lip of the sill, curtains hanging past it, and a long way down
 	wall(w,o+Vector3(15.5,0.7,0),Vector3(1.4,1.4,64),paint,0.1)
 	w.solid(o+Vector3(15.5,6,0),Vector3(1,12,64))
-	var cloth := Real.mat("rough_linen",{"tint":"#7a2f3e","scale":4.0})
-	for k in 7:
-		w.mesh(Geo.cylinder(0.9,1.0,15,10),cloth,o+Vector3(17.4,7.4,-31+k*1.7))
-		w.mesh(Geo.cylinder(0.9,1.0,15,10),cloth,o+Vector3(17.4,7.4,31-k*1.7))
+	for z in [-26.5,26.5]: StoryProps.put(w,"snow","Curtain",o+Vector3(17.6,0,z))
 	# drifts, ice and things left on a window ledge in winter
-	for i in 60:
-		var u := rng.randf_range(-14,14)
-		var v := rng.randf_range(-29,29)
-		var s := rng.randf_range(0.7,2.2)
-		var d: MeshInstance3D=w.mesh(Geo.sphere(1.0,12,7),snow,o+Vector3(u,-0.02,v))
-		d.scale=Vector3(s,0.16*s,s*0.8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed=2412
+	for v in 3:
+		var at := []
+		for i in 24:
+			var s := rng.randf_range(0.7,2.4)
+			at.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3(s,s*0.9,s)),o+Vector3(rng.randf_range(-14,14),0,rng.randf_range(-29,29))))
+		MapProps.scatter(w,StoryProps.mesh("snow","Drift%d"%v),at)
+	var n := 0
 	for c in [Vector3(-10,0,12),Vector3(1,0,12.5),Vector3(11,0,2),Vector3(0,0,3.5),Vector3(-11,0,-6),Vector3(1,0,-6),Vector3(11,0,-16),Vector3(4,0,-15.5)]:
 		var h := rng.randf_range(1.6,2.8)
-		var cube: MeshInstance3D=w.block(o+c+Vector3.UP*h*0.5,Vector3(2.2,h,1.8),ice,null,0.12)
-		cube.rotation.y=0.0
+		StoryProps.put(w,"snow","Ice%d"%(n%2),o+c,PI*(n%3%2),Vector3(1,h/2.2,1))
+		StoryProps.put(w,"snow","Drift2",o+c+Vector3(0,0,0.5),n*1.1,Vector3(1.9,1.5,1.7))
 		w.solid(o+c+Vector3.UP*h*0.5,Vector3(2.2,h,1.8))
-	var pot: Node3D=w.group(o+Vector3(-9,0,22))
-	w.mesh(Geo.cylinder(2.0,1.5,2.6,18),Mats.plastic("#b9613c",{"rough":0.8}),Vector3.UP*1.3,pot)
-	w.mesh(Geo.sphere(1.9,14,8),snow,Vector3.UP*2.6,pot).scale=Vector3(1,0.35,1)
+		n+=1
+	StoryProps.put(w,"snow","Pot",o+Vector3(-9,0,22))
+	StoryProps.put(w,"snow","Drift0",o+Vector3(-9,2.12,22),0.0,Vector3(1.65,2.2,2.0))
 	w.solid(o+Vector3(-9,1.3,22),Vector3(3.6,2.6,3.6))
-	for b in [[Vector3(10,1.5,19),"#c23b4a"],[Vector3(9,1.1,-24),"#3f8f6a"],[Vector3(-11,1.3,-14),"#d9a441"]]:
-		w.mesh(Geo.sphere(b[0].y,20,14),Mats.metal(b[1],0.08),o+b[0])
-		w.mesh(Geo.cylinder(0.25,0.25,0.3,10),w.brass,o+b[0]+Vector3.UP*(b[0].y+0.1))
-		w.solid(o+b[0],Vector3.ONE*b[0].y*1.6)
+	for b in [[Vector3(10,1.5,19),"Red"],[Vector3(9,1.1,-24),"Green"],[Vector3(-11,1.3,-14),"Gold"]]:
+		var r: float=b[0].y
+		StoryProps.put(w,"snow","Bauble"+b[1],o+Vector3(b[0].x,0,b[0].z),b[0].x,Vector3.ONE*r)
+		w.solid(o+b[0],Vector3.ONE*r*1.6)
 	# the old lantern at the far end, with the flame in it
-	var l: Node3D=w.group(o+Vector3(0,0,-26))
-	for x in [-0.9,0.9]:
-		for z in [-0.9,0.9]: w.block(Vector3(x,1.5,z),Vector3(0.12,2.6,0.12),w.brass,l)
-	w.block(Vector3(0,0.15,0),Vector3(2.2,0.3,2.2),w.brass,l,0.05)
-	w.mesh(Geo.cone(1.6,1.0,4),w.brass,Vector3(0,3.3,0),l).rotation.y=PI/4
-	w.lamp(Vector3(0,1.4,0),"#ffb35c",13,2.2,l)
-	w.mesh(Geo.cone(0.3,0.9,8),Mats.glow("#ffd27a",3.2),Vector3(0,1.1,0),l)
+	StoryProps.put(w,"snow","Shrine",o+Vector3(0,0,-26),PI)
+	StoryProps.put(w,"snow","Flame",o+Vector3(0,0.98,-26),0.0,Vector3.ONE*0.85)
+	w.lamp(o+Vector3(0,1.5,-25.6),"#ffb35c",13,2.2)
 	for k in 5: w.lamp(o+Vector3(-12,5,-26+k*13),"#7fa8ff",17,1.1)
 	Jn_sign(w,o+Vector3(2.4,0,26.8),"TOY CITY")
 
@@ -328,7 +296,6 @@ const DOLLS := [Vector3(-7,0,3),Vector3(9,0,7),Vector3(13,0,-11),Vector3(-5,0,-1
 
 static func attic(w, o: Vector3) -> void:
 	var plank := Real.mat("oak_veneer_01",{"tint":"#5d4634","scale":3.0})
-	var card := Real.mat("rough_linen",{"tint":"#a9835a","scale":2.0})
 	for side in [-1,1]:
 		wall(w,o+Vector3(side*24,4,2),Vector3(0.8,8,52),plank)
 		wall(w,o+Vector3(0,8,2+side*26),Vector3(48,16,0.8),plank)
@@ -345,9 +312,9 @@ static func attic(w, o: Vector3) -> void:
 	for i in rows.size():
 		var r: Array=rows[i]
 		var p: Vector3=o+Vector3(r[0],r[3]*0.5,r[1])
-		wall(w,p,Vector3(r[2],r[3],1.8),card,0.04)
-		w.block(p+Vector3(0,0,0.93),Vector3(r[2],0.3,0.03),Mats.plastic("#c9ad7c"))
-		w.sign_at(["WINTER","FRAGILE","TREE","SUMMER","MISC","DO NOT OPEN","WINTER","BOOKS","TREE","HATS","LIGHTS"][i],p+Vector3(0,0.55,0.94),0.006)
+		w.solid(p,Vector3(r[2],r[3],1.8))
+		StoryProps.put(w,"snow","Boxes%d"%i,o+Vector3(r[0],0,r[1]))
+		w.sign_at(["WINTER","FRAGILE","TREE","SUMMER","MISC","DO NOT OPEN","WINTER","BOOKS","TREE","HATS","LIGHTS"][i],p+Vector3(0,0.28,0.93),0.005)
 	# a string of old bulbs, a few still working
 	for k in 9:
 		w.mesh(Geo.sphere(0.13,8,6),Mats.glow(["#ff7a5c","#ffd27a","#7fd6a0"][k%3],1.8),o+Vector3(-20+k*5,7.2-0.4*sin(k*1.3),9))
@@ -355,13 +322,11 @@ static func attic(w, o: Vector3) -> void:
 		w.mesh(Geo.sphere(0.2,10,8),Mats.glow("#ffcf8a",2.2),o+p)
 		w.lamp(o+p,"#ffc27a",13,1.7)
 	# the round window, moonlight, and the chest under it
-	w.mesh(Geo.cylinder(2.0,2.0,0.2,28),Mats.glow("#8fb0ff",0.9),o+Vector3(0,5.2,-23.5)).rotation.x=PI/2
-	for a in [0.0,PI/2]: w.block(o+Vector3(0,5.2,-23.35),Vector3(4,0.18,0.12),w.wood).rotation.z=a
+	StoryProps.put(w,"snow","RoundWindow",o+Vector3(0,5.2,-23.5),PI)
 	w.lamp(o+Vector3(0,4.6,-20.5),"#8fb0ff",12,2.0)
-	var chest: Node3D=w.group(o+Vector3(0,0,-22.2))
-	w.block(Vector3(0,0.55,0),Vector3(2.4,1.1,1.3),w.wood,chest,0.05)
-	w.block(Vector3(0,1.2,0),Vector3(2.5,0.35,1.4),w.wood,chest,0.12)
-	for x in [-0.8,0.8]: w.block(Vector3(x,0.7,0.02),Vector3(0.16,1.44,1.44),w.brass,chest)
+	StoryProps.put(w,"snow","Chest",o+Vector3(0,0,-22.2),PI)
+	StoryProps.put(w,"snow","BaubleRed",o+Vector3(2.4,0,-22.0),0.4,Vector3.ONE*0.42)
+	StoryProps.put(w,"snow","BaubleGold",o+Vector3(-2.2,0,-21.7),1.0,Vector3.ONE*0.34)
 	w.solid(o+Vector3(0,0.7,-22.2),Vector3(2.4,1.4,1.3))
 	Jn_sign(w,o+Vector3(2.4,0,24.6),"TOY CITY")
 

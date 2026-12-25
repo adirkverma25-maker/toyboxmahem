@@ -51,20 +51,9 @@ func spawn(count: int, center: Vector3, large: bool, town := false) -> void:
 			p.y=ground.call(p.x,p.z) if ground.is_valid() else ArenaValley.height(p.x,p.z)
 		var node: Node3D = w.group(p)
 		var thorax: Node3D = w.group(Vector3.UP*0.47,node)
-		var shell := Mats.metal("#65413c" if large else "#393450",0.32)
-		w.mesh(Geo.sphere(0.48,14,9),shell,Vector3(0,0,0.28),thorax).scale=Vector3(1,0.82,1.28)
-		w.mesh(Geo.sphere(0.32,12,8),w.coal,Vector3(0,0,-0.28),thorax)
-		for x in [-0.21,-0.09,0.09,0.21]:
-			w.mesh(Geo.sphere(0.067,8,5),w.ember,Vector3(x,0.04,-0.55),thorax)
-		var core: MeshInstance3D = w.mesh(Geo.sphere(0.24,12,8),w.beacon,Vector3(0,0.3,0.07),thorax)
-		var legs := []
-		for side in [-1,1]:
-			for j in 4:
-				var limb: Node3D = w.group(Vector3(side*0.17,-0.04,-0.35+j*0.21),thorax)
-				limb.rotation.y = side*(1.5-j)*0.37
-				w.block(Vector3(side*0.32,0.1,0),Vector3(0.67,0.09,0.09),shell,limb).rotation.z = side*0.34
-				w.mesh(Geo.cylinder(0.072,0.008,0.76,6),w.brass,Vector3(side*0.8,-0.1,0),limb).rotation.z=side*0.48
-				legs.append(limb)
+		StoryProps.put(thorax,"aliens","HatchBody")
+		var core: MeshInstance3D = w.mesh(Geo.sphere(0.2,14,9),w.beacon,Vector3(0,0.31,0.07),thorax)
+		var legs := hatch_legs(thorax)
 		node.scale = Vector3.ONE*(4.4 if large else 0.8)
 		units.append({"root":node,"body":thorax,"core":core,"legs":legs,"hp":4500.0 if large else 30.0,"delay":0.7+i*0.25,"i":i})
 
@@ -324,9 +313,6 @@ func spawn_mix(kinds: Array, center: Vector3, ring := 9.0) -> void:
 
 func alien_model(kind: String) -> Node3D:
 	var node: Node3D = w.group(Vector3.ZERO)
-	var shell := Mats.metal(ALIEN,0.35)
-	var plate := Mats.metal("#5b4f78",0.45)
-	var eye := Mats.glow("#ff2642",2.6)
 	var legs := []
 	match kind:
 		"hatchling":
@@ -338,92 +324,57 @@ func alien_model(kind: String) -> Node3D:
 			for k in 4: w.mesh(Geo.torus(0.13,0.04,5,10),Mats.metal("#6a6470",0.4),Vector3(0,-0.45-k*0.22,-0.12-k*0.12),node).rotation.y=k*PI/2
 		"stalker":
 			var body: Node3D = w.group(Vector3.UP*0.62,node)
-			w.mesh(Geo.sphere(0.34,12,8),shell,Vector3.ZERO,body).scale=Vector3(0.8,0.7,1.7)
-			w.mesh(Geo.sphere(0.2,10,6),plate,Vector3(0,0.1,-0.58),body)
-			for x in [-0.08,0.08]: w.mesh(Geo.sphere(0.045,6,4),eye,Vector3(x,0.15,-0.74),body)
-			w.mesh(Geo.cone(0.12,0.7,6),shell,Vector3(0,0.05,0.75),body).rotation.x=PI/2
-			for k in 3: w.block(Vector3(0,0.24,-0.2+k*0.25),Vector3(0.05,0.03,0.22),Mats.glow("#ff3df0",2.0),body)
+			StoryProps.put(body,"aliens","StalkerBody")
 			for side in [-1,1]:
-				for z in [-0.3,0.3]:
-					var leg: Node3D = w.group(Vector3(side*0.22,0,z),body)
-					w.mesh(Geo.cylinder(0.05,0.02,0.75,5),plate,Vector3(side*0.12,-0.3,0),leg).rotation.z=side*0.35
-					legs.append(leg)
+				for z in [-0.3,0.38]:
+					legs.append(part(body,"StalkerLeg",Vector3(side*0.17,0,z),side))
 			node.set_meta("body",body)
 		"spitter":
 			var body: Node3D = w.group(Vector3.UP*0.95,node)
-			w.mesh(Geo.sphere(0.62,14,9),shell,Vector3.ZERO,body).scale=Vector3(1,1.1,1)
-			for k in 5:
-				var a := k*TAU/5
-				w.mesh(Geo.sphere(0.2,8,6),Mats.glow("#9dff3a",2.0),Vector3(cos(a)*0.5,0.25,sin(a)*0.5),body)
-			w.mesh(Geo.cylinder(0.16,0.24,0.45,8),plate,Vector3(0,0.0,-0.62),body).rotation.x=PI/2
-			w.mesh(Geo.torus(0.17,0.04,5,14),Mats.glow("#9dff3a",2.4),Vector3(0,0,-0.86),body)
+			StoryProps.put(body,"aliens","SpitterBody")
 			for k in 3:
-				var leg: Node3D = w.group(Vector3.ZERO,body)
-				leg.rotation.y=k*TAU/3
-				w.mesh(Geo.cylinder(0.09,0.04,1.1,6),plate,Vector3(0.55,-0.6,0),leg).rotation.z=0.5
+				var leg: Node3D = part(body,"SpitterLeg",Vector3.ZERO,1)
+				leg.rotation.y=k*TAU/3+0.5
 				legs.append(leg)
 			node.set_meta("body",body)
 		"trooper":
 			var body: Node3D = w.group(Vector3.ZERO,node)
-			for side in [-1,1]:
-				var hip: Node3D = w.group(Vector3(side*0.17,0.86,0),body)
-				w.mesh(Geo.cylinder(0.1,0.08,0.5,7),plate,Vector3(0,-0.22,0),hip)
-				w.mesh(Geo.cylinder(0.08,0.06,0.5,7),shell,Vector3(0,-0.62,0.04),hip)
-				w.block(Vector3(0,-0.86,-0.06),Vector3(0.16,0.08,0.3),plate,hip)
-				legs.append(hip)
-			w.mesh(Geo.sphere(0.34,12,8),shell,Vector3(0,1.2,0),body).scale=Vector3(1.2,1.25,0.85)
-			w.block(Vector3(0,1.25,-0.27),Vector3(0.46,0.42,0.08),plate,body,0.04)
-			w.mesh(Geo.sphere(0.07,8,5),Mats.glow("#ff2642",2.2),Vector3(0,1.3,-0.33),body)
-			var head: Node3D = w.group(Vector3(0,1.86,0),body)
-			w.mesh(Geo.sphere(0.2,12,8),shell,Vector3.ZERO,head).scale=Vector3(0.9,1.3,1.15)
-			w.block(Vector3(0,0.03,-0.2),Vector3(0.3,0.07,0.06),eye,head)
-			w.mesh(Geo.cone(0.05,0.3,5),plate,Vector3(0,0.3,0.06),head).rotation.x=-0.5
-			var arm: Node3D = w.group(Vector3(0.36,1.42,0),body)
-			w.mesh(Geo.cylinder(0.07,0.06,0.5,6),shell,Vector3(0,-0.2,0),arm)
-			var gun: Node3D = w.group(Vector3(0,-0.38,-0.2),arm)
-			w.block(Vector3.ZERO,Vector3(0.12,0.14,0.6),plate,gun,0.03)
-			w.mesh(Geo.sphere(0.07,8,5),Mats.glow("#ff7a2a",3.0),Vector3(0,0,-0.32),gun)
-			w.mesh(Geo.cylinder(0.06,0.05,0.5,6),shell,Vector3(-0.36,1.2,0),body)
-			node.set_meta("arm",arm)
+			StoryProps.put(body,"aliens","TrooperTorso")
+			for side in [-1,1]: legs.append(part(body,"TrooperLeg",Vector3(side*0.13,0.86,0),side))
+			part(body,"TrooperHead",Vector3(0,1.86,0),1)
+			node.set_meta("arm",part(body,"TrooperArm",Vector3(0.36,1.42,0),1))
 			node.set_meta("body",body)
 		"brute":
 			var body: Node3D = w.group(Vector3.ZERO,node)
-			for side in [-1,1]:
-				var hip: Node3D = w.group(Vector3(side*0.42,0.9,0),body)
-				w.mesh(Geo.cylinder(0.24,0.2,0.95,8),shell,Vector3(0,-0.45,0),hip)
-				legs.append(hip)
-			w.mesh(Geo.sphere(0.9,14,10),shell,Vector3(0,1.55,0.1),body).scale=Vector3(1.3,1.0,1.0)
-			for k in 3:
-				w.block(Vector3(0,1.25+k*0.4,-0.78),Vector3(1.5-k*0.25,0.34,0.16),Mats.metal("#8b6a3f",0.4),body,0.06)
-			w.mesh(Geo.sphere(0.32,10,8),shell,Vector3(0,2.5,-0.35),body)
-			for x in [-0.12,0.12]: w.mesh(Geo.sphere(0.06,6,4),eye,Vector3(x,2.55,-0.65),body)
-			for k in 4: w.mesh(Geo.cone(0.14,0.5,5),plate,Vector3(-0.45+k*0.3,2.35,0.45),body).rotation.x=-0.6
-			for side in [-1,1]:
-				var arm: Node3D = w.group(Vector3(side*1.15,2.0,-0.1),body)
-				w.mesh(Geo.cylinder(0.26,0.32,1.6,8),shell,Vector3(0,-0.75,0),arm)
-				w.mesh(Geo.sphere(0.4,10,8),plate,Vector3(0,-1.6,0),arm)
-				legs.append(arm)
-			# the glowing hump on its back: hit it from behind for full damage
-			w.mesh(Geo.sphere(0.3,10,8),Mats.glow("#ff7a2a",2.4),Vector3(0,1.7,0.95),body)
+			StoryProps.put(body,"aliens","BruteBody")
+			StoryProps.put(body,"aliens","BrutePlates",Vector3(0,0,-0.12))
+			part(body,"BruteHead",Vector3(0,2.5,-0.35),1)
+			for side in [-1,1]: legs.append(part(body,"BruteLeg",Vector3(side*0.42,0.9,0),side))
+			for side in [-1,1]: legs.append(part(body,"BruteArm",Vector3(side*1.15,2.0,-0.1),side))
 			node.set_meta("body",body)
 	node.set_meta("legs",legs)
 	return node
 
-## The old eight-legged hatchling, for mixed groups.
-func spider(node: Node3D) -> Node3D:
-	var thorax: Node3D = w.group(Vector3.UP*0.47,node)
-	var shell := Mats.metal("#393450",0.32)
-	w.mesh(Geo.sphere(0.48,14,9),shell,Vector3(0,0,0.28),thorax).scale=Vector3(1,0.82,1.28)
-	w.mesh(Geo.sphere(0.32,12,8),w.coal,Vector3(0,0,-0.28),thorax)
-	for x in [-0.21,-0.09,0.09,0.21]:
-		w.mesh(Geo.sphere(0.067,8,5),w.ember,Vector3(x,0.04,-0.55),thorax)
+## One modelled limb on its own pivot; side -1 mirrors it.
+func part(parent: Node3D, id: String, p: Vector3, side: int) -> Node3D:
+	var pivot: Node3D = w.group(p,parent)
+	StoryProps.put(pivot,"aliens",id,Vector3.ZERO,0.0,Vector3(side,1,1))
+	return pivot
+
+func hatch_legs(thorax: Node3D) -> Array:
 	var legs := []
 	for side in [-1,1]:
 		for j in 4:
-			var limb: Node3D = w.group(Vector3(side*0.17,-0.04,-0.35+j*0.21),thorax)
+			var limb := part(thorax,"HatchLeg",Vector3(side*0.17,-0.02,-0.35+j*0.21),side)
 			limb.rotation.y = side*(1.5-j)*0.37
-			w.block(Vector3(side*0.32,0.1,0),Vector3(0.67,0.09,0.09),shell,limb).rotation.z = side*0.34
 			legs.append(limb)
+	return legs
+
+## The old eight-legged hatchling, for mixed groups.
+func spider(node: Node3D) -> Node3D:
+	var thorax: Node3D = w.group(Vector3.UP*0.47,node)
+	StoryProps.put(thorax,"aliens","HatchBody")
+	var legs := hatch_legs(thorax)
 	node.scale = Vector3.ONE*0.8
 	node.set_meta("body",thorax)
 	node.set_meta("legs",legs)
@@ -543,10 +494,10 @@ func alien(u: Dictionary, dt: float, a: Actor) -> void:
 			stride(u,(to*want+side*0.8).normalized()*2.6,dt)
 			moving=1.0
 			var arm: Node3D = node.get_meta("arm")
-			arm.rotation.x = lerpf(arm.rotation.x,1.35 if sees and dist<24 else 0.3,minf(1.0,dt*6))
+			arm.rotation.x = lerpf(arm.rotation.x,0.05 if sees and dist<24 else -0.55,minf(1.0,dt*6))
 			if u.cd<=0 and sees and dist<26:
 				u.burst=int(u.burst)+1
-				var muzzle: Vector3 = node.position+Vector3.UP*1.45+node.basis*Vector3(0.36,0,-0.7)
+				var muzzle: Vector3 = node.position+Vector3.UP*1.08+node.basis*Vector3(0.36,0,-0.75)
 				var spread := Vector3(randf_range(-1,1),randf_range(-0.5,0.5),randf_range(-1,1))*0.07*clampf(dist/10,0.6,2.0)
 				bolt(muzzle,((a.chest_pos()-muzzle).normalized()+spread).normalized())
 				if u.burst>=3:
