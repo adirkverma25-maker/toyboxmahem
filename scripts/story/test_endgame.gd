@@ -198,9 +198,10 @@ func do_flee(q,fresh,key) -> void:
 	var need: float=Vector2(from.x-q.at.x,from.z-q.at.z).length()/6.0
 	T.check(need*1.25<float(q.secs),"%s gives time to run (%.0f s needed, %.0f given)"%[key,need,q.secs])
 	# sit still once: it buries you and starts the run again
-	if index==10:
+	if index in [10,12]:
 		for k in int(q.secs)+2: s.tick(1.0)
 		T.check(c.on and c.steps[c.i]==q and c.t<4.0 and s.actor.alive,"too slow starts the run over in %s"%key)
+		for x in q.get("falls",[]): T.check(int(g.destruction.structs[x[1]].fallen)>int(x[2]) or c.t>=float(x[0]),"%s stands again for the second try"%x[1])
 	for k in 14:
 		if not c.on or c.steps[c.i]!=q: return
 		var p: Vector3=s.actor.pos.move_toward(q.at,from.distance_to(q.at)/13.0)
@@ -294,6 +295,14 @@ func do_gauntlet(q,fresh,key) -> void:
 	T.check(not s.actor.melee_held or s.actor.melee_def().id==q.order[n],"%s is really in your hand"%q.order[n])
 	T.check(s.gun==q.order[n],"the next blaster is in your hand (%s, %s)"%[s.gun,q.order[n]])
 	if n in [0,6,14,22]: await view("gauntlet",key+"_%d"%n)
+	if n==2 and not snapped.has(key+"fell"):
+		# popped in the middle: the count carries on
+		snapped[key+"fell"]=true
+		s.actor.alive=false
+		sim(3.6)
+		T.check(s.actor.alive and c.st.n>=2,"back up, still on the same blaster")
+		n=c.st.n
+		if c.foes().is_empty(): return
 	var f: Array=c.foes()
 	if f.is_empty(): return
 	bare(f[0].a)
@@ -321,6 +330,7 @@ func do_boss(q,fresh,key) -> void:
 	for hp in [0.6,0.25]:
 		for u in c.st.get("boss",[]):
 			if u.a.alive: u.a.health=minf(u.a.health,u.a.max_health*hp)
+			u.hp_was=u.a.health
 		s.tick(0.05)
 	if c.on and c.steps[c.i]==q:
 		T.check(c.st.line>=mini(2,q.get("lines",[]).size()),"the captain speaks up in %s"%key)
@@ -331,7 +341,9 @@ func do_machine(q,fresh,key) -> void:
 	var from: Vector3=c.machine.position
 	var stood := standing()
 	for k in 40:
+		if c.machine==null: return
 		sim(1.0)
+		if c.machine==null: return
 		s.actor.health=s.actor.max_health
 		if not s.actor.alive: sim(3.5)
 		if k in [2,8,20]:

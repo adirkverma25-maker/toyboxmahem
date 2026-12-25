@@ -199,7 +199,7 @@ func begin() -> void:
 ## Every step starts with full pockets, and every pop is worth half a magazine: long fights never leave you dry.
 ## Up against a crowd: more to lose than in a match, and a bit more each time you go down on the same step.
 func toughness() -> float:
-	return 210.0+30.0*mini(tries,4)
+	return 260.0+30.0*mini(tries,4)
 
 var tries := 0
 func restock() -> void:
@@ -420,7 +420,8 @@ func field_world(side: int) -> Dictionary:
 	var k := reg*2+side
 	if worlds.has(k): return worlds[k]
 	var w: Dictionary=g._world_dict()
-	w.difficulty="easy" if side==0 or r.episode<=11 else "normal"
+	# crowds that shoot straight aren't fun; friends that can't aren't either
+	w.difficulty="normal" if side==0 else "easy"
 	w.team_mode=false
 	if reg>=0:
 		var rect: Array=Jn.rects[reg]
@@ -436,8 +437,8 @@ func spot(lo: float, hi: float, near := []) -> Vector3:
 	var me: Vector3=r.actor.pos
 	var eye: Vector3=r.actor.eye_pos()
 	var best: Vector3=me+Vector3(0,0,-lo)
-	var score := -INF
 	if nav.nodes.is_empty(): return best
+	var list := []
 	for k in 70:
 		var n: Dictionary=nav.nodes[randi()%nav.nodes.size()]
 		var p: Vector3=n.pos
@@ -450,11 +451,14 @@ func spot(lo: float, hi: float, near := []) -> Vector3:
 		elif d<lo or d>hi: continue
 		var v := randf()*4.0-absf(d-(lo+hi)*0.5)*0.15
 		if not g.phys.los(eye,p+Vector3.UP*1.4,true): v+=6.0
-		if v>score:
-			score=v
-			best=p
-		if score>7.5: break
-	return best
+		list.append([v,n.id])
+	if list.is_empty(): return best
+	list.sort_custom(func(a,b): return a[0]>b[0])
+	# the best one that isn't shut behind a wall nobody has knocked down yet
+	var goal: int=nav.nearest(me,false)
+	for k in mini(5,list.size()):
+		if goal<0 or not nav.path(list[k][1],goal).is_empty(): return nav.nodes[list[k][1]].pos
+	return nav.nodes[list[0][1]].pos
 
 func squad(n: int, guns: Array, near := [], o := {}) -> void:
 	for k in n:
@@ -533,6 +537,7 @@ func caught(dt: float) -> bool:
 	r.actor.yaw=yaw
 	r.actor.spawn_protect_until=g.time+3.0
 	last_kills=r.actor.kills
+	if st.has("kills"): st.kills=r.actor.kills  # the count starts over with every respawn
 	r.fade_t=0.8
 	return true
 
@@ -684,6 +689,20 @@ func flee_tick(_dt: float, s: Dictionary) -> void:
 	elif left<=0:
 		# buried: start the run again from where it began
 		boom(r.actor.pos,3.0,0.0,0.0)
+		st.fails=int(st.get("fails",0))+1
+		if st.fails>=3:
+			# third time: somebody drags you the last of the way
+			r.actor.teleport(s.at+Vector3.UP*0.4)
+			r.fade_t=1.4
+			r.say("Radio|Got you! Got you. Come on.",3.5)
+			while st.fall<down.size():
+				g.destruction.collapse(down[st.fall][1],int(down[st.fall][2]))
+				st.fall+=1
+			rally=s.at
+			next()
+			return
+		# what you were running over has to be there again
+		for q in down: g.destruction.restore_structure(q[1])
 		r.actor.teleport(st.from+Vector3.UP*0.4)
 		r.fade_t=1.2
 		r.say("Radio|Too slow! Go again! Don’t stop for anything!",3.5)
@@ -837,7 +856,17 @@ func boss_start(s: Dictionary) -> void:
 	nodes.append(lane)
 	st.lane=lane
 
+## Friends help with captains and machines, but the job is yours: most of what they do to one doesn't count.
+func yours(list: Array, share: float) -> void:
+	for u in list:
+		var a: Actor=u.a
+		if not a.alive: continue
+		var was: float=u.get("hp_was",a.health)
+		if a.health<was and a.last_attacker and a.last_attacker!=r.actor: a.health+=(was-a.health)*(1.0-share)
+		u.hp_was=a.health
+
 func boss_tick(dt: float, s: Dictionary) -> void:
+	yours(st.boss,0.45)
 	var alive: Array=st.boss.filter(func(u): return u.a.alive)
 	var hp := 0.0
 	var most := 0.0
@@ -971,6 +1000,7 @@ func machine_start(s: Dictionary) -> void:
 
 func machine_tick(dt: float, s: Dictionary) -> void:
 	var path: Array=s.path
+	yours(st.plates,0.2)
 	var alive: Array=st.plates.filter(func(u): return u.a.alive)
 	bar_at(float(alive.size())/4.0)
 	if alive.size()<int(st.get("last",4)):
