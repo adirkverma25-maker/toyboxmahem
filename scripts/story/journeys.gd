@@ -17,7 +17,7 @@ const HALF := 32.0
 const SITES := {2:["crater","quarry"],3:["underbed","toychest"],4:["glass","castle"],8:["backlot","soundstage"],9:["sill","attic"]}
 const SITE_NAMES := {"crater":"The crater meadow","quarry":"Hollow Quarry","underbed":"Under the bed","toychest":"Inside the toy chest","glass":"The glass flats","castle":"The old sandcastle","backlot":"The backlot","soundstage":"The soundstage","sill":"The frosted sill","attic":"The attic"}
 ## fog per site: [begin, end, colour]
-const FOG := {"crater":[6.0,58.0,"#b9a58c"],"quarry":[8.0,64.0,"#c9b796"],"underbed":[2.0,30.0,"#2a2634"],"toychest":[6.0,60.0,"#9c8668"],"glass":[3.0,44.0,"#e9cfa3"],"castle":[7.0,66.0,"#efd5a6"],"backlot":[14.0,90.0,"#c9b59a"],"soundstage":[10.0,70.0,"#4a4250"],"sill":[9.0,46.0,"#8fa9d0"],"attic":[5.0,40.0,"#3a3038"]}
+const FOG := {"crater":[6.0,58.0,"#b9a58c"],"quarry":[8.0,64.0,"#c9b796"],"underbed":[2.0,30.0,"#2a2634"],"toychest":[6.0,60.0,"#9c8668"],"glass":[3.0,44.0,"#e9cfa3"],"castle":[7.0,66.0,"#efd5a6"],"backlot":[14.0,90.0,"#c9b59a"],"soundstage":[10.0,70.0,"#4a4250"],"sill":[9.0,58.0,"#7488b4"],"attic":[5.0,40.0,"#3a3038"]}
 
 static func origin(which: int) -> Vector3:
 	return SITE_A if which==0 else SITE_B

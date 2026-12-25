@@ -1626,7 +1626,7 @@ var bridge: Node3D
 var bridge_t := -1.0
 var lamps := []
 var lamp_t := 0.0
-const FOG_KEYS := ["fog_enabled","fog_density","fog_light_color","fog_depth_begin","fog_depth_end"]
+const FOG_KEYS := ["fog_sky_affect","fog_enabled","fog_density","fog_light_color","fog_depth_begin","fog_depth_end"]
 
 func journey_chapter() -> bool:
 	return Jn.CHAPTERS.has(episode)
@@ -1775,6 +1775,7 @@ func region_tick() -> void:
 			fog_colour(fog.fog_light_color)
 		return
 	var f: Array=Jn.FOG[Jn.SITES[episode][r]]
+	env.fog_sky_affect=1.0 if Jn.SITES[episode][r]=="sill" else 0.0  # the far end fades into the snow
 	env.fog_enabled=true
 	env.fog_density=1.0
 	env.fog_depth_begin=f[0]

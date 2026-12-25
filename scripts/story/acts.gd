@@ -594,6 +594,9 @@ static func boss_model(w, parent: Node3D = null) -> Node3D:
 	var n: Node3D=w.group(Vector3.ZERO,parent)
 	StoryProps.put(n,"snow","Lamplighter")
 	w.lamp(Vector3(0,3.35,0),"#ffb347",13,2.6,n)
+	# what is left of the street lamps catches the front of the cloak and the claws
+	w.lamp(Vector3(0,2.6,-2.6),"#ff9d52",5.5,1.6,n)
+	w.lamp(Vector3(2.4,2.8,2.0),"#6f8cff",5.5,1.8,n)
 	return n
 
 func boss_start(step: Array) -> void:

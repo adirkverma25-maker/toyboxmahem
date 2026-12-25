@@ -14,9 +14,23 @@ static func mesh(sheet: String, id: String) -> Mesh:
 		for child in scene.get_children():
 			if child is MeshInstance3D:
 				found[str(child.name)] = child.mesh
+				_light(child.mesh, sheet)
 		scene.free()
 		_meshes[sheet] = found
 	return _meshes[sheet][id]
+
+
+## Dark hides and dark cloth vanish at night: lift them, with a rim of light so the shape still reads.
+static func _light(m: Mesh, sheet: String) -> void:
+	for i in m.get_surface_count():
+		var mat := m.surface_get_material(i) as BaseMaterial3D
+		if not mat or not mat.albedo_texture: continue
+		var cloth := mat.resource_name.contains("Cloak") or mat.resource_name.contains("Mantle") or mat.resource_name.contains("LampArms")
+		if sheet != "aliens" and not cloth: continue
+		mat.albedo_color = Color(1.55, 1.55, 1.55) if cloth else Color(1.12, 1.16, 0.86)
+		mat.rim_enabled = true
+		mat.rim = 0.55 if cloth else 0.25
+		mat.rim_tint = 0.35
 
 
 static func put(parent: Node3D, sheet: String, id: String, p := Vector3.ZERO, yaw := 0.0, size := Vector3.ONE) -> MeshInstance3D:
