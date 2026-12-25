@@ -91,6 +91,8 @@ func start(game,index: int,checkpoint: int,test := false) -> void:
 	if checkpoint<0: checkpoint=int(data.checkpoint) if index==int(data.chapter) and travel else 0
 	# Replays get their own checkpoints so they cannot overwrite first clears.
 	if travel: mission_progress=data.operations
+	# models load now, behind the loading screen, never in the middle of a fight
+	StoryProps.warm(["aliens"]+(["reels","snow"] if index==8 else ["snow"] if index==9 else []))
 	if is_instance_valid(g.loading): g.loading.hide()
 	g.start_match("normal","ffa" if index==0 else "training",[{"key":"h:solo","name":"You","team":-1,"shelf":false}])
 	actor=g.player.actor

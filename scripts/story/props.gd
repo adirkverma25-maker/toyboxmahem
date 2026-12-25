@@ -43,6 +43,12 @@ static func put(parent: Node3D, sheet: String, id: String, p := Vector3.ZERO, ya
 	return n
 
 
+## Load sheets ahead of time.
+static func warm(sheets: Array) -> void:
+	for s in sheets:
+		if not _meshes.has(s): mesh(s, {"aliens": "HatchBody", "reels": "Tower", "snow": "Wick"}[s])
+
+
 ## Let the sheets go when the story closes.
 static func clear() -> void:
 	_meshes.clear()

@@ -162,10 +162,28 @@ def dice(s, step):
     """Split long edges so baked shade has somewhere to land."""
     return s
 
+def slim(path):
+    """Halve the roughness / metal / AO pictures inside a GLB: nobody can see the difference, and the game's file is a third smaller."""
+    import io, json, struct
+    from PIL import Image
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20+n]); data = b[28+n:]; out = bytearray(); views = j['bufferViews']
+    small = {i['bufferView'] for i in j['images'] if i['name'].endswith('_orm') or '_rough' in i['name']}
+    for k, v in enumerate(views):
+        part = data[v.get('byteOffset', 0):v.get('byteOffset', 0)+v['byteLength']]
+        if k in small:
+            im = Image.open(io.BytesIO(part))
+            if im.width > 512: f = io.BytesIO(); im.resize((im.width//2, im.height//2), Image.LANCZOS).save(f, 'JPEG', quality=90); part = f.getvalue()
+        while len(out) % 4: out.append(0)
+        v['byteOffset'] = len(out); v['byteLength'] = len(part); out += part
+    while len(out) % 4: out.append(0)
+    j['buffers'][0]['byteLength'] = len(out); h = json.dumps(j, separators=(',', ':')).encode(); h += b' '*(-len(h) % 4)
+    open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28+len(h)+len(out))+struct.pack('<I4s', len(h), b'JSON')+h+struct.pack('<I4s', len(out), b'BIN\0')+out)
+
 def export(path, objs):
     os.makedirs(os.path.dirname(path), exist_ok=True); only(*objs)
     for o in objs: o.hide_render = False; o.location = (0, 0, 0)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, use_selection=True, export_image_format='JPEG', export_jpeg_quality=88, export_vertex_color='MATERIAL', export_animations=False)
+    slim(path)
     print('[export]', path, round(os.path.getsize(path)/1e6, 1), 'MB', {o.name: sum(len(f.vertices)-2 for f in o.data.polygons) for o in objs}, flush=True)
 
 def photo(path, objs, cols=4, gap=2.4, px=(1600, 900), dist=None, samples=40, look=1.0, height=1.6):
