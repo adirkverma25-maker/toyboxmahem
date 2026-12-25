@@ -25,6 +25,8 @@ var phys: Phys
 var pieces: Array = []
 ## (id: int) after a piece breaks
 var on_break := Callable()
+## counts up with every piece that breaks
+var broken_n := 0
 ## (id: int) when a piece first shows cracks (the host tells guests)
 var on_crack := Callable()
 ## how many group meshes have been rebuilt (dev tests)
@@ -116,14 +118,46 @@ func build() -> void:
 	_dirty.clear()
 
 
+## Draw the pieces added since there were `from` of them (story sites build after the map does).
+func build_from(from: int) -> void:
+	_find_supports(from)
+	var fresh := {}
+	for i in range(from, pieces.size()):
+		fresh[pieces[i].group] = true
+	for g in fresh:
+		_rebuild(g)
+		_dirty.erase(g)
+
+
+## Take away every piece past the first `count` again (a story site closing). The map's own ids never change.
+func trim(count: int) -> void:
+	if count < 0 or count >= pieces.size():
+		return
+	var gone := {}
+	for i in range(count, pieces.size()):
+		var p: Dictionary = pieces[i]
+		if p.body:
+			(p.body as Node).queue_free()
+		gone[p.group] = true
+	for g in gone:
+		if _groups[g].node:
+			(_groups[g].node as Node).queue_free()
+		_groups.erase(g)
+		_dirty.erase(g)
+	pieces.resize(count)
+	for s in structs.keys():
+		if int(structs[s].ids[0]) >= count:
+			structs.erase(s)
+
+
 ## For every "rests" piece: the pieces whose tops it sits on (its own group's, or a floor panel under it).
-func _find_supports() -> void:
+func _find_supports(from := 0) -> void:
 	var floors: Array = []
 	for p in pieces:
 		if p.floor:
 			floors.append(p.id)
 	for p in pieces:
-		if not p.rests:
+		if not p.rests or p.id < from:
 			continue
 		var sup := PackedInt32Array()
 		var mates: Array = _groups[p.group].ids
@@ -203,6 +237,7 @@ func break_piece(id: int, impulse_dir: Vector3) -> void:
 
 func _remove(p: Dictionary) -> void:
 	p.broken = true
+	broken_n += 1
 	p.hp = 0.0
 	var body: StaticBody3D = p.body
 	if body:

@@ -10,7 +10,10 @@ const Field = preload("res://scripts/story/field.gd")
 const S = preload("res://scripts/story/scenes.gd")
 const Jn = preload("res://scripts/story/journeys.gd")
 const Acts = preload("res://scripts/story/acts.gd")
+const Ends = preload("res://scripts/story/endgame.gd")
 var acts := Acts.new(self)
+var camp := preload("res://scripts/story/campaign.gd").new(self)
+var director := preload("res://scripts/story/director.gd").new(self)
 var field: Field
 var field_bar: ProgressBar
 var field_wait := 0.0
@@ -65,7 +68,7 @@ var sky := []
 
 ## Let the sun move across each chapter. Checkpoint loads resume the same light.
 func light_hour() -> float:
-	var span: float=[0.0,7.0,2.6,2.0,1.5,3.0,4.0,2.6,7.4,4.2][episode]
+	var span: float=[0.0,7.0,2.6,2.0,1.5,3.0,4.0,2.6,7.4,4.2,9.5,3.0,6.0,8.0][episode]
 	var base: float=BOOK[episode].hour
 	if route.is_empty(): return base
 	var fraction := float(beat)/route.size()
@@ -83,6 +86,7 @@ func start(game,index: int,checkpoint: int,test := false) -> void:
 	g=game
 	episode=index
 	data=Save.fresh() if test else Save.read()
+	Jn.use(index)
 	route=J.route(index)
 	testing=test
 	beat=clampi(checkpoint,0,route.size()-1)
@@ -92,7 +96,7 @@ func start(game,index: int,checkpoint: int,test := false) -> void:
 	# Replays get their own checkpoints so they cannot overwrite first clears.
 	if travel: mission_progress=data.operations
 	# models load now, behind the loading screen, never in the middle of a fight
-	StoryProps.warm(["aliens"]+(["reels","snow"] if index==8 else ["snow"] if index==9 else []))
+	StoryProps.warm(["war"] if index>=10 else ["aliens"]+(["reels","snow"] if index==8 else ["snow"] if index==9 else []))
 	if is_instance_valid(g.loading): g.loading.hide()
 	g.start_match("normal","ffa" if index==0 else "training",[{"key":"h:solo","name":"You","team":-1,"shelf":false}])
 	actor=g.player.actor
@@ -155,7 +159,7 @@ func prewarm() -> void:
 	g.r.camera.add_child(tray)
 	tray.position=Vector3(0,0,-1.5)
 	var items := []
-	if brood:
+	if brood and episode<10:
 		for kind in ["hatchling","stalker","spitter","trooper","brute"]: items.append(brood.alien_model(kind))
 	for sheet in StoryProps.loaded():
 		if sheet=="aliens": continue
@@ -203,9 +207,14 @@ func close() -> void:
 	if not ending: persist()
 	if field: field.close()
 	acts.clear()
+	director.stop()
+	camp.close()
 	if is_instance_valid(tray): tray.free()
 	StoryProps.clear()
 	acts.r=null  # the two hold each other; let both go
+	director.r=null
+	if site_mark>=0: g.destruction.trim(site_mark)
+	Jn.use(0)
 	g.combat.on_fire=Callable()
 	g.combat.story_slash=Callable()
 	g.pickups.show()
@@ -219,7 +228,9 @@ func close() -> void:
 	if not fog.is_empty():
 		for k in fog: g.r.env.environment.set(k,fog[k])
 	g.destruction.reset()
+	Actor.gravity_scale=1.0
 
+var site_mark := -1
 func clear_bots() -> void:
 	for bot in g.bots:
 		bot.actor.despawn()
@@ -232,13 +243,13 @@ func equip(id: String) -> void:
 	gun=id
 	actor.slot=0
 	actor.weapons=[null,null]
-	actor.melee_held=id=="knife"
+	actor.melee_held=Cfg.MELEE.has(id)
 	actor.melee_id=id if actor.melee_held else ""
 	actor.stab_start=-1
 	actor.hand=0
 	var ab: String=str(data.get("ability",""))
 	actor.abilities=[ab] if episode>=2 and ab!="" and Cfg.ABILITIES.has(ab) else []
-	actor.gadgets=["",""]
+	actor.gadgets=[str(data.get("gear","")) if episode>=10 else "",""]
 	if actor.melee_held:
 		g.player.vm.set_weapon("")
 	else:
@@ -250,7 +261,38 @@ func equip(id: String) -> void:
 	if episode>0 and (episode!=1 or beat>=3):
 		data.active=id
 
+## Chapters 10 on hand out the whole toy box. You carry a rack of four; each new blaster takes the oldest one's place.
+const RACK := 4
+func issue(ids: Array) -> void:
+	var rack: Array=data.get("rack",[])
+	for id in ids:
+		rack.erase(id)
+		rack.push_front(id)
+		if Cfg.WEAPONS.has(id) and not data.guns.has(id): data.guns.append(id)
+	while rack.size()>RACK: rack.pop_back()
+	data.rack=rack
+	if ids.is_empty(): return
+	equip(ids[0])
+	g.hud.announce(camp.weapon_name(ids[0]),"New in your rack" if ids.size()==1 else "and "+", ".join(ids.slice(1).map(func(x): return camp.weapon_name(x))),2.4)
+	g.audio.pickup("weapon")
+
+func gear(id: String) -> void:
+	data.gear=id
+	actor.gadgets=[id,""]
+	actor.gadget_ready_at=g.time
+	g.hud.announce(str(Cfg.GADGETS[id].name).to_upper(),"%s to use it"%GInput.action_name("gadget"),2.4)
+
+func perk(id: String) -> void:
+	data.ability=id
+	var owned: Array=data.get("abilities",[])
+	if not owned.has(id): owned.append(id)
+	data.abilities=owned
+	actor.abilities=[id]
+
 func guns() -> Array:
+	if episode>=10:
+		var rack: Array=data.get("rack",[]).filter(func(x): return Cfg.WEAPONS.has(x) or Cfg.MELEE.has(x))
+		return rack if not rack.is_empty() else ["plasti9"]
 	var result := ["knife"]
 	if episode==1 and beat<3: return result
 	for id in data.guns:
@@ -269,6 +311,9 @@ func respawn(p: Vector3) -> void:
 	else:
 		var valid := guns()
 		equip(data.active if valid.has(data.active) else valid.back())
+	if episode>=10:
+		actor.max_health=camp.toughness()
+		actor.health=actor.max_health
 	g.hud.set_death("","")
 	g.hud.show_hud(true)
 	g.r.set_viewmodel_visible(true)
@@ -281,6 +326,8 @@ func reset_world() -> void:
 	field_wait=0
 	field_bar.hide()
 	acts.clear()
+	director.stop()
+	camp.reset()
 	clear_bots()
 	g.combat.clear()
 	g.arena_events.reset()
@@ -296,7 +343,7 @@ func reset_world() -> void:
 	brood=Brood.new(g,world)
 	if episode==7: brood.ground=J.Lantern.height
 	brood.height_fn=ground_y
-	brood.structures=episode in [2,3,6,7,8,9]
+	brood.structures=episode in [2,3,6,7] or episode>=8
 	allies.clear()
 	camp_people.clear()
 	menu={}
@@ -408,8 +455,16 @@ func reset_world() -> void:
 			world.person("gearboxGus",Vector3(-9,0,0))
 			for k in range(beat,route.size()):
 				if route[k][0]=="repair": g.destruction.collapse(route[k][4],0)
+	if episode>=10:
+		if site_mark>=0: g.destruction.trim(site_mark)
+		site_mark=g.destruction.pieces.size()
+		Jn.EndSites.game=g
+		Ends.dress(self)
 	if journey_chapter():
 		Jn.build(world,episode)
+		if episode>=10:
+			g.destruction.build_from(site_mark)
+			camp.survey()
 		make_townsfolk()
 	var entry := J.start_at(episode)
 	if beat>0:
@@ -532,14 +587,15 @@ func prepare() -> void:
 	var step := current()
 	var kind: String=step[0]
 	var key := extra_key if extra_on() else "b%d:%d"%[episode,beat]
-	var before: Array=step[4].get("before",[]) if extra_on() else S.BEFORE.get("%d:%d"%[episode,beat],[])
+	var own: Dictionary=step[4] if step.size()>4 and step[4] is Dictionary else {}
+	var before: Array=own.get("before",[]) if extra_on() or episode>=10 else S.BEFORE.get("%d:%d"%[episode,beat],[])
 	if episode>0 and beat==0 and not extra_on() and not intro_seen:
 		intro_seen=true
-		before=S.INTRO.get(episode,[])+before
+		before=(Ends.INTRO if episode>=10 else S.INTRO).get(episode,[])+before
 	if journey_chapter() and step.size()>4 and step[4] is Dictionary and step[4].get("arrive",false):
 		var site: String=Jn.SITES[episode][maxi(0,Jn.which_at(step[2].x,step[2].z))]
 		var mate := companion()
-		if not mate.is_empty(): before=Jn.ARRIVE.get(site,{}).get(mate.key,[])+before
+		if not mate.is_empty(): before=Jn.ARRIVE.get(site,Jn.Sites.ARRIVE.get(site,Ends.ARRIVE.get(site,{}))).get(mate.key,[])+before
 	if not before.is_empty() and not before_seen.has(key):
 		before_seen[key]=true
 		point.hide()
@@ -598,6 +654,7 @@ func prepare() -> void:
 	if kind=="jobs" and data.jobs.size()>=4: advance()
 	if journey_chapter(): journey_prepare(step)
 	acts.prepare(step)
+	camp.prepare(step)
 
 func persist() -> void:
 	if episode>=int(data.chapter) and not data.cleared.has(episode):
@@ -959,6 +1016,7 @@ func tick(dt: float) -> void:
 		data.seconds=float(data.seconds)+dt
 		if episode==2 and not data.flags.has("scroll"): data.to_scroll=data.seconds
 	world.animate(dt,g.time,actor.pos)
+	if episode>=10: Jn.EndSites.animate(world,dt)
 	if g.audio.music: g.audio.music.set_story(mood(dt))
 	if fade_t>0:
 		fade_t=maxf(0.0,fade_t-dt)
@@ -977,6 +1035,7 @@ func tick(dt: float) -> void:
 	g.hud.mini.hide()
 	caption_time-=dt
 	if caption_time<=0: speaker.get_parent().get_parent().hide()
+	if not actor.alive and camp.caught(dt): return
 	if not actor.alive:
 		restart()
 		say("Radio|Try again. Stay alive for the full thirty seconds." if episode==0 else "Radio|Back at the checkpoint. You’ve still got your gear.")
@@ -1032,6 +1091,7 @@ func tick(dt: float) -> void:
 		return
 	if journey_chapter() and journey_tick(dt,use): return
 	if acts.tick(dt,use,step): return
+	if camp.tick(dt,use,step): return
 	if kind in ["battle","duo"]:
 		defend(dt,kind=="duo")
 		return
@@ -1203,6 +1263,9 @@ func next_extra(first: bool) -> bool:
 
 func talk_lines() -> Array:
 	if extra_on(): return current()[4].get("after",[])
+	if episode>=10:
+		var step := current()
+		return step[4].get("after",[]) if step.size()>4 and step[4] is Dictionary else []
 	return S.TALKS.get("%d:%d" % [episode,beat],[])
 
 ## Ground height (terrain only) for the chapter's map.
@@ -1228,7 +1291,7 @@ func mood(dt: float) -> String:
 	elif not route.is_empty():
 		var kind: String=current()[0]
 		hot = hot or kind in ["battle","duo","warden"] or not brood.units.is_empty() or active_job==3 or (kind=="storm" and storm_phase>0) or (kind=="lamps" and lamps.any(func(l): return l.on))
-	if acts.hot(): hot=true
+	if acts.hot() or camp.hot(): hot=true
 	if hot: fight_hold=5.0
 	else: fight_hold-=dt
 	return "fight" if fight_hold>0 else "calm"
@@ -1247,7 +1310,7 @@ var shot_t := 0.0
 var bars := []
 
 func talking() -> bool:
-	return convo_t>0 or not convo.is_empty() or not menu.is_empty()
+	return convo_t>0 or not convo.is_empty() or not menu.is_empty() or director.on
 
 func converse(lines: Array, then := Callable(), with: ToyRig = null) -> void:
 	if lines.is_empty():
@@ -1361,6 +1424,9 @@ func shoulder(near: Vector3, far: Vector3) -> void:
 	shot_to=far+Vector3.DOWN*0.08
 
 func talk_tick(dt: float) -> void:
+	if director.on:
+		director.tick(dt)
+		return
 	if not menu.is_empty() and convo.is_empty() and convo_t<=0:
 		menu_tick()
 		talk_camera(dt)
@@ -1421,7 +1487,7 @@ func refresh_party(step: Array) -> void:
 	if step[0]=="patrol":
 		for id in step[4].get("with",[]):
 			if not ids.has(id): ids.append(id)
-	if journey_chapter() and Jn.which_at(step[2].x,step[2].z)>=0 and step[0]!="return":
+	if journey_chapter() and Jn.which_at(step[2].x,step[2].z)>=0 and not step[0] in ["return","op"]:
 		var mate := companion()
 		if not mate.is_empty() and not ids.has(mate.char): ids.append(mate.char)
 	var kept: Array=allies.filter(func(al): return al.get("kid",false))
@@ -1878,6 +1944,14 @@ func open_shop() -> void:
 		if Cfg.WEAPONS.has(id) and not data.guns.has(id): ids.append(["gun",id])
 	for id in Jn.ABILITIES:
 		if Cfg.ABILITIES.has(id): ids.append(["ability",id])
+	if episode>=10:
+		# the endgame stall: everything you own for the rack, every ability and every gadget
+		ids.clear()
+		for id in Cfg.WEAPON_ORDER: if data.guns.has(id) and not guns().has(id): ids.append(["gun",id])
+		for id in Cfg.WEAPON_ORDER: if not data.guns.has(id): ids.append(["gun",id])
+		for id in Cfg.MELEE: if not guns().has(id): ids.append(["gun",id])
+		for id in Cfg.ABILITIES: ids.append(["ability",id])
+		for id in Cfg.GADGETS: if not Cfg.GADGETS[id].get("ability",false): ids.append(["gear",id])
 	for entry in ids: items.append(shop_label(entry))
 	items.append("Done")
 	menu={"kind":"shop","items":items,"ids":ids,"sel":0}
@@ -1886,25 +1960,34 @@ func open_shop() -> void:
 	say("Armory|%d brass. Blasters change your gun, abilities go on %s." % [int(data.credits),GInput.action_name("ability1")],99)
 	show_menu()
 
+func price(id: String) -> int:
+	return Jn.GUNS.get(id,Jn.ABILITIES.get(id,85 if Cfg.WEAPONS.has(id) else 60))
+
 func shop_label(entry: Array) -> String:
+	if entry[0]=="gear":
+		var worn: String=str(data.get("gear",""))
+		return str(Cfg.GADGETS[entry[1]].name)+("    (carried)" if worn==entry[1] else "    (free: carry it)")
+	if entry[0]=="gun" and Cfg.MELEE.has(entry[1]):
+		return str(Cfg.MELEE[entry[1]].name)+("    (in hand)" if gun==entry[1] else "    (free: carry it)")
 	if entry[0]=="gun":
 		var id: String=entry[1]
 		var name: String=Cfg.WEAPONS[id].name
 		if id==gun: return name+"    (in hand)"
 		if data.guns.has(id): return name+"    (owned: equip)"
-		return "%s    %d brass" % [name,Jn.GUNS[id]]
+		return "%s    %d brass" % [name,price(id)]
 	var aid: String=entry[1]
 	var aname: String=Cfg.ABILITIES[aid].name
 	var owned: Array=data.get("abilities",[])
 	if str(data.get("ability",""))==aid: return aname+"    (equipped)"
 	if owned.has(aid): return aname+"    (owned: equip)"
-	return "%s    %d brass" % [aname,Jn.ABILITIES[aid]]
+	return "%s    %d brass" % [aname,price(aid)]
 
 func show_menu() -> void:
 	if not is_instance_valid(menu_box): return
 	for c in menu_box.get_children(): c.queue_free()
 	var items: Array=menu.get("items",[])
-	for i in items.size():
+	var top := clampi(int(menu.sel)-5,0,maxi(0,items.size()-11))
+	for i in range(top,mini(items.size(),top+11)):
 		var on: bool=i==int(menu.sel)
 		menu_box.add_child(UI.label(("▶  " if on else "     ")+items[i],UI.BOLD,19,UI.SUN if on else Color("#e6e3f0")))
 	menu_box.add_child(UI.label("%s / %s  Choose     %s  Select     %s  Leave" % [GInput.action_name("weapon1"),GInput.action_name("weapon2"),GInput.action_name("inspect"),GInput.action_name("jump")],UI.BOLD,14,Color("#91efe3")))
@@ -1967,22 +2050,27 @@ func choose(i: int) -> void:
 		close_menu()
 		return
 	var entry: Array=menu.ids[i]
-	if entry[0]=="gun":
+	if entry[0]=="gear":
+		data.gear=entry[1]
+		equip(gun)
+		say("Armory|%s. Press %s to use it." % [Cfg.GADGETS[entry[1]].name,GInput.action_name("gadget")],99)
+	elif entry[0]=="gun":
 		var id: String=entry[1]
-		if not data.guns.has(id):
-			var cost: int=Jn.GUNS[id]
+		if not data.guns.has(id) and Cfg.WEAPONS.has(id):
+			var cost: int=price(id)
 			if int(data.credits)<cost:
 				say("Armory|Not enough brass. %d more." % (cost-int(data.credits)),99)
 				return
 			data.credits=int(data.credits)-cost
 			data.guns.append(id)
 			say("Armory|%s is yours." % Cfg.WEAPONS[id].name,99)
+		if episode>=10: issue([id])
 		equip(id)
 	else:
 		var aid: String=entry[1]
 		var owned: Array=data.get("abilities",[])
 		if not owned.has(aid):
-			var cost: int=Jn.ABILITIES[aid]
+			var cost: int=price(aid)
 			if int(data.credits)<cost:
 				say("Armory|Not enough brass. %d more." % (cost-int(data.credits)),99)
 				return

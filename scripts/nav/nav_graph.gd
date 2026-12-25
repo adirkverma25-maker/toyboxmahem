@@ -21,8 +21,16 @@ var _space: PhysicsDirectSpaceState3D
 var _ray := PhysicsRayQueryParameters3D.new()
 ## breakable pieces (optional)
 var destruction: Destruction
+## the region kept is the one nearest this point (story sites are far from the middle of the map)
+var home := Vector3(-1, 0, 1)
 ## bumps every time a piece breaks (bots compare it to re-plan)
 var revision := 0
+## more than 0: build() gives the frame back after this many milliseconds and carries on in the next one (await it)
+var slice_ms := 0
+var dropped := false
+var ready := false
+## bodies the walk tests look straight through (breakable walls: they are recorded as blockers instead)
+var skip: Array[RID] = []
 
 
 func _init(p: Phys) -> void:
@@ -70,7 +78,12 @@ func _find_blockers() -> void:
 		n.blockers = _ids(_space.intersect_shape(q, 8))
 	var box := BoxShape3D.new()
 	q.shape = box
+	var mark := Time.get_ticks_msec()
 	for n in nodes:
+		if slice_ms > 0 and Time.get_ticks_msec() - mark >= slice_ms:
+			await phys.get_tree().process_frame
+			if dropped: return
+			mark = Time.get_ticks_msec()
 		for l in n.links:
 			var a: Vector3 = n.pos
 			var b: Vector3 = nodes[l.to].pos
@@ -174,12 +187,14 @@ func open_piece(_id: int) -> void:
 func build(bounds: AABB, cache_key := "", step := 1.6, connectors := []) -> void:
 	var t0 := Time.get_ticks_msec()
 	if cache_key != "" and _load_cache(cache_key):
+		ready = true
 		print("[nav] %d nodes from cache in %d ms" % [nodes.size(), Time.get_ticks_msec() - t0])
 		return
 	_space = phys.get_world_3d().direct_space_state
 	_ray.collision_mask = Phys.WORLD
 	_ray.hit_from_inside = false
 	_ray.hit_back_faces = true
+	_ray.exclude = skip
 	var mn := bounds.position
 	var mx := bounds.end
 	# The normal walk probe already covers the first metre below grade.
@@ -187,7 +202,12 @@ func build(bounds: AABB, cache_key := "", step := 1.6, connectors := []) -> void
 	var extra_depth := -mn.y if mn.y < -1.0 else 0.0
 	var cands := []
 	var x := mn.x + 0.8
+	var mark := t0
 	while x <= mx.x - 0.8:
+		if slice_ms > 0 and Time.get_ticks_msec() - mark >= slice_ms:
+			await phys.get_tree().process_frame
+			if dropped: return
+			mark = Time.get_ticks_msec()
 		var z := mn.z + 0.8
 		while z <= mx.z - 0.8:
 			var y := mx.y - 0.5
@@ -202,7 +222,7 @@ func build(bounds: AABB, cache_key := "", step := 1.6, connectors := []) -> void
 				if y - top > 0.001 and ny > 0.72:
 					# on slopes the capsule's round bottom would touch the surface, so test a little higher
 					var lift := 0.06 + (1 - ny) * 2.4
-					if phys.capsule_fits(Vector3(x, top + lift, z), Cfg.MOVE.radius - 0.04, Cfg.MOVE.standHalfHeight):
+					if phys.capsule_fits(Vector3(x, top + lift, z), Cfg.MOVE.radius - 0.04, Cfg.MOVE.standHalfHeight, true, skip):
 						cands.append(Vector3(x, top, z))
 				# continue below what we just hit (rays starting inside a shape skip it)
 				y = top - 0.03
@@ -215,6 +235,10 @@ func build(bounds: AABB, cache_key := "", step := 1.6, connectors := []) -> void
 	# links
 	var max_d := step * 1.5
 	for a in nodes:
+		if slice_ms > 0 and Time.get_ticks_msec() - mark >= slice_ms:
+			await phys.get_tree().process_frame
+			if dropped: return
+			mark = Time.get_ticks_msec()
 		for bi in near(a.pos, max_d + 0.1):
 			if bi == a.id:
 				continue
@@ -240,8 +264,10 @@ func build(bounds: AABB, cache_key := "", step := 1.6, connectors := []) -> void
 		n.links = n.links.filter(func(l): return not l.get("temp", false))
 		n.open = n.links.size()
 	if destruction:
-		_find_blockers()
+		await _find_blockers()
+		if dropped: return
 		_find_floors()
+	ready = true
 	print("[nav] %d nodes in %d ms" % [nodes.size(), Time.get_ticks_msec() - t0])
 	if cache_key != "":
 		_save_cache(cache_key)
@@ -373,8 +399,8 @@ func _prune_to_main_region() -> void:
 	var best := INF
 	for n in nodes:
 		var p: Vector3 = n.pos
-		var d := (p.x + 1) * (p.x + 1) + (p.z - 1) * (p.z - 1) + (p.y - 3.6) * (p.y - 3.6) * 4
-		if p.y < 0.5 and d < best:
+		var d := (p.x - home.x) * (p.x - home.x) + (p.z - home.z) * (p.z - home.z) + (p.y - home.y - 3.6) * (p.y - home.y - 3.6) * 4
+		if p.y < home.y + 0.5 and d < best:
 			best = d
 			seed = n.id
 	if seed < 0:

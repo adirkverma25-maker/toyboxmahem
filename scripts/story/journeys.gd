@@ -9,28 +9,44 @@ const W = preload("res://scripts/story/world.gd")
 ## chapters 8 and 9: their sites, townsfolk and lines
 const Sites = preload("res://scripts/story/sites.gd")
 
-const CHAPTERS := [2,3,4,8,9]
+const Ends = preload("res://scripts/story/endgame.gd")
+const EndSites = preload("res://scripts/story/endsites.gd")
+const CHAPTERS := [2,3,4,8,9,10,11,12,13]
 const SITE_A := Vector3(-320,0,0)
 const SITE_B := Vector3(-320,0,230)
 const HALF := 32.0
 ## [chapter] -> the two excursion sites
-const SITES := {2:["crater","quarry"],3:["underbed","toychest"],4:["glass","castle"],8:["backlot","soundstage"],9:["sill","attic"]}
+const SITES := {2:["crater","quarry"],3:["underbed","toychest"],4:["glass","castle"],8:["backlot","soundstage"],9:["sill","attic"],
+	10:["blocknine","railyard","train"],11:["fort","canal"],12:["trench","viaduct"],13:["yard","line","core"]}
 const SITE_NAMES := {"crater":"The crater meadow","quarry":"Hollow Quarry","underbed":"Under the bed","toychest":"Inside the toy chest","glass":"The glass flats","castle":"The old sandcastle","backlot":"The backlot","soundstage":"The soundstage","sill":"The frosted sill","attic":"The attic"}
 ## fog per site: [begin, end, colour]
-const FOG := {"crater":[6.0,58.0,"#b9a58c"],"quarry":[8.0,64.0,"#c9b796"],"underbed":[2.0,30.0,"#2a2634"],"toychest":[6.0,60.0,"#9c8668"],"glass":[3.0,44.0,"#e9cfa3"],"castle":[7.0,66.0,"#efd5a6"],"backlot":[14.0,90.0,"#c9b59a"],"soundstage":[10.0,70.0,"#4a4250"],"sill":[9.0,58.0,"#7488b4"],"attic":[5.0,40.0,"#3a3038"]}
+const FOG := {"crater":[6.0,58.0,"#b9a58c"],"quarry":[8.0,64.0,"#c9b796"],"underbed":[2.0,30.0,"#2a2634"],"toychest":[6.0,60.0,"#9c8668"],"glass":[3.0,44.0,"#e9cfa3"],"castle":[7.0,66.0,"#efd5a6"],"backlot":[14.0,90.0,"#c9b59a"],"soundstage":[10.0,70.0,"#4a4250"],"sill":[9.0,58.0,"#7488b4"],"attic":[5.0,40.0,"#3a3038"],
+	"blocknine":[16.0,86.0,"#c9b59f"],"railyard":[12.0,80.0,"#b9b3ac"],"train":[30.0,120.0,"#d8c3a4"],"fort":[12.0,76.0,"#8d86a8"],"canal":[20.0,95.0,"#7f97a8"],
+	"trench":[8.0,64.0,"#a48f78"],"viaduct":[18.0,100.0,"#b7a48e"],"yard":[14.0,84.0,"#57525c"],"line":[14.0,80.0,"#3c3a42"],"core":[16.0,80.0,"#4a2f2a"]}
+
+## [centre, half width, half length] of this chapter's sites. Chapters 10 on have their own shapes and up to three.
+static var rects := [[SITE_A,HALF,HALF],[SITE_B,HALF,HALF]]
+static func use(ep: int) -> void:
+	rects=[[SITE_A,HALF,HALF],[SITE_B,HALF,HALF]]
+	if ep>=10:
+		rects=[]
+		for k in SITES[ep].size():
+			var size: Vector2=EndSites.SIZE[SITES[ep][k]]
+			rects.append([Vector3(-320,0,k*300.0),size.x,size.y])
 
 static func origin(which: int) -> Vector3:
-	return SITE_A if which==0 else SITE_B
+	return rects[which][0]
 
 ## Which excursion site a point is in (0 / 1), or -1 in town.
 static func which_at(x: float, z: float) -> int:
-	if absf(x-SITE_A.x)>HALF+4: return -1
-	if absf(z-SITE_A.z)<HALF+4: return 0
-	if absf(z-SITE_B.z)<HALF+4: return 1
+	for k in rects.size():
+		var q: Array=rects[k]
+		if absf(x-q[0].x)<=q[1]+4 and absf(z-q[0].z)<q[2]+4: return k
 	return -1
 
 ## Ground height of a site at a local point.
 static func local_height(site: String, u: float, v: float) -> float:
+	if EndSites.SIZE.has(site): return EndSites.local_height(site,u,v)
 	match site:
 		"crater":
 			var r := Vector2(u,v+8).length()
@@ -70,6 +86,9 @@ static func at(ep: int, which: int, u: float, v: float, lift := 0.0) -> Vector3:
 	return Vector3(o.x+u,local_height(SITES[ep][which],u,v)+lift,o.z+v)
 
 static func arrive(ep: int, which: int) -> Vector3:
+	if ep>=10:
+		var a: Vector3=EndSites.ARRIVE_AT[SITES[ep][which]]
+		return at(ep,which,a.x,a.z,a.y)
 	# the toy chest is a closed box: you climb in over the near wall
 	return at(ep,which,0,12) if SITES[ep][which]=="toychest" else at(ep,which,0,24 if SITES[ep][which]=="attic" else 26)
 
@@ -82,6 +101,7 @@ const ABILITIES := {"dash":40,"rewind":50,"grapple":60,"burst":70}
 ## Who is in town during downtime: [key, character, name, place, recruit]. Places are rough (snapped to open
 ## ground when they're put out). Recruits can come with you on an excursion.
 static func people(ep: int) -> Array:
+	if ep>=10: return Ends.people(ep)
 	if ep>=8: return Sites.people(ep)
 	match ep:
 		2: return [
@@ -116,6 +136,7 @@ static func people(ep: int) -> Array:
 
 ## Where downtime keeps its armory stall (and its sign).
 static func armory(ep: int) -> Vector3:
+	if ep>=10: return Ends.armory(ep)
 	if ep>=8: return Sites.armory(ep)
 	match ep:
 		3: return Vector3(-1,0,9)
@@ -125,7 +146,7 @@ static func armory(ep: int) -> Vector3:
 ## Lines for a toy in town: "about" (who they are) and "news" for downtime 1 / 2 / 3. The last news line is
 ## also what they say if you ask again.
 static func chat(ep: int, key: String, stage: int) -> Dictionary:
-	var d: Dictionary=(Sites.TALK if ep>=8 else TALK).get(ep,{}).get(key,{})
+	var d: Dictionary=(Ends.TALK if ep>=10 else Sites.TALK if ep>=8 else TALK).get(ep,{}).get(key,{})
 	var news: Array=d.get("news",[[],[],[]])
 	return {"about":d.get("about",[]),"news":news[clampi(stage-1,0,news.size()-1)],"come":d.get("come",[])}
 
@@ -261,6 +282,9 @@ const ARRIVE := {
 # ------------------------------------------------------------------ building the sites
 static func build(w, ep: int) -> void:
 	if not SITES.has(ep): return
+	if ep>=10:
+		for which in SITES[ep].size(): EndSites.build(w,ep,SITES[ep][which],origin(which))
+		return
 	for which in 2:
 		var site: String=SITES[ep][which]
 		ground(w,site,origin(which))

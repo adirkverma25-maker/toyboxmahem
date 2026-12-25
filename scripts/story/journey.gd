@@ -13,6 +13,10 @@ const BOOK := [
 	{"TITLE":"The Lantern Festival","COINS":75,"map":"lantern","hour":17.6,"weather":"sunny","badge":"lantern_lights"},
 	{"TITLE":"The False City","COINS":100,"map":"rome","hour":9.6,"weather":"sunny","badge":"false_city"},
 	{"TITLE":"First Snow","COINS":150,"map":"toycity","hour":16.6,"weather":"snowy","badge":"first_snow"},
+	{"TITLE":"The Recall","COINS":150,"map":"toycity","hour":8.2,"weather":"fall","badge":"the_recall"},
+	{"TITLE":"The Rug War","COINS":150,"map":"bedroom","hour":14.5,"weather":"sunny","badge":"rug_war"},
+	{"TITLE":"Scorched Valley","COINS":200,"map":"valley","hour":12.6,"weather":"stormy","badge":"scorched_valley"},
+	{"TITLE":"Return to Sender","COINS":300,"map":"toycity","hour":21.0,"weather":"stormy","badge":"return_to_sender"},
 ]
 const LIBRARY := Vector3(-5.3,3.25,-29.8)
 const SHOP := Vector3(-5,0,4)
@@ -34,10 +38,11 @@ static func lantern(v: Vector3) -> Vector3:
 	return Vector3(v.x,Lantern.height(v.x,v.z),v.z)
 
 static func start_at(i: int) -> Vector3:
-	return [Vector3(0,0,11),W.trail(146),Vector3(-8,0,7),Vector3(2,0,10),W.dune(0,18),W.trail(-146),Vector3(0,0,12),Vector3(0,0,9),Vector3(0,0,11),Vector3(0,0,11)][i]
+	return [Vector3(0,0,11),W.trail(146),Vector3(-8,0,7),Vector3(2,0,10),W.dune(0,18),W.trail(-146),Vector3(0,0,12),Vector3(0,0,9),Vector3(0,0,11),Vector3(0,0,11),Vector3(0,0,10),Vector3(-9,0,9.5),Vector3(5,0,14),Vector3(0,0,11)][i]
 
 ## Each entry has a verb, player-facing goal, location, completion dialogue and optional payload.
 static func route(i: int) -> Array:
+	if i>=10: return preload("res://scripts/story/endgame.gd").route(i)
 	match i:
 		0: return [["survive","Stay alive",start_at(0),""]]
 		1: return [

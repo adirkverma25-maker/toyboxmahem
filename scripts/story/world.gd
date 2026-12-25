@@ -17,6 +17,8 @@ var hull := []
 var lanterns := []
 var rng := RandomNumberGenerator.new()
 var colliders := StaticBody3D.new()
+## moving scenery of the endgame sites (endsites.gd): scrolling track, belts, presses
+var site := {}
 
 func _init() -> void:
 	rng.seed = 72832

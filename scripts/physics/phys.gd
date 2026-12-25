@@ -216,7 +216,7 @@ func los(a: Vector3, b: Vector3, static_only := false) -> bool:
 
 
 ## Does a capsule fit here (no overlap with the world)?
-func capsule_fits(feet: Vector3, radius: float, half_height: float, static_only := true) -> bool:
+func capsule_fits(feet: Vector3, radius: float, half_height: float, static_only := true, skip: Array[RID] = []) -> bool:
 	var s := CapsuleShape3D.new()
 	s.radius = radius
 	s.height = half_height * 2.0 + radius * 2.0
@@ -224,6 +224,7 @@ func capsule_fits(feet: Vector3, radius: float, half_height: float, static_only 
 	q.shape = s
 	q.transform = Transform3D(Basis(), Vector3(feet.x, feet.y + half_height + radius + 0.05, feet.z))
 	q.collision_mask = WORLD if static_only else DEFAULT_MASK
+	if not skip.is_empty(): q.exclude = skip
 	return _space().intersect_shape(q, 1).is_empty()
 
 

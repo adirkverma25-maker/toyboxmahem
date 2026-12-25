@@ -58,11 +58,15 @@ func run(g, name: String, shots: String) -> void:
 		check(s.scene==-1 and s.actor.kills==3,"early quota")
 		s.tick(0.2)
 		check(s.scene==0,"rescue")
+	var end = preload("res://scripts/story/test_endgame.gd").new(self,g,s,index,shots)
 	for i in 400:
 		if s.ending: break
 		if not s.menu.is_empty():
 			press(s,"jump")
 			check(s.menu.is_empty(),"menu closes")
+			continue
+		if s.director.on:
+			await end.film()
 			continue
 		if s.talking():
 			talks+=1
@@ -73,7 +77,7 @@ func run(g, name: String, shots: String) -> void:
 				for n in 3: s.tick(0.03)
 				await capture(g,shots,"talk_%d_%d"%[index,talks])
 			s.tick(999.0)
-			check(not s.talking(),"talk scene ends")
+			check(not s.talking() or s.director.on,"talk scene ends")
 			continue
 		if s.scene>=0:
 			check(s.overlay.is_visible_in_tree(),"story overlay shows in films")
@@ -165,6 +169,9 @@ func run(g, name: String, shots: String) -> void:
 		match step[0]:
 			"hub":
 				await play_hub(g,s,step,index,shots)
+			"op":
+				await end.play(step)
+				if failures>5: break
 			"return":
 				s.actor.teleport(step[2]+Vector3.UP*0.3)
 				press(s,"inspect")
@@ -393,8 +400,9 @@ func run(g, name: String, shots: String) -> void:
 		s.tick(0.01)
 	check(s.ending,"finished")
 	if index==2: check(s.data.flags.has("ink") and s.data.flags.has("seal") and s.data.flags.has("scroll") and s.data.flags.has("build"),"crafted")
-	if index in [2,3,4,8,9]: check(hubs==3,"three downtimes")
+	if index in [2,3,4,8,9,10,11,12]: check(hubs==3,"three downtimes")
 	check(Actor.gravity_scale==1.0 and not g.weather.power_cut,"no act leaks out of its beat")
+	if index>=10: end.report()
 	print("[campaign-clock] ",index," ",s.data.seconds," ",s.data.to_scroll)
 	print("[story] talks %d camps %d patrols %d alien fights %d" % [talks,camps,patrols,aliens])
 	print("[story] failures=",failures)
@@ -441,11 +449,12 @@ func play_hub(g,s,step,index,shots) -> void:
 		if shots!="" and hubs==1:
 			for n in 6: s.tick(0.03)
 			await capture(g,shots,"armory_%d"%index)
-		var want: String={2:"atm",3:"ranger",4:"repeater",8:"sizzler",9:"thunderspring"}[index]
+		var want: String={2:"atm",3:"ranger",4:"repeater",8:"sizzler",9:"thunderspring",10:"clockwork",11:"sizzler",12:"harpoon",13:"tumbleweed"}[index]
+		if index>=10 and s.guns().has(want): want=s.menu.ids[0][1]
 		s.menu.sel=s.menu.ids.find(["gun",want])
 		press(s,"inspect")
 		check(s.data.guns.has(want) and s.gun==want,"bought "+want)
-		var ab: String={2:"dash",3:"grapple",4:"rewind",8:"burst",9:"dash"}[index]
+		var ab: String={2:"dash",3:"grapple",4:"rewind",8:"burst",9:"dash",10:"dash",11:"grapple",12:"rewind",13:"burst"}[index]
 		s.menu.sel=s.menu.ids.find(["ability",ab])
 		press(s,"inspect")
 		check(s.actor.abilities==[ab],"ability "+ab)
