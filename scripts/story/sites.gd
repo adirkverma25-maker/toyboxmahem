@@ -127,12 +127,21 @@ const ARRIVE := {
 static func local_height(site: String, u: float, _v: float) -> float:
 	return -7.0 if site=="sill" and u>16.6 else 0.0
 
+## Under a roof the sun reaches nothing, so only the walls and the roof need to throw a shadow.
+static func indoors(w, o: Vector3, make: Callable) -> void:
+	var before: int=w.get_child_count()
+	make.call(w,o)
+	for i in range(before,w.get_child_count()):
+		var n: Node=w.get_child(i)
+		if n is MeshInstance3D and n.mesh and n.mesh.get_aabb().size.length()*n.scale.x<14.0:
+			n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 static func build(w, site: String, o: Vector3) -> void:
 	match site:
 		"backlot": backlot(w,o)
-		"soundstage": soundstage(w,o)
+		"soundstage": indoors(w,o,soundstage)
 		"sill": sill(w,o)
-		"attic": attic(w,o)
+		"attic": indoors(w,o,attic)
 
 static func floor_mat(site: String) -> Material:
 	match site:

@@ -4,6 +4,9 @@ class_name StoryProps
 
 const SHEETS := {"aliens": "res://assets/story/aliens.glb", "reels": "res://assets/story/reels.glb", "snow": "res://assets/story/snow.glb"}
 
+## Too small for anyone to miss their shadow.
+const SMALL := ["Clapper", "Cases", "Lamphead", "Chair", "Key", "Flame", "Wick", "Star", "Drift0", "Drift1", "Drift2", "RoundWindow", "WindowBay", "Bank"]
+
 static var _meshes := {}
 
 
@@ -36,11 +39,18 @@ static func _light(m: Mesh, sheet: String) -> void:
 static func put(parent: Node3D, sheet: String, id: String, p := Vector3.ZERO, yaw := 0.0, size := Vector3.ONE) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	n.mesh = mesh(sheet, id)
+	n.lod_bias = 0.75 if sheet == "aliens" or id in ["Lamplighter", "Nutcracker"] else 0.4  # props thin out sooner with distance
+	if id in SMALL: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(n)
 	n.position = p
 	n.rotation.y = yaw
 	n.scale = size
 	return n
+
+
+## Sheet name -> {model name: mesh} for everything loaded so far.
+static func loaded() -> Dictionary:
+	return _meshes
 
 
 ## Load sheets ahead of time.

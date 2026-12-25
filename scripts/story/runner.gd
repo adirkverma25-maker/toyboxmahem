@@ -144,6 +144,38 @@ func start(game,index: int,checkpoint: int,test := false) -> void:
 		bar.hide()
 		bars.append(bar)
 	reset_world()
+	prewarm()
+
+## Show every alien and every model of this chapter once, as specks in front of the camera, while the chapter opens:
+## the graphics driver builds their shaders now instead of freezing the first fight.
+var tray: Node3D
+func prewarm() -> void:
+	if DisplayServer.get_name()=="headless": return  # nothing is drawn there
+	tray=Node3D.new()
+	g.r.camera.add_child(tray)
+	tray.position=Vector3(0,0,-1.5)
+	var items := []
+	if brood:
+		for kind in ["hatchling","stalker","spitter","trooper","brute"]: items.append(brood.alien_model(kind))
+	for sheet in StoryProps.loaded():
+		if sheet=="aliens": continue
+		for m in StoryProps.loaded()[sheet].values():
+			var n := MeshInstance3D.new()
+			n.mesh=m
+			items.append(n)
+	for i in items.size():
+		var n: Node3D=items[i]
+		if n.get_parent(): n.get_parent().remove_child(n)
+		tray.add_child(n)
+		n.position=Vector3((i%12-5.5)*0.05,(i/12-2)*0.05,0)
+		n.scale=Vector3.ONE*0.0015
+	# the burst aliens arrive in, out of sight under the ground ahead
+	var cam: Transform3D=g.r.camera.global_transform
+	g.fx.explosion(cam.origin-cam.basis.z*60+Vector3.DOWN*25,Vector3.UP,["#ff2642","#7647ad","#ffd27a"],false)
+	var mine := tray
+	var tree: SceneTree=g.get_tree()
+	for i in 8: await tree.process_frame
+	if is_instance_valid(mine): mine.queue_free()
 
 func panel_at(y: float, offset: float) -> VBoxContainer:
 	var panel := UI.panel(UI.slant(Color(UI.INK,0.93),0.06,2,Color(UI.SUN,0.65),Vector4(24,12,24,12)))
@@ -171,6 +203,7 @@ func close() -> void:
 	if not ending: persist()
 	if field: field.close()
 	acts.clear()
+	if is_instance_valid(tray): tray.free()
 	StoryProps.clear()
 	acts.r=null  # the two hold each other; let both go
 	g.combat.on_fire=Callable()
@@ -179,6 +212,7 @@ func close() -> void:
 	g.hud.top_row.show()
 	g.hud.mini.show()
 	g.r.camera.fov=90
+	g.r.camera.far=400
 	overlay.queue_free()
 	if world:
 		world.queue_free()
@@ -1765,6 +1799,8 @@ func region_tick() -> void:
 		for k in FOG_KEYS: fog[k]=env.get(k)
 		var base: Dictionary=g.weather._base if g.weather else {}
 		if base.has("fog"): fog.fog_light_color=base.fog
+	# past the end of the fog there is nothing to see, but it was all still being drawn (the other site, the town)
+	g.r.camera.far=400.0 if r<0 else float(Jn.FOG[Jn.SITES[episode][r]][1])+8.0
 	if r<0:
 		if episode==4:
 			env.fog_enabled=true
