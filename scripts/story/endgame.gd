@@ -60,7 +60,7 @@ static func recall() -> Array:
 		["op","Throw them out of the plaza",P(0,4),"Snap|They’re toys. Actual toys. Just like us.",{"arm":["ranger","repeater"],"allies":["sergeantSnap","princessPanic"],"brass":20,"script":[
 			{"do":"fight","n":9,"up":3,"guns":LIGHT,"hp":80.0,"goal":"Throw them out of the plaza"},
 			{"do":"talk","lines":["Snap|They popped like toys. They’ll be put back together like toys. That’s the bit I don’t like.","Gus|There’s more! Whole trainload of ’em, coming up the high street!","Snap|Then we hold the square. Gus, open the vault. All of it."]},
-			{"do":"hold","at":P(0,0),"r":8.0,"secs":32.0,"up":4,"guns":LINE,"arm":["atm"],"goal":"Hold the fountain"}]}],
+			{"do":"hold","at":P(0,0),"r":8.0,"secs":32.0,"up":4,"guns":LINE,"arm":["atm"],"goal":"Hold the fountain","gear":"explosiveMine"}]}],
 		["op","Stop the wreckers",P(8,8),"Gus|My hotel. My HOTEL. I only just did the skirting.",{"arm":["brickbreaker"],"gear":"fragGrenade","allies":["sergeantSnap","duchessDazzle"],"script":[
 			{"do":"film","shots":[
 				sh(4.5,P(4,8,2.2),P(18,18,5),"Gus|What are they rolling up to my hotel? Is that… is that dynamite?",{"to":P(3,6,3.0),"army":[[4,P(12,12),2,P(1,0.5)]]}),
@@ -99,10 +99,10 @@ static func recall() -> Array:
 			{"do":"film","shots":[sh(5.0,P(10,14,9),P(0,28,2),"Gus|That’s not a trainload. That’s ALL of them.",{"to":P(6,10,7),"army":[[20,P(0,29),5,P(0,-7)]]}),
 				sh(4.5,P(-2.0,9.6,1.7),P(0.6,5.4,1.4),"Snap|Backs together. Nobody gets a sticker today.",{"cast":[["sergeantSnap",P(0.5,5.6),P(0,20)],["princessPanic",P(2,5.2),P(0,20)],["duchessDazzle",P(-1.2,5.2),P(0,20)],["gearboxGus",P(3.4,5.6),P(0,20)]]})]},
 			{"do":"fight","n":14,"up":5,"guns":ALL,"goal":"Hold the plaza"},
-			{"do":"hold","at":P(-12,-3),"r":6.0,"secs":26.0,"up":5,"guns":LINE,"barrage":3.0,"goal":"Hold the fire station"},
+			{"do":"hold","at":P(-12,-3),"r":6.0,"secs":26.0,"up":5,"guns":LINE,"barrage":3.0,"goal":"Hold the fire station","gear":"pyroGrenade"},
 			{"do":"hold","at":P(0,-11),"r":6.0,"secs":26.0,"up":5,"guns":ALL,"barrage":2.6,"goal":"Fall back to the town hall"},
 			{"do":"film","shots":[
-				sh(4.0,P(-7.5,-1.2,2.2),P(5,-9,2.6),"Panic|What’s that shaking?",{"cast":[["princessPanic",P(-2,-3),P(12,-8)],["sergeantSnap",P(-0.4,-4),P(12,-8)]],"do":[[1.0,"shake",0.8],[2.4,"shake",1.0]]}),
+				sh(4.0,P(-3.4,-6.6,1.8),P(0.6,-3.0,1.5),"Panic|What’s that shaking?",{"cast":[["princessPanic",P(-2,-3),P(12,-8)],["sergeantSnap",P(-0.4,-4),P(12,-8)]],"do":[[1.0,"shake",0.8],[2.4,"shake",1.0]]}),
 				sh(5.5,P(-3.5,-6.5,1.4),P(12,-11,3.4),"",{"to":P(-6,-5.5,1.8),"prop":[["war","Stamper",P(30,-11),PI/2,P(12,-11)]],"do":[[2.0,"boom",P(22,-9,2),4.0],[3.2,"fall","store",0],[4.0,"shake",1.0]]}),
 				sh(5.0,P(-9,-3,3.0),P(2,-18,5),"",{"prop":[["war","Stamper",P(12,-11),PI/2,P(3,-11)]],"do":[[1.6,"boom",P(4,-14,2),5.0],[2.1,"fall","townhall",0]]}),
 				sh(4.5,P(-3,-3,1.7),P(-0.4,-6,1.5),"Snap|GO! Get them out of here! That’s an order, kid!",{"cast":[["sergeantSnap",P(-0.4,-6),P(-3,-2)]],"army":[[6,P(0,-10),3,P(0,2)]]}),
@@ -116,7 +116,7 @@ static func recall() -> Array:
 		["op","Take the train",tr.call(0,40),"",{"allies":["princessPanic","duchessDazzle"],"arm":["tumbleweed","rapidRascal"],"gear":"airBlaster","signals":17.0,"brass":50,"script":[
 			{"do":"travel","at":arrive(10,2),"text":"The 9:15 to anywhere else|Seven cars. You’re in the last one."},
 			{"do":"go","at":tr.call(0,28.8,1.3),"goal":"Fight forward, car by car","squads":[[0.05,3,LIGHT]]},
-			{"do":"fight","n":6,"up":3,"guns":LINE,"goal":"Clear the wagon"},
+			{"do":"fight","n":6,"up":3,"guns":LINE,"goal":"Clear the wagon","gear":"flashbang"},
 			{"do":"go","at":tr.call(0,13.6,1.3),"goal":"Next car","squads":[[0.3,3,LINE]]},
 			{"do":"go","at":tr.call(0,-1.6,1.3),"goal":"Next car","squads":[[0.2,3,HEAVY]],"say":[[0.1,"Panic|How long IS this thing?"]]},
 			{"do":"fight","n":7,"up":4,"guns":ALL,"goal":"They’re coming back along the train"},
@@ -134,14 +134,14 @@ static func rug_war() -> Array:
 	var c := func(u,v,l=0.0): return at(11,1,u,v,l)
 	return [
 		["op","End of the line",P(-9,9.5),"",{"script":[{"do":"film","shots":[
-			sh(5.0,P(4,13,4.6),P(-4,2,1.0),"Radio|Market watch to unknown train. You are going EXTREMELY fast.",{"to":P(2,11.5,3.4)}),
+			sh(5.0,P(4,11,1.6),P(-6,3,1.6),"Radio|Market watch to unknown train. You are going EXTREMELY fast.",{"to":P(4.4,10.4,2.4)}),
 			sh(4.0,P(4,11,1.6),P(-4,3,1.6),"Panic|WHERE IS STOP?",{"prop":[["war","Engine",P(-20,3),-PI/2,P(-6,3)]],"do":[[1.8,"shake",1.0],[2.2,"boom",P(-5,3,1),3.0],[2.8,"boom",P(-3,4,1),3.0]]}),
 			sh(4.5,P(1.5,8,1.6),P(-1,4.5,1.2),"Dina-Mite|…You again.",{"cast":[["dinaMite",P(-1,4.5),P(2,8)],["princessPanic",P(1.6,5.6),P(-1,4.5)]]})]}]}],
 		["talk","Talk to Dina-Mite",P(1,4),"",{"after":["Dina-Mite|They hit us at dawn. Polite as you like. ‘Please step into the box.’","Dina-Mite|Half the market stepped into the box. The other half’s behind that shoe.","Panic|They took the city. They took Snap.","Dina-Mite|Then they’ve got the whole east side of the room. And they’ve built something on the far edge of the rug. Out of bricks.","Dina-Mite|First things first. There’s a patrol on my rug."]}],
-		["op","Take back the rug",P(1,2),"Dina-Mite|That’s the first time I’ve seen them run.",{"arm":["popcornPopper","slingshot"],"allies":["dinaMite","princessPanic","duchessDazzle"],"brass":25,"script":[
+		["op","Take back the rug",P(1,2),"Dina-Mite|That’s the first time I’ve seen them run.",{"arm":["popcornPopper","slingshot"],"ability":"burst","allies":["dinaMite","princessPanic","duchessDazzle"],"brass":25,"script":[
 			{"do":"fight","n":12,"up":5,"guns":LINE,"goal":"Take back the rug"},
 			{"do":"hold","at":P(1,4),"r":6.0,"secs":24.0,"up":5,"guns":LINE,"goal":"Hold the middle of the rug","arm":["starlightZapper"]},
-			{"do":"hold","at":P(9,6),"r":5.0,"secs":22.0,"up":5,"guns":ALL,"goal":"Hold the east stalls"},
+			{"do":"hold","at":P(9,6),"r":5.0,"secs":22.0,"up":5,"guns":ALL,"goal":"Hold the east stalls","gear":"pyroMine"},
 			{"do":"hold","at":P(-7,3),"r":5.0,"secs":22.0,"up":5,"guns":ALL,"goal":"Hold the west stalls","barrage":3.2}]}],
 		["hub","Downtime in the market",P(-9,9.5),"",{"stage":1,"site":0,"sign":"FAR EDGE  ·  THE FORT","to":arrive(11,0),"travel":"The fort|Red brick, white brick, red brick. Very neat. Very tall."}],
 		["op","Break into the fort",f.call(0,20),"You|We’re in. Now the inner wall.",{"arrive":true,"arm":["mortar","roaster"],"gear":"stickyBomb","allies":["captainClick"],"brass":40,"script":[
@@ -165,14 +165,14 @@ static func rug_war() -> Array:
 			{"do":"gauntlet","goal":"No darts left. Blades only.","up":4,"guns":["sword","spear","pickaxe"],"order":["sword","spear","knife","riotShield","dualBlades","pickaxe","sword","throwingKnives"]}]}],
 		["op","Counter-attack",P(1,4),"",{"arm":["harpoon"],"gear":"barricade","ability":"winch","allies":["dinaMite","princessPanic","duchessDazzle","captainClick"],"brass":40,"before":["Dina-Mite|Darts are back. And so are they.","Panic|There’s a LOT of them.","Dina-Mite|Good. I’d hate to have come all this way for a few."],"script":[
 			{"do":"hold","at":P(1,4),"r":6.5,"secs":34.0,"up":5,"guns":ALL,"barrage":2.4,"goal":"Hold the rug"},
-			{"do":"fight","n":18,"up":5,"guns":ALL,"goal":"Break them"},
+			{"do":"fight","n":18,"up":5,"guns":ALL,"goal":"Break them","gear":"healthInfuser"},
 			{"do":"boss","goal":"Pop the sergeants","who":[{"name":"Sergeant Staple","char":"captainClick","gun":"clockwork","hp":520},{"name":"Sergeant Tape","char":"boltBuddy","gun":"starlightZapper","hp":520}],"moves":["mail","lane"],"guns":LINE,"adds":3,"lines":[[0.5,"Staple|HOLD THE LINE! Hold… is anyone holding the line?"]]}],
 			"after":["Dina-Mite|That’s it. That’s the Bedroom. Say it with me.","Panic|That’s the Bedroom!","Dazzle|The pipe by the skirting’s burst. The water runs all the way to Brookhollow.","Panic|…Are you suggesting a boat?","Dazzle|I’m suggesting three."]}],
 		["hub","Downtime by the water",P(9,9),"",{"stage":3,"site":1,"sign":"SKIRTING BOARD  ·  THE FLOOD","to":arrive(11,1),"travel":"The flood|Three rafts, some string, and Panic at the front."}],
 		["op","Ride the flood",c.call(0,30,0.5),"",{"arrive":true,"arm":["yoyo","harpoon"],"allies":["dinaMite"],"gear":"launchPad","brass":60,"script":[
 			{"do":"snipers","goal":"Boats alongside!","posts":[c.call(-11,20,0.6),c.call(-11,15,0.6),c.call(11,8,0.6)],"guns":LINE},
 			{"do":"go","at":c.call(0,14,0.5),"goal":"Get to the middle raft","clear":false,"barrage":3.0},
-			{"do":"fight","n":7,"up":3,"guns":LIGHT,"goal":"They’ve boarded us!"},
+			{"do":"fight","n":7,"up":3,"guns":LIGHT,"goal":"They’ve boarded us!","gear":"smokeBomb"},
 			{"do":"snipers","goal":"Two more boats!","posts":[c.call(11,4,0.6),c.call(11,-19,0.6),c.call(-11,-10,0.6),c.call(-11,-14,0.6)],"guns":["ranger","repeater"]},
 			{"do":"go","at":c.call(0,-6,0.5),"goal":"Take the front raft","squads":[[0.2,3,HEAVY]],"barrage":2.6,"say":[[0.3,"Dina-Mite|Whose idea was BOATS?"]]},
 			{"do":"boss","goal":"Pop the Boatswain","who":[{"name":"The Boatswain","char":"rexRampage","gun":"harpoon","hp":850,"at":c.call(0,-8,0.6),"ability":"rush"}],"moves":["quake","mail","quake","call"],"guns":LIGHT,"adds":2,"lines":[[0.5,"Boatswain|This vessel has FAILED INSPECTION!"]]},
@@ -194,15 +194,15 @@ static func valley() -> Array:
 		["talk","Find whoever’s left",hill(-5.7,1.4),"",{"after":["Mabel|You’re late. Tea’s cold. Sit down before you fall down.","Gus|Got here a day before you. Walked. My knees will never forgive me.","Gus|They came through with that Stamper. It took the chapel wall like it was cheese.","Mabel|Now it’s parked up the valley having its hammer cleaned. And there’s an army between us and it.","Panic|Has anyone seen Snap?","Gus|They walked him past here in a cage. He counted the doors out loud as he went. Every one."]}],
 		["op","Clear the square",hill(-4,4),"Gus|I’m too old for this. Do it again.",{"arm":["sizzler"],"ability":"rush","allies":["gearboxGus","princessPanic","dinaMite"],"brass":30,"script":[
 			{"do":"fight","n":13,"up":5,"guns":ALL,"goal":"Clear the square"},
-			{"do":"hold","at":hill(-6,3),"r":6.5,"secs":30.0,"up":6,"guns":ALL,"barrage":2.8,"goal":"Hold the well"}]}],
+			{"do":"hold","at":hill(-6,3),"r":6.5,"secs":30.0,"up":6,"guns":ALL,"barrage":2.8,"goal":"Hold the well","gear":"foamCanister"}]}],
 		["hub","Downtime in what’s left of Brookhollow",hill(17,-2),"",{"stage":1,"site":0,"sign":"NORTH ROAD  ·  NO TOY’S LAND","to":arrive(12,0),"travel":"No Toy’s Land|It used to be Hamish’s top field."}],
 		["op","Cross No Toy’s Land",t.call(0,60),"You|Halfway. Keep your head down.",{"arrive":true,"arm":["clockwork"],"gear":"bottleRocket","allies":["gearboxGus"],"brass":40,"barrage":2.0,"script":[
 			{"do":"go","at":t.call(2.5,60),"goal":"Down into the trench","say":[[0.1,"You|Three guns at the far end, firing at anything that moves."]],"squads":[[0.4,3,LINE]]},
 			{"do":"smash","goal":"Rocket the first bunker","targets":[{"struct":"bunker144","at":t.call(-11,44,1.5),"name":"Bunker one"}],"n":6,"up":3,"guns":LINE},
 			{"do":"go","at":t.call(4.4,20),"goal":"Along the trench","squads":[[0.15,4,LINE],[0.6,3,HEAVY]],"r":5.0},
-			{"do":"smash","goal":"Rocket the second bunker","targets":[{"struct":"bunker118","at":t.call(12,18,1.5),"name":"Bunker two"}],"n":7,"up":4,"guns":ALL},
+			{"do":"smash","goal":"Melt the second bunker","gear":"melter","targets":[{"struct":"bunker118","at":t.call(12,18,1.5),"name":"Bunker two"}],"n":7,"up":4,"guns":ALL},
 			{"do":"talk","lines":["Recall soldier|Don’t shoot! Don’t! I’ve got my cap off!","You|…You’re glued. All down one side.","Recall soldier|If the Inspector sees it I’m scrap. We’ve all got something. We just… paint over it.","You|Go down the trench. Tell them Mabel’s got soup.","Recall soldier|They’ll take me? Like this?","You|Especially like that."]}]}],
-		["op","Silence the guns",t.call(0,-50),"",{"arm":["pike"],"gear":"bottleRocket","allies":["gearboxGus"],"brass":45,"barrage":1.7,"flag":"guns","script":[
+		["op","Silence the guns",t.call(0,-50),"",{"arm":["pike"],"gear":"bottleRocket","ability":"hide","allies":["gearboxGus"],"brass":45,"barrage":1.7,"flag":"guns","script":[
 			{"do":"go","at":t.call(-3.5,-8),"goal":"Over the top","r":5.0,"squads":[[0.1,4,ALL],[0.6,4,ALL]],"say":[[0.05,"Gus|Last one there buys the biscuits!"]]},
 			{"do":"smash","goal":"Take the last two bunkers","targets":[{"struct":"bunker86","at":t.call(-12,-14,1.5),"name":"Bunker three"},{"struct":"bunker54","at":t.call(11,-46,1.5),"name":"Bunker four"}],"n":12,"up":5,"guns":ALL},
 			{"do":"go","at":t.call(2,-66),"goal":"Rush the battery","r":6.0,"squads":[[0.2,5,HEAVY]]},
@@ -214,7 +214,7 @@ static func valley() -> Array:
 		["op","Blow the viaduct",b.call(0,48),"You|Everybody’s going to feel that in their teeth.",{"arrive":true,"arm":["slugger"],"gear":"remoteCharge","ability":"dash","allies":["princessPanic"],"brass":60,"flag":"viaduct","script":[
 			{"do":"go","at":b.call(0,48),"goal":"Reach the bridge","squads":[[0.2,4,LINE]]},
 			{"do":"smash","goal":"Blow the fuel drums as you cross","targets":[{"group":"fuel26","at":b.call(2.8,26,1),"name":"Drum one"},{"group":"fuel-4","at":b.call(-2.8,-4,1),"name":"Drum two"},{"group":"fuel-34","at":b.call(2.8,-34,1),"name":"Drum three"}],"n":14,"up":5,"guns":ALL,"near":[b.call(0,-20),b.call(0,-36),b.call(0,0)]},
-			{"do":"hold","at":b.call(0,-52),"r":6.0,"secs":26.0,"up":6,"guns":ALL,"goal":"Hold the far side while Panic sets the charges"},
+			{"do":"hold","at":b.call(0,-52),"r":6.0,"secs":26.0,"up":6,"guns":ALL,"goal":"Hold the far side while Panic sets the charges","gear":"glitchMine"},
 			{"do":"film","shots":[sh(4.0,b.call(4,-46,1.8),b.call(1,-50,1.4),"Panic|Charges set! I tied the bows myself!",{"cast":[["princessPanic",b.call(1,-50),b.call(4,-46)]]}),
 				sh(4.0,b.call(-9,-50,4),b.call(0,-66,2),"Panic|…Why is there a train coming?",{"prop":[["war","Engine",b.call(0,-120),PI,b.call(0,-74)]],"do":[[0.8,"horn"]]}),
 				sh(3.0,b.call(3,-47,1.8),b.call(1,-50,1.4),"Panic|Back! Go back! The way we came! RUN!",{"cast":[["princessPanic",b.call(1,-50),b.call(0,40)]]})]},
@@ -255,7 +255,7 @@ static func factory() -> Array:
 			sh(4.0,P(2.4,14.6,1.7),P(0.4,18.6,1.5),"Panic|It’s in the middle of the square, though. So that’s something.",{"cast":[["princessPanic",P(0.4,18.6),P(3,14)]]})]}]}],
 		["op","Take back Toy City",P(0,6),"",{"arm":["repeater","brickbreaker"],"gear":"turret","ability":"cloak","allies":["princessPanic","duchessDazzle","dinaMite","gearboxGus","nitroNina"],"brass":60,"script":[
 			{"do":"fight","n":14,"up":6,"guns":ALL,"goal":"Take the high street"},
-			{"do":"hold","at":P(-12,-3),"r":6.0,"secs":24.0,"up":6,"guns":ALL,"goal":"Take the fire station"},
+			{"do":"hold","at":P(-12,-3),"r":6.0,"secs":24.0,"up":6,"guns":ALL,"goal":"Take the fire station","gear":"portal"},
 			{"do":"hold","at":P(0,-11),"r":6.0,"secs":24.0,"up":6,"guns":ALL,"goal":"Take the town hall","barrage":3.0,"arm":["popcornPopper"]},
 			{"do":"fight","n":16,"up":6,"guns":ALL,"goal":"Push them out of the plaza"},
 			{"do":"boss","goal":"Pop the Governor","who":[{"name":"Governor Label","char":"blockhead","gun":"slugger","hp":1200,"ability":"hide"}],"moves":["mail","quake","lane","wreck"],"guns":ALL,"adds":4,"lines":[[0.66,"Label|This is Recall property! It has a STICKER on it!"],[0.33,"Label|Somebody get me the Inspector!"]]}],
@@ -269,7 +269,7 @@ static func factory() -> Array:
 			{"do":"go","at":y.call(0,10),"goal":"Push into the yard","squads":[[0.2,5,ALL]],"barrage":2.4},
 			{"do":"smash","goal":"Put the fires out: drop the chimneys","targets":[{"struct":"stack1","at":y.call(-20,6,2),"name":"Chimney one"},{"struct":"stack3","at":y.call(8,-14,2),"name":"Chimney three"},{"group":"tank-2","at":y.call(-9,-2,1.5),"name":"Fuel tank"}],"n":14,"up":6,"guns":ALL,"arm":["slugger"]},
 			{"do":"film","shots":[sh(6.0,y.call(0,14,3),y.call(6,-16,9),"Rex|ROOOOAR! …That one was on purpose.",{"to":y.call(-3,18,6),"cast":[["rexRampage",y.call(-1.5,9),y.call(6,-16)]],"do":[[0.6,"boom",y.call(8,-14,1),5.0],[1.0,"fall","stack3",0],[2.6,"fall","yard_paint",0]]})]},
-			{"do":"fight","n":14,"up":6,"guns":ALL,"goal":"Break the last of the yard guard"},
+			{"do":"fight","n":14,"up":6,"guns":ALL,"goal":"Break the last of the yard guard","gear":"motionSensor"},
 			{"do":"go","at":y.call(0,-52),"goal":"Get to the assembly doors","squads":[[0.2,4,HEAVY]],"falls":[[0.45,"yard_offices",1]]}]}],
 		["op","The assembly line",l.call(0,40),"",{"arm":["roaster","starlightZapper"],"allies":["dinaMite","duchessDazzle"],"gear":"glitchJug","ability":"rewind","brass":60,"script":[
 			{"do":"travel","at":arrive(13,1),"text":"The assembly line|It’s still running. It’s making the same toy, over and over."},
@@ -278,7 +278,7 @@ static func factory() -> Array:
 			{"do":"go","at":l.call(4.5,22),"goal":"Up the line. Mind the presses.","r":4.5,"squads":[[0.1,4,LINE],[0.6,3,ALL]]},
 			{"do":"fight","n":8,"up":5,"guns":ALL,"goal":"Clear the first belt"},
 			{"do":"go","at":l.call(-4.5,-14),"goal":"Up the line. Mind the presses.","r":4.5,"squads":[[0.2,4,HEAVY],[0.6,4,ALL]],"arm":["bubbleBlaster"]},
-			{"do":"smash","goal":"Smash the control booths","targets":[{"group":"boothw-15","at":l.call(-15.5,2,1),"name":"Booth one"},{"group":"boothw15","at":l.call(15.5,14,1),"name":"Booth two"}],"n":8,"up":5,"guns":ALL}]}],
+			{"do":"smash","goal":"Smash the control booths","gear":"fragGrenade","targets":[{"group":"boothw-15","at":l.call(-15.5,2,1),"name":"Booth one"},{"group":"boothw15","at":l.call(15.5,14,1),"name":"Booth two"}],"n":8,"up":5,"guns":ALL}]}],
 		["op","The whole toy box",l.call(0,-20),"Dina-Mite|That was every blaster we own. I think I’m in love.",{"allies":["dinaMite","duchessDazzle"],"brass":100,"flag":"toybox","before":["Dina-Mite|I told you I brought everything.","You|That’s… all of them. That’s every blaster in the city.","Dina-Mite|They’re loaded. Pop one, throw it, catch the next. I’ll keep them coming."],"script":[
 			{"do":"gauntlet","goal":"Every blaster in the box","up":5,"guns":LINE,"hp":70.0,"order":every}]}],
 		["op","Get Snap back",l.call(0,-46),"",{"arm":["ranger","jackBlaster"],"allies":["dinaMite","duchessDazzle"],"brass":60,"script":[

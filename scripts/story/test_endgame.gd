@@ -445,7 +445,19 @@ func shooter(q: Dictionary, key: String) -> void:
 		pop()
 		if c.on and c.steps[c.i]==q: await call("do_"+str(q.do),q,false,key)
 
+## Nothing is left in the box: every blaster, melee weapon and ability is handed out somewhere in chapters 10-13.
+func coverage() -> void:
+	var given := {}
+	for ep in [10,11,12,13]:
+		for step in s.Ends.route(ep):
+			if step[0]!="op": continue
+			for id in payload_ids(step,{}): given[id]=true
+			for q in step[4].script: for id in payload_ids(["","","","",{}],q): given[id]=true
+	for id in Cfg.WEAPON_ORDER+Cfg.MELEE.keys()+Cfg.ABILITIES.keys(): T.check(given.has(id),"the endgame hands out "+id)
+	prints("[op] never handed out, only at the stall:",Cfg.GADGETS.keys().filter(func(id): return not given.has(id) and not Cfg.GADGETS[id].get("ability",false)))
+
 func report() -> void:
+	if index==13: coverage()
 	prints("[op] films",films,"steps",kinds,"weapons",used.keys().size())
 	prints("[op] numbers",log_)
 	if live: prints("[live] total %.0f s"%clock)

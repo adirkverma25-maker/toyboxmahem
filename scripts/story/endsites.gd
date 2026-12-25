@@ -601,7 +601,8 @@ static func hazards(c, site: String, o: Vector3, dt: float) -> void:
 		"canal":
 			if me.alive and me.pos.y<-0.4: overboard(c,"In the drink! Back on the raft!")
 			for u in c.units:
-				if u.a.alive and u.a.pos.y<-0.4: g.combat.apply_damage(u.a,null,999,false,u.a.pos,"block",Vector3.UP)
+				if u.a.alive and u.a.pos.y<-0.4 and u.keep and not u.b.post: u.a.teleport(c.rally+Vector3(0,0.6,-3))
+				elif u.a.alive and u.a.pos.y<-0.4: g.combat.apply_damage(u.a,null,999,false,u.a.pos,"block",Vector3.UP)
 		"viaduct":
 			if me.alive and me.pos.y<-5.0: overboard(c,"That was the edge. Try the middle.")
 			for u in c.units:
@@ -623,7 +624,7 @@ static func hazards(c, site: String, o: Vector3, dt: float) -> void:
 					if p.at.distance_to(me.pos)<26: g.audio.collapse_land(p.at)
 					g.fx.explosion(p.at+Vector3.UP*0.3,Vector3.UP,["#c9c2b8","#8d8890","#ffb347"],true)
 					for a in all:
-						if a.alive and absf(a.pos.x-p.at.x)<1.9 and absf(a.pos.z-p.at.z)<1.3 and a.pos.y<2.5: g.combat.apply_damage(a,null,85,false,a.pos,"block",Vector3.DOWN)
+						if a.alive and absf(a.pos.x-p.at.x)<1.9 and absf(a.pos.z-p.at.z)<1.3 and a.pos.y<2.5 and a.max_health<600.0: g.combat.apply_damage(a,null,85,false,a.pos,"block",Vector3.DOWN)
 		"core":
 			if me.alive and Vector2(me.pos.x-o.x,me.pos.z-o.z+20).length()<6.4: g.combat.apply_damage(me,null,16.0*dt,false,me.pos,"block",Vector3.UP)
 

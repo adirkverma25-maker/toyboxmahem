@@ -818,10 +818,14 @@ func gauntlet_tick(dt: float, s: Dictionary) -> void:
 	if not st.has("n"):
 		st.n=n
 		st.kills=r.actor.kills
+		st.held=0.0
 		if n<order.size(): r.equip(order[n])
 	feed(dt,s,99)
-	if r.actor.kills>int(st.kills):
+	# not every blaster suits everybody: after a while the next one comes over anyway
+	st.held+=dt
+	if r.actor.kills>int(st.kills) or st.held>32.0:
 		st.kills=r.actor.kills
+		st.held=0.0
 		st.n+=1
 		n=st.n
 		popped=n
