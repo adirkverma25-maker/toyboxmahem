@@ -94,8 +94,9 @@ func film() -> void:
 		var length: float=d.shots[i].t
 		if shots!="":
 			for k in 3:
-				g._world_tick(0.05,false)
-				s.tick(length*0.22)
+				for m in int(length*0.22/0.05):
+					g._world_tick(0.05,false)
+					s.tick(0.05)
 				if not d.on or d.i!=i: break
 			if d.on and d.i==i: await T.capture(g,shots,"cut_%d_%02d_%d"%[index,n,i])
 		var cam: Vector3=g.r.camera.global_position
@@ -140,7 +141,7 @@ func skirmish(key: String, secs := 5.0) -> void:
 	sim(secs)
 	var foes: Array=c.foes()
 	var moved := 0
-	for u in foes: if not start.has(u.a) or u.a.pos.distance_to(start[u.a])>1.5: moved+=1
+	for u in foes: if not start.has(u.a) or u.a.pos.distance_to(start[u.a])>1.5 or u.b.target!=null: moved+=1
 	var lowest := 0.0
 	for u in c.units: if u.a.alive: lowest=minf(lowest,u.a.pos.y-s.ground_y(u.a.pos.x,u.a.pos.z))
 	T.check(lowest>-2.5,"nobody fell through the floor in %s (%.1f)"%[key,lowest])
@@ -218,6 +219,18 @@ func do_smash(q,fresh,key) -> void:
 	if fresh:
 		s.actor.teleport(s.clear_spot(q.targets[0].at+Vector3(0,0,11))+Vector3.UP*0.3)
 		sim(1.5)
+		# the gadget you were handed works
+		s.actor.gadget_ready_at=0.0
+		s.actor.glitched_until=0.0
+		T.look_at(s,q.targets[0].at)
+		T.give_input(s,"gadget",true)
+		g._game_tick(0.03,0.03,false)
+		T.give_input(s,"gadget",false)
+		for down in [true,false]:
+			T.give_input(s,"fire",down)
+			g._game_tick(0.03,0.03,false)
+			g._game_tick(0.03,0.03,false)
+		T.check(s.actor.gadget_ready_at>g.time or g.combat.has_remote(s.actor),"%s goes off with its key in %s"%[s.actor.gadgets[0],key])
 		skirmish(key,3.0)
 		await view("smash",key)
 	pop()
@@ -278,6 +291,7 @@ func do_gauntlet(q,fresh,key) -> void:
 	sim(1.2)
 	if not c.on or c.steps[c.i]!=q: return
 	var n: int=c.st.get("n",0)
+	T.check(not s.actor.melee_held or s.actor.melee_def().id==q.order[n],"%s is really in your hand"%q.order[n])
 	T.check(s.gun==q.order[n],"the next blaster is in your hand (%s, %s)"%[s.gun,q.order[n]])
 	if n in [0,6,14,22]: await view("gauntlet",key+"_%d"%n)
 	var f: Array=c.foes()
@@ -332,7 +346,7 @@ func do_machine(q,fresh,key) -> void:
 	s.actor.teleport(u.a.pos+side+Vector3.UP*0.2)
 	var eye: Vector3=s.actor.eye_pos()
 	var d: Vector3=(u.a.pos+Vector3.UP*0.6-eye).normalized()
-	if s.actor.weapon()==null: s.equip("atm")
+	s.equip("atm")
 	for k in 4: g.combat.fire(s.actor,s.actor.weapon(),eye,d,eye,0.0)
 	for k in 20: g._game_tick(0.03,0.03,false)
 	T.check(u.a.health<hp,"shots hurt a drive plate")

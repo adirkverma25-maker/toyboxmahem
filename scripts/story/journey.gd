@@ -16,7 +16,7 @@ const BOOK := [
 	{"TITLE":"The Recall","COINS":150,"map":"toycity","hour":8.2,"weather":"fall","badge":"the_recall"},
 	{"TITLE":"The Rug War","COINS":150,"map":"bedroom","hour":14.5,"weather":"sunny","badge":"rug_war"},
 	{"TITLE":"Scorched Valley","COINS":200,"map":"valley","hour":12.6,"weather":"stormy","badge":"scorched_valley"},
-	{"TITLE":"Return to Sender","COINS":300,"map":"toycity","hour":21.0,"weather":"stormy","badge":"return_to_sender"},
+	{"TITLE":"Return to Sender","COINS":300,"map":"toycity","hour":18.2,"weather":"fall","badge":"return_to_sender"},
 ]
 const LIBRARY := Vector3(-5.3,3.25,-29.8)
 const SHOP := Vector3(-5,0,4)

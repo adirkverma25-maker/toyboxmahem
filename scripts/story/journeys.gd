@@ -22,7 +22,7 @@ const SITE_NAMES := {"crater":"The crater meadow","quarry":"Hollow Quarry","unde
 ## fog per site: [begin, end, colour]
 const FOG := {"crater":[6.0,58.0,"#b9a58c"],"quarry":[8.0,64.0,"#c9b796"],"underbed":[2.0,30.0,"#2a2634"],"toychest":[6.0,60.0,"#9c8668"],"glass":[3.0,44.0,"#e9cfa3"],"castle":[7.0,66.0,"#efd5a6"],"backlot":[14.0,90.0,"#c9b59a"],"soundstage":[10.0,70.0,"#4a4250"],"sill":[9.0,58.0,"#7488b4"],"attic":[5.0,40.0,"#3a3038"],
 	"blocknine":[16.0,86.0,"#c9b59f"],"railyard":[12.0,80.0,"#b9b3ac"],"train":[30.0,120.0,"#d8c3a4"],"fort":[12.0,76.0,"#8d86a8"],"canal":[20.0,95.0,"#7f97a8"],
-	"trench":[8.0,64.0,"#a48f78"],"viaduct":[18.0,100.0,"#b7a48e"],"yard":[14.0,84.0,"#57525c"],"line":[14.0,80.0,"#3c3a42"],"core":[16.0,80.0,"#4a2f2a"]}
+	"trench":[8.0,64.0,"#a48f78"],"viaduct":[18.0,100.0,"#b7a48e"],"yard":[14.0,84.0,"#94797a"],"line":[14.0,80.0,"#5c5250"],"core":[16.0,80.0,"#6e483a"]}
 
 ## [centre, half width, half length] of this chapter's sites. Chapters 10 on have their own shapes and up to three.
 static var rects := [[SITE_A,HALF,HALF],[SITE_B,HALF,HALF]]

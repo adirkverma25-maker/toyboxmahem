@@ -41,6 +41,7 @@ func play(list: Array, after: Callable) -> void:
 	r.field_bar.hide()
 	r.point.hide()
 	for b in r.bars: b.show()
+	for bc in r.g.beacons.values(): bc.node.visible=false
 	for bot in r.g.bots:
 		if bot.actor.alive and bot.actor.model: hide(bot.actor.model)
 	open()
@@ -114,6 +115,8 @@ func shiver() -> Vector3:
 
 func tick(dt: float) -> void:
 	if r.g.input.act_pressed("jump"): dt=9999.0
+	r.g.r.set_viewmodel_visible(false)  # the game shows it again every frame
+	for a in r.g.actors: if a.model and not a.is_player: a.model.hide()
 	t+=dt
 	shake=maxf(0.0,shake-minf(dt,1.0)*1.4)
 	while on:

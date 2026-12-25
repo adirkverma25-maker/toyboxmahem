@@ -53,8 +53,8 @@ static func recall() -> Array:
 	return [
 		["op","A quiet morning",P(0,10),"",{"script":[{"do":"film","shots":[
 			sh(5.5,P(-14,26,15),P(0,0,3),"Panic|Three weeks. Three whole weeks and nothing has fallen on us.",{"to":P(8,24,10)}),
-			sh(5.0,P(4.2,9.0,1.8),P(0.5,6.5,1.4),"Dazzle|Don’t say it out loud.",{"cast":[["princessPanic",P(1.2,6.4),P(0,20)],["duchessDazzle",P(-0.6,6.6),P(1.2,6.4)],["gearboxGus",P(-4,1),P(18,14)],["sparky",P(4,-3),P(0,0)]],"walk":{"sparky":P(-3,-4)}}),
-			sh(5.0,P(24,34,3.4),P(4,31.5,1.2),"Snap|Train. We don’t have a train due.",{"at2":P(-6,31.5,1.2),"do":[[1.0,"horn"]]}),
+			sh(5.0,P(1.2,10.5,1.7),P(0.3,6.4,1.4),"Dazzle|Don’t say it out loud.",{"cast":[["princessPanic",P(1.2,6.4),P(0,20)],["duchessDazzle",P(-0.6,6.6),P(1.2,6.4)],["gearboxGus",P(-4,1),P(18,14)],["sparky",P(4,-3),P(0,0)]],"walk":{"sparky":P(-3,-4)}}),
+			sh(5.0,P(24,34,3.4),P(4,31.5,1.2),"Snap|Train. We don’t have a train due.",{"at2":P(-2,31.5,1.2),"do":[[1.0,"horn"]],"prop":[["war","Engine",P(-52,31.5),-PI/2,P(2,31.5)],["war","Bogies",P(-67,31.5),PI/2,P(-13,31.5)],["war","Cage",P(-70,31.5,1.0),0.0,P(-16,31.5,1.0)],["war","Cage",P(-65,31.5,1.0),0.0,P(-11,31.5,1.0)]]}),
 			sh(6.0,P(-3,13,1.0),P(0,24,2.0),"Panic|Who are they? They’re all so… clean.",{"to":P(-1.5,11,1.6),"army":[[12,P(0,25),4,P(0,18)-P(0,25)]]})]}]}],
 		["talk","Find out what the noise is about",P(-3,8),"",{"after":["Clerk|Good morning. This settlement is subject to a product recall.","Snap|A what?","Clerk|Chipped paint. Glued joints. Non-original parts. Signs of… play. All units to be returned to the factory.","Panic|And what happens at the factory?","Clerk|You’ll be good as new. You won’t remember being anything else.","Snap|Kid. Get your blaster."]}],
 		["op","Throw them out of the plaza",P(0,4),"Snap|They’re toys. Actual toys. Just like us.",{"arm":["ranger","repeater"],"allies":["sergeantSnap","princessPanic"],"brass":20,"script":[
@@ -97,13 +97,13 @@ static func recall() -> Array:
 		["hub","The last quiet hour",P(0,-9),"",{"stage":3,"leave":"Ring the bell. We’re ready."}],
 		["op","The battle for Toy City",P(0,2),"",{"arm":["crayonCannon"],"gear":"stickyBomb","allies":["sergeantSnap","princessPanic","duchessDazzle","gearboxGus"],"brass":40,"script":[
 			{"do":"film","shots":[sh(5.0,P(10,14,9),P(0,28,2),"Gus|That’s not a trainload. That’s ALL of them.",{"to":P(6,10,7),"army":[[20,P(0,29),5,P(0,-7)]]}),
-				sh(4.5,P(-2.2,3,1.7),P(0.5,0,1.4),"Snap|Backs together. Nobody gets a sticker today.",{"cast":[["sergeantSnap",P(0.5,0),P(0,20)],["princessPanic",P(2,-0.6),P(0,20)],["duchessDazzle",P(-1.2,-0.8),P(0,20)],["gearboxGus",P(3.4,0.4),P(0,20)]]})]},
+				sh(4.5,P(-2.0,9.6,1.7),P(0.6,5.4,1.4),"Snap|Backs together. Nobody gets a sticker today.",{"cast":[["sergeantSnap",P(0.5,5.6),P(0,20)],["princessPanic",P(2,5.2),P(0,20)],["duchessDazzle",P(-1.2,5.2),P(0,20)],["gearboxGus",P(3.4,5.6),P(0,20)]]})]},
 			{"do":"fight","n":14,"up":6,"guns":ALL,"goal":"Hold the plaza"},
 			{"do":"hold","at":P(-12,-3),"r":6.0,"secs":26.0,"up":5,"guns":LINE,"barrage":3.0,"goal":"Hold the fire station"},
 			{"do":"hold","at":P(0,-11),"r":6.0,"secs":26.0,"up":6,"guns":ALL,"barrage":2.6,"goal":"Fall back to the town hall"},
 			{"do":"film","shots":[
-				sh(4.0,P(-6,4,2),P(8,-8,3),"Panic|What’s that shaking?",{"cast":[["princessPanic",P(-2,-3),P(12,-8)],["sergeantSnap",P(-0.4,-4),P(12,-8)]],"do":[[1.0,"shake",0.8],[2.4,"shake",1.0]]}),
-				sh(5.5,P(-4,0,1.4),P(12,-11,3.4),"",{"to":P(-6,2,1.8),"prop":[["war","Stamper",P(30,-11),PI/2,P(12,-11)]],"do":[[2.0,"boom",P(22,-9,2),4.0],[3.2,"fall","store",0],[4.0,"shake",1.0]]}),
+				sh(4.0,P(-7.5,-1.2,2.2),P(5,-9,2.6),"Panic|What’s that shaking?",{"cast":[["princessPanic",P(-2,-3),P(12,-8)],["sergeantSnap",P(-0.4,-4),P(12,-8)]],"do":[[1.0,"shake",0.8],[2.4,"shake",1.0]]}),
+				sh(5.5,P(-3.5,-6.5,1.4),P(12,-11,3.4),"",{"to":P(-6,-5.5,1.8),"prop":[["war","Stamper",P(30,-11),PI/2,P(12,-11)]],"do":[[2.0,"boom",P(22,-9,2),4.0],[3.2,"fall","store",0],[4.0,"shake",1.0]]}),
 				sh(5.0,P(-9,-3,3.0),P(2,-18,5),"",{"prop":[["war","Stamper",P(12,-11),PI/2,P(3,-11)]],"do":[[1.6,"boom",P(4,-14,2),5.0],[2.1,"fall","townhall",0]]}),
 				sh(4.5,P(-3,-3,1.7),P(-0.4,-6,1.5),"Snap|GO! Get them out of here! That’s an order, kid!",{"cast":[["sergeantSnap",P(-0.4,-6),P(-3,-2)]],"army":[[6,P(0,-10),3,P(0,2)]]}),
 				sh(4.0,P(-7,2,2.4),P(-0.4,-7,1.2),"Panic|SNAP!",{"cast":[["sergeantSnap",P(-0.4,-6),P(0,-12)]],"army":[[6,P(-0.2,-8),3,P(0,1.2)]],"do":[[2.2,"boom",P(-0.4,-6.5,0.4),2.0]]})]}]}],
@@ -134,7 +134,7 @@ static func rug_war() -> Array:
 	var c := func(u,v,l=0.0): return at(11,1,u,v,l)
 	return [
 		["op","End of the line",P(-9,9.5),"",{"script":[{"do":"film","shots":[
-			sh(5.0,P(-6,14,3.0),P(4,2,1.5),"Radio|Market watch to unknown train. You are going EXTREMELY fast.",{"to":P(-3,12,2.0)}),
+			sh(5.0,P(4,13,4.6),P(-4,2,1.0),"Radio|Market watch to unknown train. You are going EXTREMELY fast.",{"to":P(2,11.5,3.4)}),
 			sh(4.0,P(4,11,1.6),P(-4,3,1.6),"Panic|WHERE IS STOP?",{"prop":[["war","Engine",P(-20,3),-PI/2,P(-6,3)]],"do":[[1.8,"shake",1.0],[2.2,"boom",P(-5,3,1),3.0],[2.8,"boom",P(-3,4,1),3.0]]}),
 			sh(4.5,P(1.5,8,1.6),P(-1,4.5,1.2),"Dina-Mite|…You again.",{"cast":[["dinaMite",P(-1,4.5),P(2,8)],["princessPanic",P(1.6,5.6),P(-1,4.5)]]})]}]}],
 		["talk","Talk to Dina-Mite",P(1,4),"",{"after":["Dina-Mite|They hit us at dawn. Polite as you like. ‘Please step into the box.’","Dina-Mite|Half the market stepped into the box. The other half’s behind that shoe.","Panic|They took the city. They took Snap.","Dina-Mite|Then they’ve got the whole east side of the room. And they’ve built something on the far edge of the rug. Out of bricks.","Dina-Mite|First things first. There’s a patrol on my rug."]}],
@@ -152,13 +152,13 @@ static func rug_war() -> Array:
 			{"do":"fight","n":10,"up":5,"guns":ALL,"goal":"Clear the courtyard","arm":["bubbleBlaster"]},
 			{"do":"smash","goal":"Blow the inner gate","targets":[{"group":"gate_inner","at":f.call(0,-12,1.5),"name":"The inner gate"}],"n":6,"up":4,"guns":LINE}]}],
 		["op","Pass and Fail",f.call(0,-4),"You|Quality control is closed.",{"allies":["captainClick"],"brass":50,"flag":"passfail","arm":["pike"],"script":[
-			{"do":"film","shots":[sh(4.0,f.call(3,2,1.4),f.call(0,-8,1.8),"Pass|Hello! I’m Pass.",{"cast":[["recall:blockhead",f.call(-1.2,-8),f.call(0,6)],["recall:rexRampage",f.call(1.2,-8),f.call(0,6)]]}),
+			{"do":"film","shots":[sh(4.0,f.call(3.4,-2.6,1.7),f.call(0,-8,1.6),"Pass|Hello! I’m Pass.",{"cast":[["recall:blockhead",f.call(-1.2,-8),f.call(0,6)],["recall:rexRampage",f.call(1.2,-8),f.call(0,6)]]}),
 				sh(3.5,f.call(-3,-3,1.6),f.call(1.2,-8,1.8),"Fail|Fail.",{"keep":true,"fov":36}),
-				sh(4.5,f.call(0,1,2.4),f.call(0,-8,1.6),"Pass|We inspect every toy that comes through here. In all our years, he’s never once said my name.",{"keep":true})]},
+				sh(4.5,f.call(0,-3.0,2.0),f.call(0,-8,1.5),"Pass|We inspect every toy that comes through here. In all our years, he’s never once said my name.",{"keep":true})]},
 			{"do":"boss","goal":"Pop Pass and Fail, close together","restamp":13.0,"who":[{"name":"Pass","char":"blockhead","gun":"riotShield","hp":620,"at":f.call(-3,-7)},{"name":"Fail","char":"rexRampage","gun":"roaster","hp":620,"at":f.call(3,-7)}],
 				"moves":["quake","mail","quake"],"guns":LINE,"adds":3,"lines":[[0.6,"Pass|Minor defects!"],[0.3,"Fail|FAIL! FAIL! FAIL!"]]},
 			{"do":"smash","goal":"Bring down the keep","targets":[{"struct":"fort_keep","at":f.call(0,-32,3),"name":"The keep"}],"n":8,"up":4,"guns":HEAVY},
-			{"do":"film","shots":[sh(6.0,f.call(-9,-6,5),f.call(0,-34,5),"Captain Click|I sold them those bricks. I feel strange about it.",{"to":f.call(-13,2,8),"cast":[["captainClick",f.call(-6,-10),f.call(0,-34)]],"do":[[0.5,"boom",f.call(-5,-28,2),5.0],[1.0,"boom",f.call(5,-28,2),5.0],[1.4,"fall","fort_keep",0]]})]}]}],
+			{"do":"film","shots":[sh(6.0,f.call(-9,-4,9.5),f.call(0,-32,5),"Captain Click|I sold them those bricks. I feel strange about it.",{"to":f.call(-13,4,12),"cast":[["captainClick",f.call(-6,-10),f.call(0,-34)]],"do":[[0.5,"boom",f.call(-5,-28,2),5.0],[1.0,"boom",f.call(5,-28,2),5.0],[1.4,"fall","fort_keep",0]]})]}]}],
 		["return","Back to the market",f.call(3.8,-8,0),"",{"to":P(9,9),"brass":50,"travel":"The market|Behind you, a very neat pile of bricks.","after":["Dina-Mite|You actually levelled it.","Dazzle|Look what was in the keep. Orders. Hundreds of them, all the same. ‘Return all units.’","Dazzle|They’re dated. Every morning. For twenty years.","Dina-Mite|Who’s been writing them?","Dazzle|It’s signed ‘The Inspector’. Every single one, in exactly the same place."]}],
 		["hub","Downtime in the market",P(1,4),"",{"stage":2,"leave":"Settle it at the button pit"}],
 		["op","The button pit",P(1,2),"Dina-Mite|I haven’t seen footwork like that since the yo-yo finals.",{"arm":["sword"],"brass":45,"before":["Runner|Recall patrol’s cut the ammo line! We’ve got nothing to load!","Dina-Mite|Then we do it the old way. Swords. Spears. Whatever’s in the box."],"script":[
@@ -190,7 +190,7 @@ static func valley() -> Array:
 		["op","Washed up",hill(5,14),"",{"script":[{"do":"film","shots":[
 			sh(5.5,hill(16,24,9),hill(-6,-2,2),"Bolt|This is Brookhollow. If anyone can hear this. They burned the library.",{"to":hill(10,20,6)}),
 			sh(4.5,hill(2,17,1.6),hill(5,14,1.0),"Panic|I’ve got brook in my ears.",{"cast":[["princessPanic",hill(5,14),hill(-4,4)],["dinaMite",hill(6.4,13.4),hill(-4,4)]]}),
-			sh(5.0,hill(-1,8,2.0),hill(-9,-9,3),"Dina-Mite|That’s smoke. That’s a lot of smoke.",{"to":hill(-2,6,3.0),"do":[[1.0,"boom",hill(-7,-4,2),3.0],[2.6,"boom",hill(-12,-4,2),3.0]]})]}]}],
+			sh(5.0,hill(4,3,4.0),hill(-9,-9,3),"Dina-Mite|That’s smoke. That’s a lot of smoke.",{"to":hill(2.5,2,5.0),"do":[[1.0,"boom",hill(-7,-4,2),3.0],[2.6,"boom",hill(-12,-4,2),3.0]]})]}]}],
 		["talk","Find whoever’s left",hill(-5.7,1.4),"",{"after":["Mabel|You’re late. Tea’s cold. Sit down before you fall down.","Gus|Got here a day before you. Walked. My knees will never forgive me.","Gus|They came through with that Stamper. It took the chapel wall like it was cheese.","Mabel|Now it’s parked up the valley having its hammer cleaned. And there’s an army between us and it.","Panic|Has anyone seen Snap?","Gus|They walked him past here in a cage. He counted the doors out loud as he went. Every one."]}],
 		["op","Clear the square",hill(-4,4),"Gus|I’m too old for this. Do it again.",{"arm":["sizzler"],"ability":"rush","allies":["gearboxGus","princessPanic","dinaMite"],"brass":30,"script":[
 			{"do":"fight","n":13,"up":5,"guns":ALL,"goal":"Clear the square"},
@@ -207,7 +207,7 @@ static func valley() -> Array:
 			{"do":"smash","goal":"Take the last two bunkers","targets":[{"struct":"bunker86","at":t.call(-12,-14,1.5),"name":"Bunker three"},{"struct":"bunker54","at":t.call(11,-46,1.5),"name":"Bunker four"}],"n":12,"up":5,"guns":ALL},
 			{"do":"go","at":t.call(2,-66),"goal":"Rush the battery","r":6.0,"squads":[[0.2,5,HEAVY]]},
 			{"do":"boss","goal":"Pop the Battery Sergeant","who":[{"name":"Bombardier Rivet","char":"mechaMax","gun":"mortar","hp":1000,"at":t.call(0,-78)}],"moves":["mail","wreck","mail"],"guns":LINE,"adds":3,"lines":[[0.6,"Rivet|Fire! FIRE! Why is nobody firing?"],[0.3,"Rivet|I had a CERTIFICATE!"]]},
-			{"do":"film","shots":[sh(5.0,t.call(6,-70,3.5),t.call(0,-84,1),"Gus|That’s for the hotel.",{"cast":[["gearboxGus",t.call(2.5,-75),t.call(0,-84)]],"do":[[1.5,"boom",t.call(-9,-84,0.6),4.0],[2.1,"boom",t.call(0,-84,0.6),4.0],[2.7,"boom",t.call(9,-84,0.6),4.0]]}),
+			{"do":"film","shots":[sh(5.0,t.call(6,-67,2.6),t.call(1.5,-79,1.2),"Gus|That’s for the hotel.",{"cast":[["gearboxGus",t.call(2.5,-75),t.call(0,-84)]],"do":[[1.5,"boom",t.call(-9,-84,0.6),4.0],[2.1,"boom",t.call(0,-84,0.6),4.0],[2.7,"boom",t.call(9,-84,0.6),4.0]]}),
 				sh(4.5,t.call(-5,-72,2),t.call(8,-40,1),"Gus|Listen. …Nothing. I’d forgotten what that sounds like.",{"at2":t.call(-4,-20,4)})]}]}],
 		["return","Walk back down the valley",t.call(3.8,-70,0),"",{"to":hill(15,-1),"brass":50,"travel":"Brookhollow|You walk home through the field. Things are already growing in the holes.","after":["Bolt|I’ve read their orders. All of them. I had time, I was in a crate.","Bolt|They never change. Not one word in twenty years. Nobody’s WRITING them. Something’s just… repeating them.","Dina-Mite|So who do we shoot?","Bolt|Whoever’s got their finger on the button. But first, their supply line. The viaduct.","Gus|Everything that feeds the Stamper comes over that bridge."]}],
 		["hub","Downtime in Brookhollow",hill(-16,3),"",{"stage":2,"site":1,"sign":"WEST ROAD  ·  THE VIADUCT","to":arrive(12,1),"travel":"The viaduct|Eight spans. A very long way down."}],
@@ -220,7 +220,7 @@ static func valley() -> Array:
 				sh(3.0,b.call(3,-47,1.8),b.call(1,-50,1.4),"Panic|Back! Go back! The way we came! RUN!",{"cast":[["princessPanic",b.call(1,-50),b.call(0,40)]]})]},
 			{"do":"flee","at":b.call(0,50),"secs":26.0,"goal":"RUN. It’s all coming down.","falls":[[4.0,"span7",0],[6.0,"span6",0],[8.2,"span5",0],[10.4,"span4",0],[12.8,"span3",0],[15.4,"span2",0],[18.2,"span1",0],[21.5,"span0",0]]},
 			{"do":"film","shots":[
-				sh(5.5,b.call(-13,49,6),b.call(0,0,-3),"",{"to":b.call(-15,52,9),"prop":[["war","Engine",b.call(0,-46),PI,b.call(0,-28,-14)]],"do":[[0.4,"boom",b.call(0,-20,-6),8.0],[1.2,"boom",b.call(0,4,-6),8.0],[2.0,"boom",b.call(0,20,-6),8.0],[2.6,"shake",1.0]]}),
+				sh(5.5,b.call(-13,49,6),b.call(0,0,-3),"",{"to":b.call(-15,52,9),"prop":[["war","Engine",b.call(0,-46),PI,b.call(0,-28,-14)]],"do":[[0.4,"boom",b.call(0,-20,-6),8.0],[1.2,"boom",b.call(0,4,-6),8.0],[2.0,"boom",b.call(0,20,-6),8.0],[2.6,"shake",1.0],[0.3,"fall","span7",0],[0.6,"fall","span6",0],[1.0,"fall","span5",0],[1.3,"fall","span4",0],[1.7,"fall","span3",0],[2.0,"fall","span2",0],[2.4,"fall","span1",0],[2.7,"fall","span0",0]]}),
 				sh(4.0,b.call(3,55,1.7),b.call(0,51,1.4),"Panic|I’d like to go home now. Do we have one?",{"cast":[["princessPanic",b.call(0,51),b.call(3,55)]]})]}]}],
 		["return","Back to Brookhollow",b.call(3.8,62,0),"",{"to":hill(-15,3),"brass":55,"travel":"Brookhollow|The last span lets go somewhere behind you.","after":["Mabel|Cups are rattling.","Gus|That’s not the bridge. That finished an hour ago.","Mabel|Cups are still rattling."]}],
 		["hub","Before it gets here",hill(-6,2),"",{"stage":3,"leave":"Everybody into the hills. We’ll stop it."}],
@@ -232,12 +232,12 @@ static func valley() -> Array:
 			{"do":"machine","goal":"Break the Stamper’s four drive plates","n":10,"up":3,"guns":LINE,"hp":520.0,"path":[hill(15,22),hill(13.5,8),hill(13,-10.5),hill(5,-20.5),hill(-12.5,-21.5),hill(-9,-9),hill(-6,13),hill(-13,20)]},
 			{"do":"film","shots":[
 				sh(5.0,hill(4,10,4),hill(-2,2,2),"",{"to":hill(8,14,7),"prop":[["war","Stamper",hill(-2,2),0.6]],"do":[[0.5,"boom",hill(-2,2,3),5.0],[1.1,"boom",hill(-3,1,2),5.0],[1.8,"boom",hill(-1,3,4),6.0],[2.6,"shake",1.0]]}),
-				sh(5.0,hill(2,7,1.7),hill(-1,4,1.5),"Gus|There’s a tape player in here. In the driver’s seat. There’s no DRIVER.",{"cast":[["gearboxGus",hill(-1,4),hill(-2,2)]]}),
-				sh(5.5,hill(-3.5,6,1.6),hill(-1,4,1.6),"Tape|RETURN ALL UNITS. RETURN ALL UNITS. RETURN ALL UNITS.",{"keep":true,"fov":38})]}],
+				sh(5.0,hill(3.4,9,2.2),hill(-0.4,4.4,2.2),"Gus|There’s a tape player in here. In the driver’s seat. There’s no DRIVER.",{"cast":[["gearboxGus",hill(0.8,6),hill(3.4,9)]],"prop":[["war","Stamper",hill(-2,2),0.6]]}),
+				sh(5.5,hill(2.8,7.4,2.6),hill(-1.6,2.2,3.6),"Tape|RETURN ALL UNITS. RETURN ALL UNITS. RETURN ALL UNITS.",{"keep":true,"fov":38})]}],
 			"after":["Bolt|The factory shut. Twenty years ago. Somebody turned off the lights and forgot to turn off the tape.","Dina-Mite|So that whole army’s been taking orders from a tape recorder.","Bolt|From whoever keeps rewinding it.","Panic|Then let’s go and press stop.","Mabel|Not on an empty stomach, you don’t."]}],
 		["op","Everybody",hill(0,6),"",{"script":[{"do":"film","shots":[
 			sh(5.5,hill(9,15,5),hill(-3,3,1),"You|They took our city, so we went to our friends.",{"to":hill(5,12,3),"cast":[["princessPanic",hill(-1,4),hill(9,15)],["dinaMite",hill(0.6,4.4),hill(9,15)],["gearboxGus",hill(-2.6,4.4),hill(9,15)],["sparky",hill(2,3.4),hill(9,15)],["boltBuddy",hill(-4,3.4),hill(9,15)],["captainClick",hill(-0.2,2.4),hill(9,15)],["brickette",hill(3.4,2.4),hill(9,15)],["rexRampage",hill(-1.8,1.8),hill(9,15)]]}),
-			sh(5.0,hill(-6,7,1.8),hill(0,3.6,1.4),"Recall soldier|Room for a few more? Some of us… took our caps off.",{"keep":true}),
+			sh(5.0,hill(4.5,9,1.9),hill(-1,3.4,1.3),"Recall soldier|Room for a few more? Some of us… took our caps off.",{"keep":true}),
 			sh(5.0,hill(2,9,2.2),hill(-1,3,1.4),"Panic|Chips, glue, wonky paint and all. Toy City’s that way.",{"to":hill(3,12,5),"keep":true})]}]}]]
 
 # ================================================================== chapter 13
@@ -251,7 +251,7 @@ static func factory() -> Array:
 		["op","Home",P(0,11),"",{"script":[{"do":"film","shots":[
 			sh(6.0,P(20,30,17),P(0,-2,2),"Radio|All units. Curfew is in effect. Please return to your packaging.",{"to":P(12,24,11)}),
 			sh(5.0,P(3,14,1.6),P(-1,20,1.4),"Dazzle|They’ve put a barcode on the fountain.",{"cast":[["duchessDazzle",P(-1.4,18),P(0,0)],["princessPanic",P(0.4,18.6),P(0,0)],["dinaMite",P(2,19),P(0,0)],["gearboxGus",P(-3,19),P(0,0)]]}),
-			sh(4.5,P(-4,10,1.5),P(1,0,1.4),"",{"army":[[9,P(5,-2),3,P(-9,0)]]}),
+			sh(4.5,P(0,13,1.7),P(0,6.4,1.2),"",{"army":[[9,P(8,6.4),3,P(-9,0)]]}),
 			sh(4.0,P(2.4,14.6,1.7),P(0.4,18.6,1.5),"Panic|It’s in the middle of the square, though. So that’s something.",{"cast":[["princessPanic",P(0.4,18.6),P(3,14)]]})]}]}],
 		["op","Take back Toy City",P(0,6),"",{"arm":["repeater","brickbreaker"],"gear":"turret","ability":"cloak","allies":["princessPanic","duchessDazzle","dinaMite","gearboxGus","nitroNina"],"brass":60,"script":[
 			{"do":"fight","n":14,"up":6,"guns":ALL,"goal":"Take the high street"},
@@ -287,7 +287,7 @@ static func factory() -> Array:
 			{"do":"film","shots":[
 				sh(4.5,l.call(3,-52,1.8),l.call(0,-57,1.4),"Snap|Forty-one doors. I counted. You took your time, kid.",{"cast":[["sergeantSnap",l.call(0,-57),l.call(3,-52)]],"prop":[["war","Cage",l.call(-2.4,-58.6),0.3]]}),
 				sh(4.5,l.call(-3,-53,1.7),l.call(1.6,-55,1.5),"Dazzle|You’ve got a sticker on your helmet.",{"cast":[["sergeantSnap",l.call(0,-57),l.call(1.6,-55)],["duchessDazzle",l.call(1.6,-55),l.call(0,-57)]]}),
-				sh(6.0,l.call(1.8,-54.4,1.7),l.call(0,-57,1.6),"Snap|Batch zero. First hundred off this line. One of us came out with a wonky ear, so they scrapped the lot. I climbed out of the bin.",{"keep":true,"fov":34}),
+				sh(6.0,l.call(0.3,-53.4,1.7),l.call(0,-57,1.5),"Snap|Batch zero. First hundred off this line. One of us came out with a wonky ear, so they scrapped the lot. I climbed out of the bin.",{"keep":true,"fov":34}),
 				sh(5.0,l.call(-2.4,-54,1.6),l.call(0,-57,1.5),"Snap|There was one other who got out. He couldn’t stand being a mistake. So he went back, and he put on a white coat.",{"keep":true,"fov":40})]}]}],
 		["op","The Inspector",c.call(0,18),"",{"arm":["thunderspring","clockwork"],"gear":"stickyBomb","ability":"vortex","allies":["sergeantSnap","duchessDazzle","dinaMite"],"brass":120,"flag":"inspector","script":[
 			{"do":"travel","at":arrive(13,2),"text":"The core|It’s warm in here. It smells like new."},
@@ -301,7 +301,7 @@ static func factory() -> Array:
 			{"do":"boss","goal":"Finish it","who":[{"name":"The Inspector","char":"captainClick","gun":"dualBlades","hp":1400,"at":c.call(0,-6),"ability":"rush"},{"name":"Number Eight","char":"mechaMax","gun":"walloper","hp":700,"at":c.call(6,-4)}],"moves":["quake","mail","lane","wreck","quake"],"guns":ALL,"adds":4,"barrage":3.0,"arm":["harpoon"],
 				"lines":[[0.7,"Inspector|You’re all going to be PERFECT!"],[0.35,"Inspector|Please. Please just get back in the box."]]},
 			{"do":"film","shots":[
-				sh(5.0,c.call(3,3,1.6),c.call(0,-1,0.9),"Snap|Take the coat off, Eight.",{"cast":[["recall:captainClick",c.call(0,-1),c.call(3,3)],["sergeantSnap",c.call(2,1.4),c.call(0,-1)]]}),
+				sh(5.0,c.call(-3,2.4,1.7),c.call(0.8,-0.2,1.2),"Snap|Take the coat off, Eight.",{"cast":[["recall:captainClick",c.call(0,-1),c.call(3,3)],["sergeantSnap",c.call(2,1.4),c.call(0,-1)]]}),
 				sh(5.5,c.call(1.8,1.2,1.5),c.call(0,-1,1.3),"Inspector|There’s a crack. Under the paint. It goes all the way round. I’ve painted over it every morning for twenty years.",{"keep":true,"fov":34})]},
 			{"do":"choice","goal":"The Inspector","flag":"mercy","q":"Snap|Your call, kid.","a":[["Hold out your hand"],["Leave him to the furnace"]]}]}],
 		["op","Get out",c.call(0,24),"",{"arm":["slipstream"],"ability":"dash","allies":["sergeantSnap","duchessDazzle","dinaMite"],"brass":80,"script":[
@@ -311,7 +311,7 @@ static func factory() -> Array:
 			{"do":"flee","at":y.call(0,22),"secs":16.0,"goal":"RUN","r":5.0,"falls":[[1.0,"yard_paint",0],[3.0,"stack1",0],[5.5,"yard_stores",0]]},
 			{"do":"flee","at":y.call(0,54),"secs":15.0,"goal":"RUN","r":5.0,"falls":[[1.0,"stack3",0],[2.5,"yard_gate",0]]},
 			{"do":"film","shots":[
-				sh(6.5,y.call(12,60,5),y.call(-2,0,8),"",{"to":y.call(16,61,9),"do":[[0.4,"boom",y.call(0,-20,3),9.0],[1.0,"boom",y.call(-14,0,3),9.0],[1.6,"boom",y.call(12,10,3),9.0],[2.2,"boom",y.call(0,-50,4),10.0],[3.0,"boom",y.call(-8,20,3),9.0],[3.6,"shake",1.0]]}),
+				sh(6.5,y.call(12,60,5),y.call(-2,0,8),"",{"to":y.call(16,61,9),"do":[[0.4,"boom",y.call(0,-20,3),9.0],[1.0,"boom",y.call(-14,0,3),9.0],[1.6,"boom",y.call(12,10,3),9.0],[2.2,"boom",y.call(0,-50,4),10.0],[3.0,"boom",y.call(-8,20,3),9.0],[3.6,"shake",1.0],[0.5,"fall","yard_gate",0],[0.9,"fall","yard_stores",0],[1.3,"fall","yard_paint",0],[1.8,"fall","yard_offices",0],[1.1,"fall","stack1",0],[1.5,"fall","stack2",0],[2.0,"fall","stack3",0]]}),
 				sh(5.0,y.call(3,53,1.7),y.call(0,56.5,1.5),"Panic|Is everyone here? Is everyone HERE?",{"cast":[["princessPanic",y.call(1.4,56),y.call(0,40)],["sergeantSnap",y.call(-0.4,57),y.call(1.4,56)],["duchessDazzle",y.call(-2,56),y.call(0,40)],["dinaMite",y.call(3,57.4),y.call(0,40)]]}),
 				sh(5.0,y.call(-2.4,54,1.7),y.call(-0.4,57,1.6),"Snap|All here. I counted twice. And the tape’s stopped.",{"keep":true})]}]}],
 		["return","Go home",y.call(3.8,57,0),"",{"to":P(6,-9),"brass":100,"travel":"Toy City|Nobody’s in a hurry. It’s the first time all week."}],
@@ -319,12 +319,12 @@ static func factory() -> Array:
 		["op","The first scratch",P(0,-6),"",{"script":[{"do":"film","shots":[
 			sh(6.0,P(12,22,10),P(0,0,2),"You|We lost count of how many times this city’s been knocked down.",{"to":P(6,18,6)}),
 			sh(5.5,P(-4.4,-2,1.7),P(-6,-5.4,1.4),"Gus|New hotel. Same skirting. I’ve stopped putting the date on them.",{"cast":[["gearboxGus",P(-6,-5.4),P(-4,-2)],["turboTim",P(-7.6,-5.2),P(-6,-5.4)],["sparky",P(-4.4,-6.2),P(-6,-5.4)]]}),
-			sh(5.5,P(5,8,1.8),P(1,5,1.4),"Mabel|Six hundred caps. I’m making a quilt.",{"cast":[["sparky",P(1,5),P(4,7)],["blockhead",P(2.8,4.4),P(1,5)],["boltBuddy",P(-0.8,4.6),P(1,5)],["rexRampage",P(4,5.4),P(1,5)]]}),
+			sh(5.5,P(-1.2,9.6,1.8),P(1.2,4.8,1.3),"Mabel|Six hundred caps. I’m making a quilt.",{"cast":[["sparky",P(1,5),P(4,7)],["blockhead",P(2.8,4.4),P(1,5)],["boltBuddy",P(-0.8,4.6),P(1,5)],["rexRampage",P(4,5.4),P(1,5)]]}),
 			sh(6.0,P(-7,9,1.7),P(-4,6,1.4),"Dina-Mite|They asked me what they’re supposed to do now. I said: whatever you like. They looked at me like I’d grown a second head.",{"cast":[["dinaMite",P(-4,6),P(-7,9)],["recall:blockhead",P(-2.4,5),P(-4,6)],["recall:captainClick",P(-5.4,4.8),P(-4,6)]]}),
 			sh(6.0,P(2.4,-2,1.7),P(0,-5,1.5),"Snap|Kid. There’s a scratch on your arm. When did you get that?",{"cast":[["sergeantSnap",P(0,-5),P(1.8,-3.4)],["player",P(1.8,-3.4),P(0,-5)]]}),
-			sh(4.5,P(-0.8,-2.2,1.7),P(1.8,-3.4,1.5),"You|Which one?",{"keep":true,"fov":36}),
-			sh(6.0,P(0.6,4.4,1.7),P(0,1.6,1.4),"Panic|The fountain’s staying in the middle.",{"cast":[["princessPanic",P(0.8,1.8),P(0,6)],["duchessDazzle",P(-0.8,1.8),P(0.8,1.8)]]}),
-			sh(4.0,P(-1.6,4,1.6),P(-0.8,1.8,1.5),"Dazzle|…I was going to say by the hotel. I’m joking. I’m JOKING.",{"keep":true,"fov":36}),
+			sh(4.5,P(1.1,-5.8,1.7),P(1.8,-3.4,1.4),"You|Which one?",{"keep":true,"fov":36}),
+			sh(6.0,P(0.4,8.6,1.7),P(0,4.8,1.5),"Panic|The fountain’s staying in the middle.",{"cast":[["princessPanic",P(0.8,5.0),P(0,9)],["duchessDazzle",P(-0.8,5.0),P(0.8,5.4)]]}),
+			sh(4.0,P(0.6,7.6,1.6),P(-0.8,5.0,1.5),"Dazzle|…I was going to say by the hotel. I’m joking. I’m JOKING.",{"keep":true,"fov":36}),
 			sh(9.0,P(0,12,2.2),P(0,0,2.4),"You|This place is looked after.",{"to":P(0,26,15),"cast":[["princessPanic",P(1.4,5),P(0,20)],["duchessDazzle",P(-1.4,5),P(0,20)],["sergeantSnap",P(3,4.6),P(0,20)],["dinaMite",P(-3,4.6),P(0,20)],["gearboxGus",P(4.6,4),P(0,20)],["nitroNina",P(-4.6,4),P(0,20)],["turboTim",P(-6,3.2),P(0,20)],["boltBuddy",P(6,3.2),P(0,20)],["sparky",P(0,3.6),P(0,20)],["rexRampage",P(7.4,2.2),P(0,20)],["recall:captainClick",P(-7.4,2.2),P(0,20)],["player",P(0,5.6),P(0,20)]]}),
 			sh(7.0,P(0,26,15),P(0,0,8),"FALLEN CITY|Thank you for playing.",{"to":P(0,30,24),"at2":P(0,-10,14)})]}]}]]
 

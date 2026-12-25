@@ -2395,7 +2395,7 @@ func _update_rigs(dt: float) -> void:
 func _update_beacons() -> void:
 	var now := time
 	for a in actors:
-		var down: bool = a.is_downed(now) and match_.phase != "ended"
+		var down: bool = a.is_downed(now) and match_.phase != "ended" and not (story and (a.team == 1 or story.director.on))
 		var bc = beacons.get(a)
 		if not down:
 			if bc != null:

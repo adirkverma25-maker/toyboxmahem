@@ -78,7 +78,7 @@ static func prop(w, id: String, p: Vector3, yaw := 0.0, box := Vector3.ZERO) -> 
 
 ## Sandbags: a chest-high wall that a few shots chew through.
 static func bags(w, p: Vector3, wide: float, along := "x") -> void:
-	var m := Real.mat("rough_linen",{"tint":"#a5916c","scale":1.2})
+	var m := Real.mat("rough_linen",{"tint":"#d9c294","scale":1.2})
 	var n := int(wide/0.9)
 	var id := "bags%d_%d"%[int(p.x*10),int(p.z*10)]
 	for row in 3:
@@ -86,7 +86,7 @@ static func bags(w, p: Vector3, wide: float, along := "x") -> void:
 			var q := (k-(n-1)*0.5)*0.9+(0.22 if row%2 else -0.22)
 			var c := p+(Vector3(q,0.2+row*0.36,0) if along=="x" else Vector3(0,0.2+row*0.36,q))
 			var h := Vector3(0.44,0.18,0.32) if along=="x" else Vector3(0.32,0.18,0.44)
-			soft(c-h,c+h,m,id,"fabric",{"round":0.12,"rests":row>0})
+			soft(c-h,c+h,m,id,"fabric",{"round":0.16,"rests":row>0})
 
 static func crates(p: Vector3, id: String, n := 3) -> void:
 	var m := Real.mat("oak_veneer_01",{"tint":"#c79c6a","scale":1.6})
@@ -156,6 +156,11 @@ static func build(w, ep: int, site: String, o: Vector3) -> void:
 		"core": core(w,o)
 
 # ------------------------------------------------------------------ chapter 10
+static func shop_sign(w, text: String, struct: String, p: Vector3, size: float, yaw: float) -> void:
+	var n: Node3D=w.sign_at(text,p,size)
+	n.rotation.y=yaw
+	game.destruction.attach(n,struct,p.y)
+
 ## Block Nine: five buildings on a crooked street, the Recall in every one of them.
 static func blocknine(w, o: Vector3) -> void:
 	level(w,"blocknine",o,Real.mat("asphalt_02",{"scale":5.0}))
@@ -168,10 +173,10 @@ static func blocknine(w, o: Vector3) -> void:
 	house(w,"b9_cinema","press",o.x+28.4,o.z-4,9.6,"#a8606a","#ffe2a8")
 	house(w,"b9_mill","store",o.x-6.0,o.z-22,12.6,"#b7a36a","#5a3b2a")
 	house(w,"b9_depot","press",o.x+28.4,o.z-42,7.0,"#cfd0d2","#b9322c")
-	w.sign_at("TAILOR",o+Vector3(-7.75,3.35,34),0.010).rotation.y=PI/2
-	w.sign_at("BANK",o+Vector3(7.75,3.35,18),0.010).rotation.y=-PI/2
-	w.sign_at("CINEMA",o+Vector3(-7.75,3.35,-4),0.010).rotation.y=PI/2
-	w.sign_at("RECALL DEPOT 9",o+Vector3(-7.75,3.35,-42),0.008).rotation.y=PI/2
+	shop_sign(w,"TAILOR","b9_tailor",o+Vector3(-7.75,3.35,34),0.010,PI/2)
+	shop_sign(w,"BANK","b9_bank",o+Vector3(7.75,3.35,18),0.010,-PI/2)
+	shop_sign(w,"CINEMA","b9_cinema",o+Vector3(-7.75,3.35,-4),0.010,PI/2)
+	shop_sign(w,"RECALL DEPOT 9","b9_depot",o+Vector3(-7.75,3.35,-42),0.008,PI/2)
 	bags(w,o+Vector3(-3,0,43),4.5)
 	bags(w,o+Vector3(3.4,0,24),4.5)
 	bags(w,o+Vector3(-3.2,0,9),4.5)
@@ -323,7 +328,7 @@ static func animate(w, dt: float) -> void:
 # ------------------------------------------------------------------ chapter 11
 ## The brick fort the Recall built on the far side of the rug. Every brick of it comes apart.
 static func fort(w, o: Vector3) -> void:
-	level(w,"fort",o,Real.mat("knitted_fleece",{"tint":"#8a5f6c","scale":3.0}))
+	level(w,"fort",o,Real.mat("knitted_fleece",{"tint":"#d98a78","scale":3.0}))
 	var cols := ["#c8322b","#e9e6dd","#2b2d33","#d8d5cb"]
 	var b := kit()
 	# two curtain walls with a gate each, bricks laid in bond
@@ -402,7 +407,7 @@ const RAFTS := [[Vector2(0,30),Vector2(6.4,12)],[Vector2(0,15),Vector2(6.4,12)],
 # ------------------------------------------------------------------ chapter 12
 ## No Toy's Land: 170 metres of mud with somebody else's guns at the far end.
 static func trench(w, o: Vector3) -> void:
-	land(w,"trench",o,Real.mat("rock_04",{"tint":"#8b7356","scale":3.0}))
+	land(w,"trench",o,Real.mat("rock_04",{"tint":"#cdb08a","scale":3.0}))
 	var concrete := Real.mat("concrete_pavers",{"tint":"#a9a59b","scale":2.0})
 	for q in BUNKERS:
 		var c: Vector3=o+Vector3(q.x,local_height("trench",q.x,q.y)-0.2,q.y)
@@ -434,7 +439,7 @@ const BUNKERS := [Vector2(-11,44),Vector2(12,18),Vector2(-12,-14),Vector2(11,-46
 
 ## The supply line's viaduct. Eight spans, each its own structure, so it can come down behind you.
 static func viaduct(w, o: Vector3) -> void:
-	land(w,"viaduct",o,Real.mat("rock_04",{"tint":"#9a8468","scale":3.5}),2.0)
+	land(w,"viaduct",o,Real.mat("rock_04",{"tint":"#dcc6a2","scale":3.5}),2.0)
 	floor_plane(w,o,Vector2(20,38),w.steel,-14.0).material_override=Mats.metal("#46718a",0.12)
 	var brick := Real.mat("large_sandstone_blocks_01",{"scale":2.2,"tint":"#b99a78"})
 	var deck := Real.mat("oak_veneer_01",{"tint":"#8a6b4e","scale":2.0})
@@ -447,6 +452,14 @@ static func viaduct(w, o: Vector3) -> void:
 		for side in [-1,1]: game.destruction.add_piece(Vector3(o.x+side*4.3-0.12,0,z-5.3),Vector3(o.x+side*4.3+0.12,0.95,z+5.3),deck,"soft",id+"rail","wood",{"struct":id,"level":0})
 		if k in [1,3,5]: bags(w,Vector3(o.x+(1.6 if k%4==1 else -1.6),0,z),2.7)
 		if k in [2,4,6]: crates(Vector3(o.x+(2.2 if k%4 else -2.8),0,z+1),"v%d"%k,2)
+	var rails := []
+	for k in 25: if absi(k-12)>=4: rails.append(Transform3D(Basis(),o+Vector3(0,0,-144+k*12)))
+	# the rails over the river belong to the spans and go down with them
+	for k in 8:
+		var bit := StoryProps.put(w,"war","Track",o+Vector3(0,0,37.1-k*10.6),0.0,Vector3(1,1,10.6/12.0))
+		game.destruction.attach(bit,"span%d"%k,-1.0)
+	MapProps.scatter(w,StoryProps.mesh("war","Track"),rails)
+	for side in [-1,1]: floor_plane(w,o+Vector3(0,-0.02,side*121),Vector2(60,50),Real.mat("rock_04",{"tint":"#dcc6a2","scale":3.5}))
 	# solid ground at both ends, and the charges' marks on three of the piers
 	for q in [[Vector3(-10,0,54),"w1"],[Vector3(9,0,58),"w2"],[Vector3(-9,0,-54),"w3"],[Vector3(10,0,-58),"w4"]]: crates(o+q[0],q[1],4)
 	for q in [Vector3(-6,0,50),Vector3(6,0,50),Vector3(-6,0,-52),Vector3(6,0,-52)]: prop(w,"YardLamp",o+q)

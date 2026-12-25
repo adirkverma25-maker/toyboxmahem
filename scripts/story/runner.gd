@@ -71,6 +71,8 @@ func light_hour() -> float:
 	var span: float=[0.0,7.0,2.6,2.0,1.5,3.0,4.0,2.6,7.4,4.2,9.5,3.0,6.0,8.0][episode]
 	var base: float=BOOK[episode].hour
 	if route.is_empty(): return base
+	# the last chapter: dusk in the city, hours under the factory's roof, out at dawn, home in the morning
+	if episode==13: return [18.2,18.3,18.6,18.4,16.0,16.0,16.0,16.0,30.4,31.0,33.0,34.0][mini(beat,11)]
 	var fraction := float(beat)/route.size()
 	if field:
 		var segment: float=(field.stage+field.progress/field.duration)/Ops.LIST[field.id][4].length()
@@ -167,6 +169,11 @@ func prewarm() -> void:
 			var n := MeshInstance3D.new()
 			n.mesh=m
 			items.append(n)
+	if episode>=10:
+		for id in camp.RANKS:
+			var toy := ToyRig.new(camp.recall_def(id))
+			camp.uniform(toy,id)
+			items.append(toy)
 	for i in items.size():
 		var n: Node3D=items[i]
 		if n.get_parent(): n.get_parent().remove_child(n)
@@ -244,6 +251,10 @@ func equip(id: String) -> void:
 	actor.slot=0
 	actor.weapons=[null,null]
 	actor.melee_held=Cfg.MELEE.has(id)
+	if episode>=10:
+		# spears, shields and pickaxes belong to other classes: borrow the class, keep the legs and the health
+		actor.cls="light"
+		for c in Cfg.CLASSES: if (Cfg.CLASSES[c].melees as Array).has(id): actor.cls=c
 	actor.melee_id=id if actor.melee_held else ""
 	actor.stab_start=-1
 	actor.hand=0
@@ -280,7 +291,7 @@ func gear(id: String) -> void:
 	data.gear=id
 	actor.gadgets=[id,""]
 	actor.gadget_ready_at=g.time
-	g.hud.announce(str(Cfg.GADGETS[id].name).to_upper(),"%s to use it"%GInput.action_name("gadget"),2.4)
+	g.hud.announce(str(Cfg.GADGETS[id].name).to_upper(),"%s takes it out, %s uses it"%[GInput.action_name("gadget"),GInput.action_name("fire")],2.8)
 
 func perk(id: String) -> void:
 	data.ability=id
@@ -1879,7 +1890,7 @@ func region_tick() -> void:
 			fog_colour(fog.fog_light_color)
 		return
 	var f: Array=Jn.FOG[Jn.SITES[episode][r]]
-	env.fog_sky_affect=1.0 if Jn.SITES[episode][r]=="sill" else 0.0  # the far end fades into the snow
+	env.fog_sky_affect=1.0 if episode>=10 or Jn.SITES[episode][r]=="sill" else 0.0  # the far end fades into the snow
 	env.fog_enabled=true
 	env.fog_density=1.0
 	env.fog_depth_begin=f[0]
@@ -2053,7 +2064,7 @@ func choose(i: int) -> void:
 	if entry[0]=="gear":
 		data.gear=entry[1]
 		equip(gun)
-		say("Armory|%s. Press %s to use it." % [Cfg.GADGETS[entry[1]].name,GInput.action_name("gadget")],99)
+		say("Armory|%s. %s takes it out, %s uses it." % [Cfg.GADGETS[entry[1]].name,GInput.action_name("gadget"),GInput.action_name("fire")],99)
 	elif entry[0]=="gun":
 		var id: String=entry[1]
 		if not data.guns.has(id) and Cfg.WEAPONS.has(id):

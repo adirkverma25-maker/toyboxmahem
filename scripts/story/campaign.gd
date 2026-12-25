@@ -396,6 +396,17 @@ func survey() -> void:
 	survey_n+=1
 	var mine := survey_n
 	for n in 4: await r.g.get_tree().physics_frame
+	# one of each Recall toy, built now and kept backstage, so the first squad doesn't cost a frame
+	for id in RANKS:
+		if mine!=survey_n or r==null or r.episode<10: return
+		g=r.g
+		if not pool.has("1:"+id):
+			var spare := recruit(1,id)
+			spare.despawn()
+			spare.alive=false
+			spare.respawn_at=-1
+			spare.model.hide()
+		await r.g.get_tree().process_frame
 	for which in Jn.rects.size():
 		if mine!=survey_n or r==null or r.episode<10: return
 		if navs.has(which): continue
@@ -480,7 +491,10 @@ func watch(dt: float) -> void:
 		if u.side==0 and u.wait<=0:
 			units.erase(u)
 			muster(0,u.char,u.gun,near_player(randi()%6),u.o)
-		elif u.side==1 and not u.keep and u.wait<=5.5: units.erase(u)
+		elif u.side==1 and not u.keep and u.wait<=5.0:
+			a.respawn_at=-1
+			if a.model: a.model.hide()
+			units.erase(u)
 	order_t-=dt
 	if order_t>0: return
 	order_t=2.0
