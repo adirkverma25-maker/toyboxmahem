@@ -371,6 +371,7 @@ func _pop(c: Control, from := 0.4, dur := 0.35) -> void:
 
 ## Called at match start so the top bar matches the mode.
 func set_mode(m: Match) -> void:
+	mini.visible=m.mode.id!="royale"
 	teams_mode = m.teams()
 	conquest_mode = m.mode.id == "conquest"
 	last_mini = ""
@@ -692,6 +693,7 @@ static func _mini_tag(text: String, bg: Color, fg: Color) -> Control:
 static func goal_text(m: Match) -> String:
 	var tgt := m.kill_target()
 	match m.mode.id:
+		"royale": return "Last toy standing"
 		"gemrun":
 			return "First squad to $20,000"
 		"takeover":
@@ -945,6 +947,11 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 		if mk != last_mini:
 			last_mini = mk
 			_fill_mini(goal_text(m), mates.map(func(x): return [("●" if x.alive else "✕"), x.name, x.kills, x == a, "#ffd23f" if x == a else Modes.TEAMS[x.team].light, not x.alive]))
+	elif m.mode.id=="royale":
+		my_chip.big.text=str(actors.size()-m.places.size() if m.phase!="ended" else 1)
+		my_chip.small.text="Alive"
+		lead_chip.big.text=str(a.kills)
+		lead_chip.small.text="Pops"
 	elif training:
 		# training: your own numbers instead of a leaderboard
 		var acc := roundi(float(a.shots_hit) / a.shots_fired * 100) if a.shots_fired else 0
@@ -1001,7 +1008,7 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 	death.visible = not alive and m.phase != "ended"
 	if not alive:
 		death_by.text = "by %s with %s" % [killer_name, killer_weapon] if killer_name != "" else killer_weapon
-		death_respawn.text = "Reassembling in %.1f" % maxf(0, a.respawn_at - now)
+		death_respawn.text = ("Placed #%d"%m.places.get(a,20)) if a.royale else "Reassembling in %.1f" % maxf(0, a.respawn_at - now)
 		var sp := p.spectating
 		death.set_meta("spectating", sp != null)
 		(death.get_meta("bg") as ColorRect).visible = sp == null
@@ -1014,7 +1021,7 @@ func update(dt: float, now: float, p: Player, actors: Array, m: Match, cam: Came
 		elif a.reviver:
 			note = "%s is coming to revive you" % a.reviver.name
 		elif sp:
-			note = "Spectating %s. Click for the next teammate" % sp.name
+			note = ("Spectating %s. Fire to watch the next survivor" if a.royale else "Spectating %s. Click for the next teammate") % sp.name
 		elif m.teams():
 			note = "A teammate can revive you by holding E on your body"
 		death_spec.text = note
@@ -1069,6 +1076,9 @@ func _fill_slots(a: Actor, _gleft: int) -> void:
 			gname = "[color=#ff6b6b]%s: BLOW IT[/color]" % (gk if gk != "unbound" else "Gadget")
 		names.append(gname)
 	var held := 0 if a.hand == 0 else 1 + a.gadget_slot
+	if a.royale:
+		names=[a.weapons[0].cfg.name,a.weapons[1].cfg.name if a.weapons[1] else "EMPTY",names[1] if names[1]!="" else "GADGET"]
+		held=2 if a.hand!=0 else a.slot
 	for i in 3:
 		if names[i] == "":
 			continue

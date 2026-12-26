@@ -102,6 +102,8 @@ func _step(text: String, frac: float) -> void:
 var pings: Pings
 ## the Plant & Defuse match in progress, or null
 var plant: PlantRun
+const Royale=preload("res://scripts/match/royale.gd")
+var royale: Royale
 
 
 func _init_game() -> void:
@@ -225,13 +227,15 @@ func _init_game() -> void:
 			menus.play(),
 		"public_match": func(): return matchmaking.public_match,
 		"start": func(d: String, m: String):
-			if m == "training":
+			if m in ["training","royale"]:
 				start_match(d, m)
 			else:
 				matchmaking.find(d, m),
 		"resume": resume,
 		"quit": quit_to_menu,
-		"play_again": func(): matchmaking.find(difficulty, mode),
+		"play_again": func():
+			if mode=="royale": start_match(difficulty,mode)
+			else: matchmaking.find(difficulty, mode),
 		"settings_changed": func(k: String): apply_settings(k),
 		"load_map": func(_id: String, _m: String): _reload_map(),
 		"training_try": func(wid: String): training_try(wid),
@@ -317,6 +321,9 @@ func _autotest() -> void:
 			return
 	if screen.begins_with("story:"):
 		await preload("res://scripts/story/test_story.gd").new().run(self,screen.get_slice(":",1),shots)
+		return
+	if screen=="royaletest":
+		await preload("res://scripts/dev/royale_test.gd").run(self,shots)
 		return
 	if screen == "finding":
 		menus.finding("quick", 0)
@@ -1066,12 +1073,13 @@ func _register_events() -> void:
 		var pl: Actor = player.actor if player else null
 		var victim: Actor = k.victim
 		var killer = k.killer
+		if royale: royale.eliminate(victim)
 		match_.on_kill(killer, victim, k.get("assists", []))
-		var wname: String = "KNIFE" if k.weapon == "knife" else "TWIN TACKS" if k.weapon == "lunge" else "COLLAPSE" if k.weapon == "collapse" else "FALLING BLOCK" if k.weapon == "block" else (Cfg.MELEE[k.weapon].name.to_upper() if Cfg.MELEE.has(k.weapon) else Cfg.GADGETS[k.weapon].name.to_upper() if Cfg.GADGETS.has(k.weapon) else Cfg.WEAPONS.get(k.weapon, {}).get("name", ""))
+		var wname: String = "STORM" if k.weapon=="storm" else "KNIFE" if k.weapon == "knife" else "TWIN TACKS" if k.weapon == "lunge" else "COLLAPSE" if k.weapon == "collapse" else "FALLING BLOCK" if k.weapon == "block" else (Cfg.MELEE[k.weapon].name.to_upper() if Cfg.MELEE.has(k.weapon) else Cfg.GADGETS[k.weapon].name.to_upper() if Cfg.GADGETS.has(k.weapon) else Cfg.WEAPONS.get(k.weapon, {}).get("name", ""))
 		hud.kill_feed(killer, victim, wname, k.head, killer == pl or victim == pl)
 		if victim == pl and player:
 			player.on_death(killer)
-			hud.set_death(killer.name if killer else "", wname if killer else ("a falling block" if k.weapon == "block" else "your own crayon"))
+			hud.set_death(killer.name if killer else "", wname if killer else ("the storm" if k.weapon=="storm" else "a falling block" if k.weapon == "block" else "your own crayon"))
 		if killer == pl and victim != pl and pl:
 			if not story and not match_.mode.get("training", false):
 				Achievements.on_pop(k.weapon, k.head, pl.pos.distance_to(victim.pos), pl.streak)
@@ -1153,6 +1161,9 @@ func _on_piece_broken(id: int) -> void:
 
 
 func _clear_match() -> void:
+	if royale:
+		royale.dispose()
+		royale=null
 	if plant:
 		plant.dispose()
 		plant = null
@@ -1192,7 +1203,7 @@ func _clear_match() -> void:
 
 func _world_dict() -> Dictionary:
 	return {
-		"nav": nav, "phys": phys, "combat": combat, "audio": audio, "fx": fx,
+		"royale":royale, "nav": nav, "phys": phys, "combat": combat, "audio": audio, "fx": fx,
 		"actors": func(): return actors,
 		"player": func(): return player.actor if player else null,
 		"pickups": func(): return [] if story else pickups.list(),
@@ -1237,6 +1248,7 @@ func begin_story(index: int, checkpoint: int) -> void:
 
 
 func _day_seconds() -> float:
+	if royale: return royale.elapsed
 	if story:
 		return fposmod(story.light_hour()-Weather.START_HOUR,24.0)*Weather.DAY_SECONDS/24.0
 	if match_ == null:
@@ -1272,6 +1284,10 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 	event_clock = 0.0
 	weather.apply(Weather.resolve(weather_pick if online() and weather_pick != "" else weather_choice()))
 	print("[weather] %s" % weather.kind)
+	if m=="royale":
+		royale=Royale.new()
+		r.world.add_child(royale)
+		royale.setup(self)
 	var world := _world_dict()
 	var training: bool = def.get("training", false)
 	training_gun = ""
@@ -1283,14 +1299,18 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 		# see Squad) + a random pick for the other teams
 		var roster := Chars.ALL_BOTS.duplicate()
 		var mates := []
-		if m != "ffa":
+		if m=="royale":
+			roster.shuffle()
+			while roster.size()<def.botCount: roster.append(roster[roster.size()-Chars.ALL_BOTS.size()])
+			roster.resize(def.botCount)
+		elif m != "ffa":
 			var cast := Squad.cast(m, def.botCount)
 			mates = cast.mates
 			roster = mates.map(func(x): return x[0]) + cast.others
 		var handles := Roster.Handles.new([me])
 		for id in roster:
 			var toy := _make_bot(id, m == "ffa" and Chars.SHELF_ROSTER.has(id), world, training)
-			if not training and not Settings.get_v("classicBotNames"):
+			if royale or (not training and not Settings.get_v("classicBotNames")):
 				toy.name = handles.next()
 		# teams: you and your squad are always Sunrise; everyone else is dealt round the other teams so sizes match
 		if team_mode:
@@ -1361,7 +1381,11 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 			a.despawn()
 			a.model.visible = false
 			continue
-		_respawn(a, true)
+		if royale:
+			var start:Vector3=royale.starts[actors.find(a)]
+			_respawn(a,true,{"pos":start+Vector3.UP*.1,"yaw":atan2(start.x,start.z)})
+		else:
+			_respawn(a, true)
 	move_events = {
 		"on_jump": func(a: Actor): if a.is_player: audio.jump(),
 		"on_land": func(a: Actor, s: float):
@@ -1401,7 +1425,9 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 		return
 	hud.countdown(3)
 	audio.countdown(false)
-	if m == "plant":
+	if royale:
+		hud.announce("Battle Royale","One life   •   %s opens crates   •   Stay inside the ring"%GInput.action_name("revive"),3)
+	elif m == "plant":
 		pass  # PlantRun announces each round
 	elif team_mode:
 		var my_team := maxi(0, pa.team)
@@ -1437,6 +1463,9 @@ func _make_player() -> Actor:
 	player = Player.new(pa, r.camera, vm, {
 		"input": input, "combat": combat, "audio": audio, "fx": fx, "phys": phys,
 		"nearby_prompt": func(a: Actor) -> String:
+			if royale:
+				var hint:=royale.prompt(a)
+				if hint!="": return hint
 			var dn := _downed_near(a)
 			if dn == null:
 				if a.zip != null:
@@ -1450,12 +1479,13 @@ func _make_player() -> Actor:
 		"try_zip": func(a: Actor) -> bool:
 			if a.zip != null or _downed_near(a) != null:
 				return false
+			if royale and royale.interact(a): return true
 			var hit := traversal.nearest_zip(a.eye_pos(), player.aim_dir())
 			if hit[0] < 0:
 				return false
 			traversal.attach(a, hit[0], hit[1], player.aim_dir(), time)
 			return true,
-		"teammates": func(): return actors.filter(func(o): return o != pa and o.alive and o.team == pa.team) if pa.team >= 0 else [],
+		"teammates": func(): return actors.filter(func(o): return o != pa and o.alive and o.team == pa.team) if pa.team >= 0 or royale!=null else [],
 		"aim_targets": func(): return actors.filter(func(o): return o != pa and o.alive and (pa.team < 0 or o.team != pa.team)),
 		"announce": func(t: String, sub: String) -> void: hud.announce(t, sub, 1.6),
 	})
@@ -1584,7 +1614,7 @@ func _assign_bot_classes(training: bool) -> void:
 	for i in bots.size():
 		var b: Bot = bots[i]
 		var pick: Dictionary = b.custom
-		b.set_class("medium" if training else (pick.cls if pick.get("cls", "") != "" else classes[i]))
+		b.set_class("medium" if training or royale else (pick.cls if pick.get("cls", "") != "" else classes[i]))
 		# about one bot in four fights with its class's melee weapon (bolder toys more often)
 		# a 110 HP Light charging guns with a sword usually loses, so Light bots take it half as often
 		b.melee_pref = not training and randf() < (0.18 + b.personality.aggression * 0.14) * (0.5 if b.cls == "light" else 1.0)
@@ -1616,12 +1646,24 @@ func _respawn(a: Actor, initial := false, at = null) -> void:
 		var sp := match_.pick_spawn(a, actors, pool)
 		pos = sp.pos
 		yaw = sp.yaw
-	a.set_class(_class_for(a))
+	a.set_class("medium" if royale else _class_for(a))
 	a.spawn(pos, yaw, time)
 	a.slot = 0
 	a.weapons[1] = null  # one blaster per loadout
 	var remote = remotes.get(a)
-	if remote != null:
+	if royale:
+		a.royale=true
+		a.give_weapon("plasti9",0)
+		a.abilities=[]
+		a.gadgets=["",""]
+		a.melee_held=false
+		if a.is_player: player.on_spawn()
+		else:
+			var bot:Bot=bot_by_actor[a]
+			bot.melee_pref=false
+			bot.on_spawn(time)
+			a.model.visible=true
+	elif remote != null:
 		# moved by another game: no collider here, weapons come with its state
 		remote.life += 1
 		remote.state = null
@@ -1813,6 +1855,12 @@ func training_try(wid: String) -> void:
 
 
 func quit_to_menu() -> void:
+	if Maps.island_active:
+		Maps.island_active=false
+		_back_to_menu()
+		menus.loading_map(Maps.selected().name,"Returning to the lobby…")
+		_reload_map()
+		return
 	matchmaking.cancel()
 	leave_online()
 	_back_to_menu()
@@ -2116,6 +2164,7 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 		if host:
 			host.match_event(e)
 		on_match_event(e)
+	if royale: royale.update(dt)
 	if plant:
 		plant.update(dt, now)
 	if m.gem:
@@ -2124,11 +2173,11 @@ func _game_tick(dt: float, real_dt: float, blocked := false) -> void:
 	sector_zones.update(dt, m.sectors)
 	if not plant:
 		_update_revives(dt, now)
-	if not story and m.phase == "playing" and not plant and not m.mode.get("training", false):
+	if not story and not royale and m.phase == "playing" and not plant and not m.mode.get("training", false):
 		event_clock += dt
 		arena_events.update(dt, event_clock, true)
 	# respawns
-	if not story and m.phase != "ended":
+	if not story and not royale and m.phase != "ended":
 		for a in actors:
 			if not a.alive and a.respawn_at >= 0 and now >= a.respawn_at:
 				_respawn(a)

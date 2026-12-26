@@ -275,7 +275,21 @@ func update(dt: float, now: float, carrying := false) -> void:
 				if next == 0 or a.gadgets[next - 1] != "":
 					break
 			want = next
-		if want >= 0:
+		if a.royale:
+			if step!=0:
+				var at:=2 if a.hand!=0 else a.slot
+				for i in 3:
+					at=posmod(at+signi(step),3)
+					if (at==2 and a.gadgets[0]!="") or (at<2 and a.weapons[at]!=null): break
+				want=at
+			elif input.act_pressed("gadget"):
+				want=a.slot if a.hand!=0 else 2
+			elif input.act_pressed("gadget2"): want=-1
+			if want in [0,1] and a.weapons[want]:
+				set_hand(0,now)
+				switch_to(want,now)
+			elif want==2: set_hand(1,now)
+		elif want >= 0:
 			set_hand(want, now)
 	knife_out = a.alive and a.melee_held and a.hand == 0 and a.melee_def().id == "knife"
 	if knife_out and not _knife_was:

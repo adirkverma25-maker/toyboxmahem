@@ -3,6 +3,8 @@ class_name Maps
 
 const Lantern = preload("res://scripts/world/arena_lantern.gd")
 const Petals = preload("res://scripts/world/lantern_ambient.gd")
+const Island=preload("res://scripts/world/royale_island.gd")
+static var island_active:=false
 const MAP_ORDER := ["bedroom", "rome", "toycity", "valley", "lantern"]
 
 
@@ -101,6 +103,7 @@ static func _bedroom_sectors() -> Array:
 
 ## The map chosen in the menu (maps are built once per load; changing it rebuilds the world).
 static func selected() -> Dictionary:
+	if island_active or "--map=island" in OS.get_cmdline_user_args() or "--autotest=royale" in OS.get_cmdline_user_args() or "--screen=royaletest" in OS.get_cmdline_user_args(): return Island.definition()
 	var id: String = Settings.get_v("map")
 	if id == "backyard":
 		id = "rome"  # Restored Reels replaced the backyard in 2.0

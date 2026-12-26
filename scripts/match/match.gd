@@ -14,6 +14,7 @@ var mode: Dictionary = Modes.MODES.ffa
 var phase := "countdown"
 var countdown := 3.0
 var time_left := 600.0
+var places: Dictionary = {}
 var winner: Actor = null
 ## -1 = no team result (ffa), team index for a team win, DRAW (-2) for a tie
 var winner_team := -1
@@ -60,6 +61,7 @@ func reset(now: float) -> void:
 	countdown = 3
 	time_left = mode.timeLimit
 	winner = null
+	places.clear()
 	winner_team = -1
 	team_scores = []
 	for i in maxi(2, mode.teamCount):
@@ -154,6 +156,9 @@ func _score_gem(dt: float, actors: Array, owner_was: int, carried: Actor, paid: 
 ## Ranked standings of individual toys.
 func standings(actors: Array) -> Array:
 	var s := actors.duplicate()
+	if mode.id=="royale":
+		s.sort_custom(func(a,b): return places.get(a,0)<places.get(b,0))
+		return s
 	s.sort_custom(func(a, b):
 		if a.kills != b.kills:
 			return a.kills > b.kills
@@ -301,6 +306,7 @@ func update(dt: float, actors: Array, now: float) -> Array:
 		return out
 	if phase != "playing":
 		return out
+	if mode.id=="royale": return out
 	if mode.id == "plant":
 		# PlantRun runs the rounds and the clock; this only ends the match
 		for t in 2:
@@ -441,6 +447,8 @@ func is_winner(a: Actor) -> bool:
 func intensity(actors: Array) -> int:
 	if phase != "playing":
 		return 1
+	if mode.id=="royale":
+		return 3 if places.size()>=16 else (2 if places.size()>=10 else 1)
 	if gem and gem.stage == "bank":
 		if gem.remaining <= 8 or team_scores[gem.owner] + GemRun.VALUE >= mode.scoreTarget:
 			return 3

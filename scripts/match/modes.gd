@@ -2,6 +2,8 @@ class_name Modes
 ## Game mode definitions (port of src/match/modes.ts). Tweak targets / timers here.
 
 const MODES := {
+	"royale":{"id":"royale","name":"Battle Royale","short":"Battle Royale","teams":false,"teamCount":0,"botCount":19,"solo":true,
+		"blurb":"One life on Crossroads. Loot crates, escape the storm and outlast 19 bots.","scoreTarget":20,"timeLimit":36.0,"scoreLabel":"survival"},
 	"gemrun": {
 		"id": "gemrun", "name": "Gem Run", "short": "Gem Run",
 		"blurb": "Open the vault, run the prize to the bank and defend it. Take over an enemy bank before it pays out. Two payouts win.",
