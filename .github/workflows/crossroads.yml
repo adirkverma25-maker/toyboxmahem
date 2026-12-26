@@ -1,0 +1,48 @@
+name: Package Crossroads 3.3.0
+on:
+  push:
+    branches: [codex/package-3.3.0]
+permissions:
+  contents: write
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4592f13dfb533d61f440e710ccf403836aaae0c2
+          persist-credentials: false
+      - name: Install verified Godot 4.7.2 and templates
+        shell: pwsh
+        run: |
+          function Get-GodotFile($file, $digest) {
+            curl.exe --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$file" -o "$env:RUNNER_TEMP/$file"
+            if ((Get-FileHash "$env:RUNNER_TEMP/$file").Hash -ne $digest) { throw "Invalid $file" }
+          }
+          Get-GodotFile Godot_v4.7.2-stable_win64.exe.zip 731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953
+          Get-GodotFile Godot_v4.7.2-stable_export_templates.tpz f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011
+          Expand-Archive "$env:RUNNER_TEMP/Godot_v4.7.2-stable_win64.exe.zip" "$env:RUNNER_TEMP/editor"
+          $templates = "$env:APPDATA/Godot/export_templates/4.7.2.stable"
+          7z e "$env:RUNNER_TEMP/Godot_v4.7.2-stable_export_templates.tpz" "-o$templates" templates/macos.zip templates/windows_release_x86_64.exe templates/version.txt
+      - name: Export desktop builds
+        shell: pwsh
+        run: |
+          $godot = "$env:RUNNER_TEMP/editor/Godot_v4.7.2-stable_win64_console.exe"
+          New-Item -ItemType Directory -Force build
+          & $godot --headless --import
+          if ($LASTEXITCODE) { throw "Import failed" }
+          & $godot --headless --export-release "Windows Desktop" build/ToyboxMayhem.exe
+          if ($LASTEXITCODE) { throw "Windows export failed" }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q /DAppVersion=3.3.0 installer/toybox_mayhem.iss
+          if ($LASTEXITCODE) { throw "Installer failed" }
+          & $godot --headless --export-release macOS build/ToyboxMayhem-mac.zip
+          if ($LASTEXITCODE) { throw "macOS export failed" }
+      - name: Attach packages to draft only
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $draft = gh release view v3.3.0 --json isDraft,targetCommitish | ConvertFrom-Json
+          if (!$draft.isDraft -or $draft.targetCommitish -ne '4592f13dfb533d61f440e710ccf403836aaae0c2') { throw "Wrong release" }
+          gh release upload v3.3.0 build/ToyboxMayhem-Setup.exe build/ToyboxMayhem-mac.zip
