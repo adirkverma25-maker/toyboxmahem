@@ -1,4 +1,4 @@
-name: Package Crossroads 3.3.0
+name: Package Crossroads 3.3.1
 on:
   push:
     branches: [codex/package-3.3.0]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4592f13dfb533d61f440e710ccf403836aaae0c2
+          ref: 3ea5de8571684f7a0946e70c7b8b9be5b682db9d
           persist-credentials: false
       - name: Install verified Godot 4.7.2 and templates
         shell: pwsh
@@ -34,7 +34,7 @@ jobs:
           if ($LASTEXITCODE) { throw "Import failed" }
           & $godot --headless --export-release "Windows Desktop" build/ToyboxMayhem.exe
           if ($LASTEXITCODE) { throw "Windows export failed" }
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q /DAppVersion=3.3.0 installer/toybox_mayhem.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q /DAppVersion=3.3.1 installer/toybox_mayhem.iss
           if ($LASTEXITCODE) { throw "Installer failed" }
           & $godot --headless --export-release macOS build/ToyboxMayhem-mac.zip
           if ($LASTEXITCODE) { throw "macOS export failed" }
@@ -43,6 +43,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $draft = gh release view v3.3.0 --json isDraft,targetCommitish | ConvertFrom-Json
-          if (!$draft.isDraft -or $draft.targetCommitish -ne '4592f13dfb533d61f440e710ccf403836aaae0c2') { throw "Wrong release" }
-          gh release upload v3.3.0 build/ToyboxMayhem-Setup.exe build/ToyboxMayhem-mac.zip
+          $draft = gh release view v3.3.1 --json isDraft,targetCommitish | ConvertFrom-Json
+          if (!$draft.isDraft -or $draft.targetCommitish -ne '3ea5de8571684f7a0946e70c7b8b9be5b682db9d') { throw "Wrong release" }
+          gh release upload v3.3.1 build/ToyboxMayhem-Setup.exe build/ToyboxMayhem-mac.zip
