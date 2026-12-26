@@ -20,7 +20,7 @@ const ABILITY_INFO := {
 	"hide": {"short": "Iron", "desc": "Iron Hide: for 5 s every bullet, blast or swing that hits you bounces back and does its full damage to whoever sent it (a sniper's headshot pops the sniper). You can't attack meanwhile. 20 s cooldown."},
 	"rush": {"short": "Rush", "desc": "Wrecking Rush: charge forward, smashing through walls and bowling over enemies in the way (25 each). 14 s cooldown."},
 }
-const MODE_TAGS := {"plant": "5 vs 5, rounds, knives", "gemrun": "4 squads of 3", "ffa": "15 toys, everyone for themselves", "tdm": "4 vs 4", "takeover": "4 vs 4, moving objective", "conquest": "3 vs 3 vs 3, six sectors", "duo": "5 teams of 2"}
+const MODE_TAGS := {"royale": "20 toys, solo", "plant": "5 vs 5, rounds, knives", "gemrun": "4 squads of 3", "ffa": "15 toys, everyone for themselves", "tdm": "4 vs 4", "takeover": "4 vs 4, moving objective", "conquest": "3 vs 3 vs 3, six sectors", "duo": "5 teams of 2"}
 
 ## set before reloading the scene for a map change: land back on the Play screen with this mode
 static var resume_mode := ""
@@ -749,6 +749,12 @@ func main() -> void:
 
 ## Start the chosen game (rebuilding the world first when it's on another map).
 func _start_match(quick := false) -> void:
+	if mode == "royale" and not quick:
+		Maps.island_active = true
+		resume_mode = "royale"
+		loading_map("Crossroads", "Scattering 20 toys and stocking the crates…")
+		cb.load_map.call("island", "royale")
+		return
 	if not Modes.MODE_ORDER.has(mode):
 		mode = "ffa"
 	var selected := "quick" if quick else mode
@@ -1019,38 +1025,33 @@ static func _section(text: String) -> Control:
 
 func play() -> void:
 	current = "play"
-	if not Modes.MODE_ORDER.has(mode):
+	# The solo island is selectable here only. Quick Play and online keep their rotations.
+	var choices := Modes.MODE_ORDER + ["royale"]
+	if not choices.has(mode):
 		mode = "ffa"
 	var body := _shell("play")
 	var v := _page(body, "Choose your game")
-	v.add_child(UI.choice("Battle Royale", "Crossroads  •  Nine districts, random crate loot and a closing storm. One life.", false, func():
-		Maps.island_active=true
-		resume_mode="royale"
-		loading_map("Crossroads","Scattering 20 toys and stocking the crates…")
-		cb.load_map.call("island","royale"), "20 toys  /  Solo", 24, 16))
-	v.add_child(_section("Map"))
-	var maps := UI.grid(Maps.MAP_ORDER.size(), 14, 14)
 	var first: Control = null
-	for id in Maps.MAP_ORDER:
-		var t := _map_tile(id)
-		maps.add_child(t)
-		if id == map_id:
-			first = t
-	v.add_child(maps)
-	v.add_child(UI.para(Maps.get_map(map_id).blurb, 15, 0.8))
+	if mode == "royale":
+		v.add_child(_section("Map  •  Crossroads"))
+		v.add_child(UI.para("Nine districts on one map. Carry two weapons, one ability and one gadget.", 15, 0.8))
+	else:
+		v.add_child(_section("Map"))
+		var maps := UI.grid(Maps.MAP_ORDER.size(), 14, 14)
+		for id in Maps.MAP_ORDER:
+			var t := _map_tile(id)
+			maps.add_child(t)
+			if id == map_id:
+				first = t
+		v.add_child(maps)
+		v.add_child(UI.para(Maps.get_map(map_id).blurb, 15, 0.8))
 	v.add_child(_section("Mode"))
 	var modes := UI.grid(4, 14, 14)
-	for id in Modes.MODE_ORDER:
+	for id in choices:
 		var m: Dictionary = Modes.MODES[id]
 		modes.add_child(UI.choice(m.short, m.blurb, id == mode, func():
 			mode = id
 			play(), MODE_TAGS[id], 20, 13))
-	modes.add_child(UI.choice("Legacy", "The very first Toybox Mayhem, exactly as it was on October 17. Plays right here in the game window.", false, func():
-		var how := Legacy.open()
-		if how == "embedded":
-			legacy_screen()
-		elif how == "":
-			OS.alert("Couldn't open the October build.", "Legacy"), "The original", 20, 13))
 	v.add_child(modes)
 	var seats := Squad.mates_for(mode)
 	if seats > 0:
@@ -1082,7 +1083,7 @@ func play() -> void:
 	actions.offset_right = -36
 	actions.offset_top = -14
 	actions.offset_bottom = -14
-	_focus_later(first if first else ok)
+	_focus_later(first if first else now)
 
 
 ## Random, or one of the four weathers (online, the host's pick counts).

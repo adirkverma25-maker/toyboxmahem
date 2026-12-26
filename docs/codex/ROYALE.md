@@ -1,6 +1,6 @@
 # Crossroads • Battle Royale
 
-Choose **Play → Battle Royale** to enter a solo match against 19 bots. Each toy starts as a Medium with a Plasti-9. All equipment is temporary. Eliminated toys stay out until the next round.
+Choose **Play → Mode → Battle Royale → Play Battle Royale** to enter a solo match against 19 bots. Each toy starts as a Medium with a Plasti-9. All equipment is temporary. Eliminated toys stay out until the next round.
 
 ## Getting around
 
