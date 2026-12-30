@@ -106,7 +106,7 @@ func set_quality(q: String) -> void:
 			(l as Light3D).visible = q != "low" or (l as Light3D).light_energy > 15 * Lighting.POINT_SCALE
 	if e:
 		e.glow_enabled = q != "low"
-		e.ssao_enabled = q != "low"
+		e.ssao_enabled = hi  # tried on Medium: it cost the dev laptop its 60 fps on Crossroads
 		e.ssao_radius = 1.2
 		e.ssao_intensity = 1.6
 		# screen-space reflections: off for now (they streak on the glossy plastic toys)

@@ -139,10 +139,10 @@ func scatter() -> void:
 			node.name = "%s_%d_%d" % [id, k.x, k.y]
 			# small things, and everything past the fence, cast no shadow; small things vanish far away
 			var at := Vector2(k.x + 0.5, k.y + 0.5) * Vector2(40, 42)
-			if id in ["Sage", "Rock2", "Bogies", "Track"] or id.begins_with("Mesa") or absf(at.x) > 80 or absf(at.y) > 63:
+			if id in ["Sage", "Rock2", "Bogies", "Track", "Pole", "Bush0", "Bush1"] or id.begins_with("Mesa") or absf(at.x) > 80 or absf(at.y) > 63:
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if id in ["Sage", "Rock2"]:
-				node.visibility_range_end = 90.0
+				node.visibility_range_end = 55.0
 
 # ------------------------------------------------------------------ ground
 func noise_texture() -> ImageTexture:
@@ -803,8 +803,7 @@ func assemble(parent: Node3D, physics: Phys) -> Dictionary:
 	# the map is long: split the shadow map so that what is near stays sharp
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_split_1 = 0.26
-	sun.directional_shadow_blend_splits = true
-	sun.directional_shadow_max_distance = 78.0
+	sun.directional_shadow_max_distance = 58.0
 	var pickups := [["turbo", 5, 0.5, 3], ["turbo", -17, 0, 3], ["power", 21.5, -11.5, 13], ["power", 53, -25, 5], ["infinite", -28, 13, 6], ["infinite", 43, 20, 0.5],
 		["shield", 16, -19, 3], ["shield", -48, 12, 3], ["shield", 32, 21, 3], ["shield", -25.5, -31, 3],
 		["health", 5, -20, 2], ["health", 20, 8, 3], ["health", -28, 23, 2.5], ["health", -38, -22, 3], ["health", -48, 20, 3], ["health", 38, -8, 3], ["health", 47, 10, 3], ["health", -7.5, 30, 3], ["health", -7.5, -30, 3], ["health", 16, 36, 3], ["health", -22, -12, 3], ["health", 32, -30, 3]]
