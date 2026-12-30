@@ -1326,59 +1326,54 @@ func _b_harpoon() -> void:
 	_finalize(Vector3(0, 0.062, -0.8), Vector3(0, -0.1, 0.095), Vector3(0, -0.07, -0.28), Vector3(0, -0.11, 0))
 
 
-func _b_pike() -> void:
-	# semi-auto marksman rifle: teal polymer furniture, gunmetal receiver, long free-floated barrel with a brake,
-	# straight 12-round mag, sand-yellow accents and a thumbhole stock
+## One firework, nose up +Y: a striped paper tube, a cone cap, a guide stick and a lit fuse.
+static func firework(k: GunKit, node: Node3D, color: String, at := Vector3.ZERO, rot := Vector3.ZERO, lit := false) -> void:
+	var b := Basis(U.euler(rot.x, rot.y, rot.z))
+	var paper := Mats.plastic(color, {"rough": 0.6, "clearcoat": 0.0})
+	var white := Mats.plastic("#fff4e0", {"rough": 0.6, "clearcoat": 0.0})
+	var gold := Mats.plastic("#ffd23f", {"rough": 0.35})
+	var stick := Mats.plastic("#d9a05b", {"rough": 0.8, "clearcoat": 0.0})
+	k.add(node, paper, Geo.cylinder(0.034, 0.034, 0.17, 16), at + b * Vector3(0, 0.02, 0), rot)
+	for y in [-0.045, 0.02, 0.085]:
+		k.add(node, white, Geo.cylinder(0.0348, 0.0348, 0.018, 16), at + b * Vector3(0, y, 0), rot)
+	k.add(node, gold, Geo.cone(0.046, 0.085, 16), at + b * Vector3(0, 0.147, 0), rot)
+	k.add(node, stick, Geo.cylinder(0.006, 0.006, 0.42, 6), at + b * Vector3(0.036, -0.13, 0), rot)
+	if lit:
+		k.add(node, white, Geo.cylinder(0.003, 0.003, 0.05, 5), at + b * Vector3(-0.012, -0.085, 0), rot + Vector3(0, 0, 0.4))
+		k.add(node, Mats.glow("#ffcf5a", 5.0), Geo.icosahedron(0.013, 0), at + b * Vector3(-0.022, -0.112, 0), rot)
+
+
+func _b_fireworks() -> void:
+	# thrown by hand: a lit rocket in the right, a striped paper bag with the rest of them in the left
 	var k := GunKit.new()
-	var teal := GunKit.accent("#2a9d8f")
-	var sand := GunKit.accent("#e9c46a")
-	var gm := GunKit.mat("gunmetal")
-	var poly := GunKit.mat("polymer")
-	var steel := GunKit.mat("steel")
-	var port := GunKit.mat("port")
-	k.add(self, gm, GunKit.box(0.066, 0.075, 0.3, 0.012), Vector3(0, 0.02, -0.06))
-	k.add(self, gm, GunKit.rail(0.28), Vector3(0, 0.062, -0.08))
-	k.add(self, port, GunKit.box(0.004, 0.024, 0.07, 0.001), Vector3(0.034, 0.03, -0.05))
-	k.add(self, teal, GunKit.box(0.07, 0.07, 0.3, 0.014), Vector3(0, 0.012, -0.34))
-	for s in [-1.0, 1.0]:
-		k.add(self, GunKit.mat("dark"), GunKit.ridges(6, 0.03, 0.04, 0.006), Vector3(s * 0.036, 0.012, -0.34))
-	k.add(self, steel, GunKit.tube(0.013, 0.34), Vector3(0, 0.03, -0.62))
-	k.add(self, gm, GunKit.box(0.034, 0.034, 0.07, 0.006), Vector3(0, 0.03, -0.81))
-	for i in 3:
-		k.add(self, port, GunKit.box(0.036, 0.006, 0.01, 0.001), Vector3(0, 0.045, -0.79 - i * 0.02))
-	k.add(self, sand, GunKit.tube(0.018, 0.012), Vector3(0, 0.03, -0.85))
-	# sights on the rail (y 0.11)
-	k.add(self, gm, GunKit.box(0.03, 0.03, 0.02, 0.004), Vector3(0, 0.085, 0.05))
-	k.add(self, gm, Geo.torus(0.01, 0.003, 6, 16), Vector3(0, 0.11, 0.05))
-	k.add(self, gm, GunKit.box(0.01, 0.035, 0.012, 0.003), Vector3(0, 0.08, -0.45))
-	k.add(self, GunKit.mat("dot"), Geo.sphere(0.004, 8, 6), Vector3(0, 0.1, -0.455))
-	# grip, trigger guard, thumbhole stock with a sand butt pad
-	k.add(self, poly, GunKit.box(0.056, 0.15, 0.075, 0.016), Vector3(0, -0.1, 0.07), Vector3(-0.3, 0, 0))
-	k.add(self, gm, GunKit.box(0.012, 0.008, 0.09, 0.003), Vector3(0, -0.035, 0.0))
-	k.add(self, teal, GunKit.box(0.06, 0.06, 0.22, 0.016), Vector3(0, 0.01, 0.22))
-	k.add(self, teal, GunKit.box(0.06, 0.12, 0.05, 0.016), Vector3(0, -0.03, 0.31))
-	k.add(self, sand, GunKit.box(0.062, 0.13, 0.02, 0.008), Vector3(0, -0.03, 0.345))
-	var mag := Node3D.new()
-	mag.position = Vector3(0, -0.07, -0.13)
-	mag.rotation = Vector3(0.05, 0, 0)
-	add_child(mag)
-	parts.mag = mag
-	k.add(mag, poly, GunKit.box(0.04, 0.15, 0.07, 0.008))
-	k.add(mag, sand, GunKit.box(0.046, 0.016, 0.078, 0.005), Vector3(0, -0.075, 0))
-	rounds = Node3D.new()
-	rounds.name = "rounds"
-	mag.add_child(rounds)
-	k.round_at(rounds, Vector3(0, 0.078, 0.004), 0.0075, 0.05)
-	var ch := Node3D.new()
-	add_child(ch)
-	parts.charge = ch
-	k.add(ch, gm, GunKit.box(0.03, 0.014, 0.014, 0.004), Vector3(0.048, 0.04, 0.02))
+	var held := Node3D.new()
+	add_child(held)
+	parts.rocket = held
+	firework(k, held, "#e63946", Vector3(0, 0.05, -0.05), Vector3(-0.35, 0, -0.12), true)
+	var bag := Node3D.new()
+	bag.position = Vector3(-0.52, -0.1, -0.06)
+	add_child(bag)
+	parts.bag = bag
+	var kraft := Mats.plastic("#c98f55", {"rough": 0.9, "clearcoat": 0.0})
+	var red := Mats.plastic("#d62839", {"rough": 0.8, "clearcoat": 0.0})
+	# an open bag: four leaning walls and a floor, a red band round it and a crimped lip
+	for q in [[Vector3(0, 0, 0.075), Vector3(0.21, 0.25, 0.006), Vector3(0.06, 0, 0)], [Vector3(0, 0, -0.075), Vector3(0.21, 0.25, 0.006), Vector3(-0.06, 0, 0)],
+			[Vector3(0.105, 0, 0), Vector3(0.006, 0.25, 0.15), Vector3(0, 0, -0.06)], [Vector3(-0.105, 0, 0), Vector3(0.006, 0.25, 0.15), Vector3(0, 0, 0.06)]]:
+		k.add(bag, kraft, Geo.box(q[1].x, q[1].y, q[1].z), q[0], q[2])
+		k.add(bag, red, Geo.box(q[1].x * 1.02, 0.07, q[1].z * 1.02 if q[1].z > 0.01 else 0.009), q[0] * Vector3(1.012, 1, 1.012) + Vector3(0, -0.02, 0), q[2])
+	k.add(bag, kraft, Geo.box(0.2, 0.006, 0.145), Vector3(0, -0.122, 0))
+	for i in 7:
+		k.add(bag, kraft, Geo.box(0.02, 0.016, 0.01), Vector3(-0.09 + i * 0.03, 0.128, 0.083), Vector3(0.3, 0, 0))
+	# six rockets stand in it: with the one in hand that makes seven
+	var colors := ["#3a86ff", "#2dc653", "#ff8c1a", "#c77dff", "#ffd23f", "#e63946"]
+	for i in 6:
+		var r := Node3D.new()
+		bag.add_child(r)
+		r.name = "r%d" % i
+		firework(k, r, colors[i], Vector3(-0.062 + (i % 3) * 0.062, 0.1 + 0.02 * (i % 2), -0.032 + 0.064 * (i / 3)), Vector3(0.12 * (1 if i > 2 else -1), 0, 0.14 * (1 - i % 3)))
 	k.bake()
-	real = true
-	casing = "rifle"
-	charge_cycles = true
-	_eject_at(Vector3(0.036, 0.04, -0.05))
-	_finalize(Vector3(0, 0.03, -0.86), Vector3(0, -0.1, 0.075), Vector3(0, -0.02, -0.36), Vector3(0, -0.11, 0))
+	real = false
+	_finalize(Vector3(0, 0.05, -0.12), Vector3(0, -0.01, -0.02), Vector3(-0.52, -0.16, 0.05), Vector3(0, -0.04, 0))
 
 
 func _b_slugger() -> void:

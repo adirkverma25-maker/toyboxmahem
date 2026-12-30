@@ -61,7 +61,9 @@ const OBJ := 46
 ## Riot Shield up (protocol 141)
 const BLOCK := 47
 const FINISH := 48
-const LENGTH := 49
+## seconds of half speed left (jelly, jacks)
+const SLOW := 49
+const LENGTH := 50
 
 ## fields that blend smoothly between snapshots; everything else steps to the newer value
 const LERP := [X, Y, Z, PITCH, CROUCH, ADS, SPEED]
@@ -148,6 +150,7 @@ static func pack_actor(a: Actor, now: float) -> Array:
 	p[ASSISTS] = a.assists
 	p[OBJ] = roundi(a.obj_score)
 	p[BLOCK] = _b(a.blocking)
+	p[SLOW] = _left(a.slowed_until, now)
 	p[FINISH] = _b(ws != null and a.finished_weapon == ws.id)
 	p[RESPAWN] = NO_RESPAWN if a.respawn_at < 0 else r2(a.respawn_at - now)
 	p[REVIVE_T] = r2(a.revive_t)
@@ -225,6 +228,8 @@ static func unpack_status_into(p: Array, a: Actor, now: float) -> void:
 	a.buffs.infinite = now + float(p[INFINITE]) if p[INFINITE] > 0 else 0.0
 	if p.size() > GLITCH:
 		a.glitched_until = now + float(p[GLITCH]) if p[GLITCH] > 0 else 0.0
+	if p.size() > SLOW:
+		a.slowed_until = now + float(p[SLOW]) if p[SLOW] > 0 else 0.0
 	if p.size() > FLASH:
 		var fl := float(p[FLASH])
 		if fl > 0 and a.flashed_until <= now:

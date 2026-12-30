@@ -22,7 +22,7 @@ const WEAPON_PRICES := {
 	"ranger": 1200,
 	"harpoon": 1100,
 	"repeater": 1400,
-	"pike": 1300, "slugger": 1200, "slipstream": 1100, "throwingKnives": 1000,
+	"fireworks": 1300, "slugger": 1200, "slipstream": 1100, "throwingKnives": 1000,
 	"roaster": 1500, "mortar": 1400, "yoyo": 1100, "clockwork": 1300,
 }
 ## guns that used to be free starters (taken back once by `_load` unless a claimed playstyle gave them)
@@ -94,8 +94,10 @@ func _load() -> void:
 		if s.get("earnedTotal") is float or s.get("earnedTotal") is int:
 			earned_total = int(s.earnedTotal)
 		for id in s.get("owned", []):
-			if _known(str(id)):
-				owned[str(id)] = true
+			# 3.4: the Pike became Fireworks. Whoever bought it, or its skin, has the new one
+			id = {"pike": "fireworks", "skin:pike": "skin:fireworks"}.get(str(id), str(id))
+			if _known(id):
+				owned[id] = true
 		if s.get("started") is Dictionary:
 			started = s.started
 		if not s.get("oneStarter", false):

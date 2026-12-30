@@ -358,7 +358,7 @@ func on_fire(id: String, ads: bool, reduced: bool) -> void:
 	kick_rot[1] += cfg.kick.up * 32 * k * mot
 	kick_roll[1] += U.rand(-1, 1) * cfg.kick.roll * 30 * mot
 	flash_t = 0.045
-	flash.visible = id != "throwingKnives" and id != "yoyo"  # a thrown knife has no muzzle flash
+	flash.visible = id != "throwingKnives" and id != "fireworks" and id != "yoyo"  # a thrown knife has no muzzle flash
 	var s := U.rand(0.8, 1.25) * (1.6 if id == "crayonCannon" or id == "bubbleBlaster" or id == "sizzler" else (0.8 if id == "rapidRascal" else 1.0))
 	flash.basis = Basis(Vector3.BACK, randf() * PI).scaled_local(Vector3.ONE * s)
 	flash_mat.albedo_color = U.col(cfg.colors.glow)
@@ -540,6 +540,8 @@ func update(dt: float, c: Dictionary) -> void:
 		var tp := _throw_pose(ws, c.now, c.reducedMotion)
 		hpos += tp[0]
 		hrot += tp[1]
+	if current_id == "fireworks" and ws:
+		hrot.z += _bag_throw(ws, c.now, rf, rv, c.reducedMotion)
 	if jab_t > 0:
 		jab_t = maxf(0.0, jab_t - dt)
 		var js := sin((1.0 - jab_t / JAB_LEN) * PI)
@@ -579,6 +581,9 @@ func update(dt: float, c: Dictionary) -> void:
 	else:
 		hand_l.position = lg
 		hand_l.rotation = Vector3.ZERO
+	if current_id == "fireworks":
+		# the left hand stays on the bag, wherever it is
+		hand_l.position = lg + (parts.bag as Node3D).position - (m.rest.bag as Transform3D).origin
 	# Yo-Yo Slinger: the disc is gone while it's out
 	if parts.has("disc") and ws:
 		(parts.disc as Node3D).visible = c.now >= ws.next_fire - 0.05
@@ -621,6 +626,49 @@ func _throw_pose(ws: WeaponState, now: float, reduced: bool) -> Array:
 	(p.k0 as Node3D).visible = ws.mag >= 2 or ws.reloading
 	(p.k2 as Node3D).visible = ws.mag >= 3 or ws.reloading
 	return [dpos, drot]
+
+
+## Fireworks: the right arm winds up, throws overhand and dips into the bag for the next one. Reloading drops the
+## empty bag out of view and brings up a full one. Returns the roll of the view.
+func _bag_throw(ws: WeaponState, now: float, rf: float, rv: float, reduced: bool) -> float:
+	var t := now - ws.last_shot
+	var p := current.parts
+	var rocket: Node3D = p.rocket
+	var bag: Node3D = p.bag
+	var bag0: Vector3 = (current.rest.bag as Transform3D).origin
+	var m := 0.5 if reduced else 1.0
+	var at := Vector3.ZERO
+	var rot := Vector3.ZERO
+	var here := ws.mag > 0 or ws.reloading
+	if t >= 0.0 and t < 0.6:
+		var wind := U.smoothstep(0.0, 0.06, t) * (1 - U.smoothstep(0.06, 0.12, t))
+		var snap := U.smoothstep(0.06, 0.13, t) * (1 - U.smoothstep(0.16, 0.30, t))
+		var dip := U.smoothstep(0.24, 0.38, t) * (1 - U.smoothstep(0.42, 0.6, t))
+		at = (Vector3(0.10, 0.26, 0.22) * wind + Vector3(-0.12, 0.14, -0.42) * snap) * m + (bag0 + Vector3(0.05, 0.2, 0)) * dip
+		rot = (Vector3(1.0, 0, 0.2) * wind + Vector3(-1.2, 0, -0.2) * snap) * m
+		here = here and (t < 0.10 or t > 0.40)
+	var shown := int(ceil(ws.mag)) - 1
+	if ws.reloading and rv > 0.01:
+		# old bag out to the left, new one up from below, then the hand takes the first rocket
+		var gone := U.smoothstep(0.08, 0.26, rf)
+		var back := U.smoothstep(0.42, 0.64, rf)
+		bag.position = bag0 + (Vector3(-0.35, -0.65, 0.1) * gone if rf < 0.36 else Vector3(0.05, -0.7, 0.05) * (1 - back))
+		bag.rotation = Vector3(0, 0, 1.5 * gone if rf < 0.36 else 0.35 * (1 - back) + 0.12 * sin(back * PI))
+		var grab := U.smoothstep(0.62, 0.76, rf) * (1 - U.smoothstep(0.80, 0.98, rf))
+		at = (bag0 + Vector3(0.05, 0.2, 0)) * grab + Vector3(0.05, -0.12, 0.05) * (1 - U.smoothstep(0.6, 0.7, rf)) * rv
+		here = rf > 0.76
+		shown = maxi(shown, 0) if rf < 0.36 else 6
+	else:
+		bag.position = bag0
+		bag.rotation = Vector3.ZERO
+	rocket.visible = here
+	rocket.position = at
+	rocket.rotation = rot
+	hand_r.position = current.right_grip + at
+	hand_r.rotation = Vector3(0.25, 0, 0) + rot
+	for i in 6:
+		(bag.get_node("r%d" % i) as Node3D).visible = i < shown
+	return 0.05 * sin(clampf(t / 0.3, 0.0, 1.0) * PI) * m
 
 
 ## Hold a gadget ("gadget:<id>") instead of the weapon; "" = none.

@@ -417,6 +417,9 @@ func _autotest() -> void:
 		await AchievementIcons.run(self, shots if shots != "" else "build/achievement_icons")
 		get_tree().quit()
 		return
+	if screen == "partytest":
+		await PartyTest.run(self)
+		return
 	if screen == "showtest":
 		await ShowTest.run(self, shots)
 		return

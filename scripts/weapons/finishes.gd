@@ -16,7 +16,7 @@ const LIST := {
 	"crayonCannon": {"title": "Color Wheel", "cost": 350, "palette": "5933C4 21193D FFBD16 57FFEB FF355D", "description": "The pigment wheel advances a swatch per launch. Inspect spins all eight enamel segments together."},
 	"harpoon": {"title": "Deep Finder", "cost": 500, "palette": "056478 0A203D FF6B34 81FFB8 FFF3D3", "description": "A luminous sweep follows each launch. Three dots on the dial are decorative."},
 	"jackBlaster": {"title": "Curtain Call", "cost": 500, "palette": "95223D 31142C F7BC49 FFF2AE FEF3E0", "description": "The stage curtains shut over JACK as the action cycles. They part again when the toy is ready."},
-	"pike": {"title": "Polar Line", "cost": 350, "palette": "CCEAFF 142F59 19ADDF A3FFFF FF5623", "description": "A little cable car glides along the ice track between shots. It docks in time with the next click."},
+	"fireworks": {"title": "Grand Finale", "cost": 350, "palette": "1B2A6B 0B1030 F2C14E 9BF6FF F72585", "description": "Midnight blue rockets with gold caps. A ring of stars wheels round the one in your hand and speeds up when you throw."},
 	"plungerBow": {"title": "Sun Moth", "cost": 500, "palette": "40327F 191833 FFB32F FFE9B0 EF4F78", "description": "The wings fan out around the sun as the string draws back. They fold inward on release."},
 	"popcornPopper": {"title": "Matinee", "cost": 350, "palette": "E82542 511B39 FFEABB FFE879 FFC124", "description": "Three kernels rise one by one with the burst and bounce back into the striped carton."},
 	"ranger": {"title": "Sundial", "cost": 350, "palette": "1E998B 382033 EEB148 FFF0A1 FFF0CC", "description": "A brass hand travels around the dial as the cylinder turns. Inspect winds it through a full day."},
@@ -104,6 +104,8 @@ func mount(model: Node3D, id: String) -> void:
 		var index: int = PAINT.get(color, 2)
 		if id == "throwingKnives":
 			index = 4 if color == "8f959c" else 0
+		if id == "fireworks":
+			index = {"fff4e0": 2, "ffd23f": 2, "d9a05b": 1, "c98f55": 0, "d62839": 4, "ffcf5a": 3}.get(color, 0)
 		child.material_override = paints[index]
 	var trim := StandardMaterial3D.new()
 	trim.vertex_color_use_as_albedo = true
@@ -120,6 +122,8 @@ func mount(model: Node3D, id: String) -> void:
 			anchor = parts.mag
 		elif id == "plasti9" and piece.name != "Grip":
 			anchor = parts.charge
+		elif id == "fireworks":
+			anchor = parts.rocket
 		elif id == "throwingKnives":
 			anchor = parts["k" + str(1 - roundi(piece.position.x / 0.03))]
 		piece.owner = null

@@ -188,6 +188,7 @@ var gadget_ready_at: float:
 var last_damage_weapon := ""
 ## hit by a Glitch Jug: no abilities or gadgets until then
 var glitched_until := 0.0
+var slowed_until := 0.0  # in a Jelly Jar puddle or on Jacks
 ## set alight by the Sizzler: flames show until then
 var burning_until := 0.0
 ## flashed (Flashbang / Breach Drill): white screen / blind until then, and how long it was (for the fade)
@@ -318,8 +319,8 @@ func has_buff(k: String, now: float) -> bool:
 
 
 func speed_mult(now: float) -> float:
-	# glitched (Glitch Jug): half speed until it wears off
-	return speed_bonus * (float(Cfg.MELEE.riotShield.block.move) if blocking else 1.0) * (Cfg.PICKUPS.turboMult if has_buff("turbo", now) else 1.0) * (0.5 if glitched_until > now else 1.0)
+	# glitched (Glitch Jug), or wading through jelly or jacks: half speed until it wears off
+	return speed_bonus * (float(Cfg.MELEE.riotShield.block.move) if blocking else 1.0) * (Cfg.PICKUPS.turboMult if has_buff("turbo", now) else 1.0) * (0.5 if glitched_until > now or slowed_until > now else 1.0)
 
 
 ## Popped but still revivable: team modes only, until the respawn timer runs out.
@@ -520,6 +521,7 @@ func spawn(at: Vector3, y: float, now: float) -> void:
 	gadget_readies = [0.0, 0.0]
 	gadget_slot = 0
 	trail = []
+	slowed_until = 0
 	glitched_until = 0.0
 	flashed_until = 0.0
 	burning_until = 0.0

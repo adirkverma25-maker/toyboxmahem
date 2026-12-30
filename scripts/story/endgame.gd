@@ -25,7 +25,7 @@ static func hill(x: float, z: float, lift := 0.0) -> Vector3:
 const LIGHT := ["plasti9","rapidRascal","tumbleweed","slipstream"]
 const LINE := ["atm","repeater","popcornPopper","plasti9","jackBlaster"]
 const HEAVY := ["walloper","foamFury","slugger","clockwork","sizzler"]
-const ALL := ["atm","repeater","ranger","foamFury","rapidRascal","brickbreaker","popcornPopper","jackBlaster","clockwork","pike","tumbleweed","walloper"]
+const ALL := ["atm","repeater","ranger","foamFury","rapidRascal","brickbreaker","popcornPopper","jackBlaster","clockwork","fireworks","tumbleweed","walloper"]
 
 ## Set dressing that isn't an excursion site.
 static func dress(r) -> void:
@@ -151,7 +151,7 @@ static func rug_war() -> Array:
 			{"do":"go","at":f.call(0,0),"goal":"Into the courtyard","squads":[[0.1,4,ALL]]},
 			{"do":"fight","n":10,"up":5,"guns":ALL,"goal":"Clear the courtyard","arm":["bubbleBlaster"]},
 			{"do":"smash","goal":"Blow the inner gate","targets":[{"group":"gate_inner","at":f.call(0,-12,1.5),"name":"The inner gate"}],"n":6,"up":4,"guns":LINE}]}],
-		["op","Pass and Fail",f.call(0,-4),"You|Quality control is closed.",{"allies":["captainClick"],"brass":50,"flag":"passfail","arm":["pike"],"script":[
+		["op","Pass and Fail",f.call(0,-4),"You|Quality control is closed.",{"allies":["captainClick"],"brass":50,"flag":"passfail","arm":["fireworks"],"script":[
 			{"do":"film","shots":[sh(4.0,f.call(3.4,-2.6,1.7),f.call(0,-8,1.6),"Pass|Hello! I’m Pass.",{"cast":[["recall:blockhead",f.call(-1.2,-8),f.call(0,6)],["recall:rexRampage",f.call(1.2,-8),f.call(0,6)]]}),
 				sh(3.5,f.call(-3,-3,1.6),f.call(1.2,-8,1.8),"Fail|Fail.",{"keep":true,"fov":36}),
 				sh(4.5,f.call(0,-3.0,2.0),f.call(0,-8,1.5),"Pass|We inspect every toy that comes through here. In all our years, he’s never once said my name.",{"keep":true})]},
@@ -202,7 +202,7 @@ static func valley() -> Array:
 			{"do":"go","at":t.call(4.4,20),"goal":"Along the trench","squads":[[0.15,4,LINE],[0.6,3,HEAVY]],"r":5.0},
 			{"do":"smash","goal":"Melt the second bunker","gear":"melter","targets":[{"struct":"bunker118","at":t.call(12,18,1.5),"name":"Bunker two"}],"n":7,"up":4,"guns":ALL},
 			{"do":"talk","lines":["Recall soldier|Don’t shoot! Don’t! I’ve got my cap off!","You|…You’re glued. All down one side.","Recall soldier|If the Inspector sees it I’m scrap. We’ve all got something. We just… paint over it.","You|Go down the trench. Tell them Mabel’s got soup.","Recall soldier|They’ll take me? Like this?","You|Especially like that."]}]}],
-		["op","Silence the guns",t.call(0,-50),"",{"arm":["pike"],"gear":"bottleRocket","ability":"hide","allies":["gearboxGus"],"brass":45,"barrage":1.7,"flag":"guns","script":[
+		["op","Silence the guns",t.call(0,-50),"",{"arm":["repeater"],"gear":"bottleRocket","ability":"hide","allies":["gearboxGus"],"brass":45,"barrage":1.7,"flag":"guns","script":[
 			{"do":"go","at":t.call(-3.5,-8),"goal":"Over the top","r":5.0,"squads":[[0.1,4,ALL],[0.6,4,ALL]],"say":[[0.05,"Gus|Last one there buys the biscuits!"]]},
 			{"do":"smash","goal":"Take the last two bunkers","targets":[{"struct":"bunker86","at":t.call(-12,-14,1.5),"name":"Bunker three"},{"struct":"bunker54","at":t.call(11,-46,1.5),"name":"Bunker four"}],"n":12,"up":5,"guns":ALL},
 			{"do":"go","at":t.call(2,-66),"goal":"Rush the battery","r":6.0,"squads":[[0.2,5,HEAVY]]},
@@ -297,7 +297,7 @@ static func factory() -> Array:
 				sh(4.5,c.call(-2,12,1.7),c.call(0.6,16,1.5),"Snap|It’s the start of being somebody’s.",{"cast":[["sergeantSnap",c.call(0.6,16),c.call(0,-9)]]})]},
 			{"do":"boss","goal":"Pop the Inspector","who":[{"name":"The Inspector","char":"captainClick","gun":"clockwork","hp":1500,"at":c.call(0,-8),"ability":"dash"}],"moves":["mail","lane","quake","call"],"guns":ALL,"adds":4,"lines":[[0.66,"Inspector|Recall them! RECALL THEM ALL!"],[0.33,"Inspector|I am not a MISTAKE!"]]},
 			{"do":"film","shots":[sh(5.0,c.call(-6,4,2.4),c.call(0,-13,5),"Inspector|Then nobody leaves the line. Not me. Not anybody.",{"to":c.call(-8,8,3.5),"cast":[["recall:captainClick",c.call(0,-12),c.call(0,20)]],"do":[[2.6,"boom",c.call(-12,-14,2),4.0],[3.2,"boom",c.call(12,-14,2),4.0]]})]},
-			{"do":"smash","goal":"Drop the roof on the furnace","targets":[{"struct":"pillar2","at":c.call(-11,2,2),"name":"West pillar"},{"struct":"pillar3","at":c.call(11,2,2),"name":"East pillar"},{"struct":"pillar4","at":c.call(-12,-14,2),"name":"North-west pillar"},{"struct":"pillar5","at":c.call(12,-14,2),"name":"North-east pillar"}],"n":16,"up":6,"guns":ALL,"barrage":3.4,"arm":["pike"]},
+			{"do":"smash","goal":"Drop the roof on the furnace","targets":[{"struct":"pillar2","at":c.call(-11,2,2),"name":"West pillar"},{"struct":"pillar3","at":c.call(11,2,2),"name":"East pillar"},{"struct":"pillar4","at":c.call(-12,-14,2),"name":"North-west pillar"},{"struct":"pillar5","at":c.call(12,-14,2),"name":"North-east pillar"}],"n":16,"up":6,"guns":ALL,"barrage":3.4,"arm":["repeater"]},
 			{"do":"boss","goal":"Finish it","who":[{"name":"The Inspector","char":"captainClick","gun":"dualBlades","hp":1400,"at":c.call(0,-6),"ability":"rush"},{"name":"Number Eight","char":"mechaMax","gun":"walloper","hp":700,"at":c.call(6,-4)}],"moves":["quake","mail","lane","wreck","quake"],"guns":ALL,"adds":4,"barrage":3.0,"arm":["harpoon"],
 				"lines":[[0.7,"Inspector|You’re all going to be PERFECT!"],[0.35,"Inspector|Please. Please just get back in the box."]]},
 			{"do":"film","shots":[

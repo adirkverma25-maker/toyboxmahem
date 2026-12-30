@@ -16,7 +16,7 @@ const ZONE_LOOPS := [
 	["rug", "pink", "lowpass", 400.0, 0.03],
 	["brook", "white", "bandpass", 1500.0, 0.03],
 ]
-const RELOAD_PITCH := {"clockwork": 0.9, "mortar": 0.6, "roaster": 0.9, "pike": 0.95, "slugger": 0.8, "slipstream": 1.3, "throwingKnives": 1.4, "plasti9": 1.25, "atm": 1.05, "foamFury": 1.0, "brickbreaker": 0.8, "bubbleBlaster": 1.1, "thunderspring": 0.9, "rapidRascal": 1.15, "crayonCannon": 0.7, "starlightZapper": 1.3, "jackBlaster": 0.95, "plungerBow": 1.1, "popcornPopper": 1.2, "walloper": 0.7, "sizzler": 0.9, "tumbleweed": 0.85, "slingshot": 1.2, "ranger": 0.95, "harpoon": 0.8, "repeater": 0.95}
+const RELOAD_PITCH := {"clockwork": 0.9, "mortar": 0.6, "roaster": 0.9, "fireworks": 1.1, "slugger": 0.8, "slipstream": 1.3, "throwingKnives": 1.4, "plasti9": 1.25, "atm": 1.05, "foamFury": 1.0, "brickbreaker": 0.8, "bubbleBlaster": 1.1, "thunderspring": 0.9, "rapidRascal": 1.15, "crayonCannon": 0.7, "starlightZapper": 1.3, "jackBlaster": 0.95, "plungerBow": 1.1, "popcornPopper": 1.2, "walloper": 0.7, "sizzler": 0.9, "tumbleweed": 0.85, "slingshot": 1.2, "ranger": 0.95, "harpoon": 0.8, "repeater": 0.95}
 ## Real gunshot profiles (Synth.gun): what each blaster sounds like. Energy / string blasters keep their recipes.
 const GUN_KINDS := {
 	"flame": {"gain": 0.6, "crack": 0.0, "hiss_tau": 0.05, "body": 0.9, "body_tau": 0.1, "body_f0": 1800.0, "body_f1": 400.0, "thump": 0.3, "thump_f": 70.0, "thump_tau": 0.08, "mech": 0.0, "mech_t": 0.05, "mech_f": 600.0, "tail": 0.35, "tail_gain": 0.3, "tail_tau": 0.15, "tail_lp": 900.0, "echoes": [], "drive": 1.2},
@@ -49,7 +49,6 @@ const GUN_SOUNDS := {
 	"atm": ["rifle", {"pitch": 1.3, "crack": 1.0, "thump": 0.3, "thump_f": 140.0, "thump_tau": 0.035, "body_tau": 0.02, "tail": 0.32, "tail_gain": 0.28, "tail_tau": 0.1, "echoes": [[0.045, 0.22]], "gain": 0.78}],
 	"popcornPopper": ["rifle", {"pitch": 1.12, "thump": 0.45, "thump_f": 105.0, "body_tau": 0.028, "tail": 0.42, "mech_f": 3000.0, "gain": 0.82}],
 	"jackBlaster": ["shotgun", {"body_tau": 0.055, "thump_f": 70.0, "tail": 0.75}],
-	"pike": ["rifle", {"pitch": 0.98, "crack": 0.85, "thump": 0.9, "thump_f": 74.0, "body_tau": 0.045, "tail": 0.8}],
 	"ranger": ["pistol", {"crack": 0.55, "body_tau": 0.04, "thump": 0.95, "thump_f": 78.0, "thump_tau": 0.065, "mech": 0.12, "tail": 0.7, "tail_tau": 0.18}],
 	"repeater": ["rifle", {"crack": 0.9, "thump": 1.0, "thump_f": 66.0, "body_tau": 0.055, "mech": 0.1, "tail": 0.9, "tail_tau": 0.22}],
 	"foamFury": ["rifle", {"pitch": 0.82, "thump": 1.0, "thump_f": 62.0, "body_tau": 0.05, "tail": 0.75, "tail_gain": 0.45}],
@@ -422,6 +421,12 @@ static func _r_gunshot(w: String, far := false) -> Array:
 			o.append(_N("white", "bandpass", 1400 * p, 2.0, 0, _E(0.01, 0.35, 0.3), 3200))
 			o.append(_T("triangle", 220 * p, 520 * p, 0, 0.3, _E(0.02, 0.3, 0.2)))
 			o.append(_C(0.01, 3000, 0.25))
+		"fireworks":
+			# the fuse hissing past your ear, the arm, then the rocket catching
+			o.append(_N("white", "highpass", 5200, 0.8, 0, _E(0.01, 0.16, 0.25)))
+			o.append(_N("pink", "bandpass", 800 * p, 1.2, 0.01, _E(0.01, 0.13, 0.45), 1700))
+			o.append(_T("sine", 900 * p, 2300 * p, 0.09, 0.45, _E(0.05, 0.4, 0.14)))
+			o.append(_N("white", "bandpass", 3200, 1.0, 0.08, _E(0.02, 0.35, 0.22), 1600))
 		"throwingKnives":
 			# a flick of the wrist and the blade whistling off end over end
 			o.append(_N("white", "bandpass", 2600 * p, 1.6, 0, _E(0.004, 0.09, 0.5), 5200))
@@ -595,7 +600,7 @@ static func _r_footstep(mat: String) -> Array:
 
 
 ## Reload foley size per blaster: how big (and so how low) its metal parts ring.
-const FOLEY_SIZE := {"clockwork": 1.0, "mortar": 0.6, "roaster": 0.85, "pike": 0.95, "slugger": 0.8, "slipstream": 1.3, "plasti9": 1.25, "tumbleweed": 1.1, "ranger": 1.05, "rapidRascal": 1.15, "atm": 1.05, "foamFury": 1.0, "brickbreaker": 0.9, "popcornPopper": 1.0, "thunderspring": 0.9, "bubbleBlaster": 0.95, "jackBlaster": 0.9, "sizzler": 0.85, "walloper": 0.75, "crayonCannon": 0.8, "harpoon": 0.8, "repeater": 0.95}
+const FOLEY_SIZE := {"clockwork": 1.0, "mortar": 0.6, "roaster": 0.85, "fireworks": 1.1, "slugger": 0.8, "slipstream": 1.3, "plasti9": 1.25, "tumbleweed": 1.1, "ranger": 1.05, "rapidRascal": 1.15, "atm": 1.05, "foamFury": 1.0, "brickbreaker": 0.9, "popcornPopper": 1.0, "thunderspring": 0.9, "bubbleBlaster": 0.95, "jackBlaster": 0.9, "sizzler": 0.85, "walloper": 0.75, "crayonCannon": 0.8, "harpoon": 0.8, "repeater": 0.95}
 
 
 static func _r_reload(w: String, part: String) -> Array:
@@ -956,6 +961,23 @@ func explosion(pos: Vector3) -> void:
 		for i in 10:
 			o.append(_C(0.08 + randf() * 0.4, U.rand(3000, 7000), U.rand(0.1, 0.3), 0.01))
 		return o, 1.1, pos, "SFX", 7)
+
+
+## A firework: the pop, then a tail of crackle.
+func firework(pos: Vector3) -> void:
+	_play("firework", func():
+		var o := [_T("sine", 240, 60, 0, 0.3, _E(0.002, 0.35, 0.8)), _N("white", "bandpass", 1800, 0.8, 0, _E(0.001, 0.14, 0.8))]
+		for i in 26:
+			o.append(_C(0.12 + randf() * 0.85, U.rand(3500, 9000), U.rand(0.08, 0.26), 0.008))
+		return o, 0.9, pos, "SFX", 6)
+
+
+## One plucked note of the Music Box's tune.
+func music_box(pos: Vector3, step: int) -> void:
+	var tune := [784.0, 988.0, 1175.0, 988.0, 880.0, 1047.0, 1319.0, 1047.0, 988.0, 1175.0, 1568.0, 1175.0, 880.0, 988.0, 784.0, 0.0]
+	var f: float = tune[step % tune.size()]
+	if f > 0:
+		_play("musicbox%d" % int(f), func(): return [_T("sine", f, f, 0, 0.5, _E(0.002, 0.5, 0.4)), _T("sine", f * 4.0, f * 4.0, 0, 0.12, _E(0.001, 0.12, 0.08))], 0.5, pos, "SFX", 4)
 
 
 ## Falling whistle that follows a crayon projectile. Returns a handle with move(p) / stop().

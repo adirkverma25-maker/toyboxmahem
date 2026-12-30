@@ -153,6 +153,30 @@ func _draw() -> void:
 			_shape([Vector2(78, 12), Vector2(70, 40), Vector2(50, 22)])
 			_line([Vector2(60, 30), Vector2(34, 62)], 18)
 			_line([Vector2(34, 62), Vector2(14, 88)], 6)
+		"juiceBox":
+			draw_rect(Rect2(26, 34, 44, 54), tint)
+			_line([Vector2(58, 34), Vector2(58, 16), Vector2(76, 8)], 7)
+		"jellyJar":
+			draw_rect(Rect2(30, 14, 40, 12), tint)
+			_line([Vector2(28, 34), Vector2(72, 34), Vector2(72, 86), Vector2(28, 86)], 8, true)
+			_dot(Vector2(50, 62), 14)
+		"jacks":
+			for a in 3:
+				var d := Vector2.from_angle(a * PI / 3 + PI / 6) * 34
+				_line([Vector2(50, 50) - d, Vector2(50, 50) + d], 8)
+				_dot(Vector2(50, 50) - d, 9)
+				_dot(Vector2(50, 50) + d, 9)
+		"jackBox":
+			draw_rect(Rect2(24, 58, 52, 32), tint)
+			_line([Vector2(40, 56), Vector2(60, 50), Vector2(40, 44), Vector2(58, 38)], 5)
+			_dot(Vector2(50, 24), 13)
+		"musicBox":
+			_dot(Vector2(32, 76), 12)
+			_dot(Vector2(72, 68), 12)
+			_line([Vector2(42, 76), Vector2(42, 24), Vector2(82, 16), Vector2(82, 68)], 8)
+		"marbleBomb":
+			for c in [Vector2(34, 38), Vector2(66, 36), Vector2(50, 64), Vector2(24, 70), Vector2(78, 68)]:
+				_dot(c, 13)
 		"melter":
 			_shape([Vector2(50, 10), Vector2(74, 50), Vector2(66, 68), Vector2(34, 68), Vector2(26, 50)])
 			_line([Vector2(16, 84), Vector2(36, 78), Vector2(56, 86), Vector2(84, 78)])

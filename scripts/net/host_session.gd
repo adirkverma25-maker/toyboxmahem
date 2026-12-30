@@ -318,7 +318,7 @@ func _on_guest_msg(m: Dictionary, from: String) -> void:
 			if hi < 0 or hi >= g.actors.size():
 				return
 			var ht: Actor = g.actors[hi]
-			if ht.alive and (ht == a or (a.team >= 0 and ht.team == a.team and ht.pos.distance_to(a.pos) < 9.0)):
+			if ht.alive and (ht == a or (a.team >= 0 and ht.team == a.team and (ht.pos.distance_to(a.pos) < 9.0 or g.combat.music_near(a, ht.pos)))):
 				ht.health = minf(ht.max_health, ht.health + clampf(float(m.get("amount", 0)), 0, Cfg.GADGETS.healthInfuser.heal))
 		"ggadget":
 			var gs: Dictionary = m.s

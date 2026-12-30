@@ -113,7 +113,7 @@ const WEAPONS := {
 	"crayonCannon": {
 		"id": "crayonCannon", "name": "CRAYON CANNON", "category": "Explosive projectile launcher", "slotHint": 1,
 		"blurb": "Fires giant crayons fast and far on a shallow arc. 65 direct, up to 35 splash in 3.5 m. Paints the room.",
-		"damage": 65, "headMult": 1.0, "pellets": 1, "magSize": 4, "reserve": 20, "rpm": 75, "auto": false,
+		"damage": 65, "headMult": 1.0, "pellets": 1, "magSize": 9, "reserve": 27, "rpm": 75, "auto": false,
 		"reloadTime": 3.0, "effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
 		"adsZoom": 1.15, "adsTime": 0.22, "adsMoveMult": 0.7,
 		"projectile": {"kind": "projectile", "visual": "crayon", "speed": 70, "gravity": 5, "radius": 0.22, "life": 8},
@@ -303,19 +303,20 @@ const WEAPONS := {
 	},
 	## 2.0 Beta 16.6 (Medium): the most basic gun there is. Semi-automatic, 120 RPM (one shot every half second),
 	## 45 a hit, 12 rounds. A click a little early is kept and fires the moment the gun is ready.
-	"pike": {
-		"id": "pike", "name": "PIKE", "category": "Semi-auto rifle", "slotHint": 1,
-		"blurb": "The simplest rifle there is. One shot per click, steady at 120 RPM, 45 a hit. Twelve rounds, nothing fancy.",
-		"damage": 45, "headMult": 1.5, "pellets": 1, "magSize": 12, "reserve": 60, "rpm": 120, "auto": false,
-		"reloadTime": 2.2, "effectiveRange": 45, "falloffEnd": 90, "minDamageMult": 0.75,
-		"adsZoom": 1.5, "adsTime": 0.2, "adsMoveMult": 0.7,
-		"projectile": {"kind": "hitscan", "tracer": "heavy"},
-		"spread": {"hip": 1.6, "ads": 0.05, "move": 1.2, "air": 3.0, "bloomPerShot": 0.4, "bloomMax": 1.2, "bloomDecay": 5},
-		"recoil": {"kind": "random", "pitch": 1.8, "pitchGrowth": 0, "pitchMax": 1.8, "yaw": 0.35, "yawGrowth": 0, "yawBias": 0.05},
-		"recoveryRate": 8, "recoveryDelay": 0.1, "adsRecoilMult": 0.75,
-		"kick": {"back": 0.09, "up": 0.07, "roll": 0.02, "shake": 0.1},
-		"colors": {"main": "#2a9d8f", "accent": "#e9c46a", "glow": "#f4e3a1", "tracer": "#ffe9a8"},
-		"casing": "rifle", "botRange": [8, 45],
+	"fireworks": {
+		"id": "fireworks", "name": "FIREWORKS", "category": "Thrown explosives", "slotHint": 1,
+		"blurb": "Seven rockets in a paper bag, lit and thrown by hand. A wide 6 m burst: 92 at the heart, down to 3 at the rim. They need 3 m in the air to arm and burst by 24 m. Empty bag? Grab another.",
+		"damage": 92, "headMult": 1.0, "pellets": 1, "magSize": 7, "reserve": 28, "rpm": 75, "auto": false, "thrown": true,
+		"reloadTime": 2.2, "effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
+		"adsZoom": 1.15, "adsTime": 0.15, "adsMoveMult": 0.85,
+		"projectile": {"kind": "projectile", "visual": "firework", "speed": 27, "gravity": 7, "radius": 0.1, "life": 3.0, "minTravel": 3.0, "maxTravel": 24.0},
+		"explosion": {"radius": 6.0, "maxDamage": 92, "edgeDamage": 3, "curve": 2.0, "selfDamageMult": 0.5, "pieceDamage": 45, "stars": true},
+		"spread": {"hip": 0.8, "ads": 0.2, "move": 0.6, "air": 1.2, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 0.8, "pitchGrowth": 0, "pitchMax": 0.8, "yaw": 0.3, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 9, "recoveryDelay": 0.05, "adsRecoilMult": 0.8,
+		"kick": {"back": 0.03, "up": 0.03, "roll": 0.06, "shake": 0.05},
+		"colors": {"main": "#e63946", "accent": "#ffd23f", "glow": "#fff2b0", "tracer": "#ffb347"},
+		"botRange": [7, 20],
 	},
 	## 2.0 Beta 16 (Heavy): one big slug a shot. It drops, it's fat (easy to land up close), and like a shotgun it
 	## hits hardest close in: 120 inside 8 m, falling to 36 by 35 m. Shells go in one at a time.
@@ -471,7 +472,7 @@ const WEAPON_SCOPES := {
 	"ranger": ["iron", "dot", "ring"],
 	"repeater": ["iron", "dot", "ring", "x2", "x4"],
 	"harpoon": ["iron", "dot", "ring"],
-	"pike": ["iron", "dot", "ring", "x2", "x4"],
+	"fireworks": ["iron", "dot"],
 	"slugger": ["iron", "dot"],
 	"slipstream": ["iron", "dot", "ring"],
 	"throwingKnives": ["iron", "dot"],
@@ -486,13 +487,13 @@ const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
 	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
-	"pike": "cross", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot", "roaster": "dot", "mortar": "boom", "yoyo": "dot", "clockwork": "brick",
+	"fireworks": "boom", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot", "roaster": "dot", "mortar": "boom", "yoyo": "dot", "clockwork": "brick",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
 	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm",
-	"pike", "slugger", "slipstream", "throwingKnives", "roaster", "mortar", "yoyo", "clockwork",
+	"fireworks", "slugger", "slipstream", "throwingKnives", "roaster", "mortar", "yoyo", "clockwork",
 ]
 
 const MOVE := {
@@ -522,25 +523,27 @@ const MOVE := {
 
 ## Classes: what each kind of toy can carry, how tough and how fast it is.
 ## Light: quick and fragile, movement tricks. Medium: tougher and slower, no Dash or Spring Hook, no grenades.
+## Every class carries 10 gadgets: 8 of its own and the two in SHARED_GADGETS.
+const SHARED_GADGETS := ["juiceBox", "jellyJar"]
 const CLASSES := {
 	"light": {
 		"name": "Light", "health": 110.0, "speed": 1.1, "melee": "sword", "melees": ["sword", "knife"],
 		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives", "yoyo"],
 		"abilities": ["dash", "grapple", "rewind"],
-		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor"],
+		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor", "jacks", "juiceBox", "jellyJar"],
 	},
 	"medium": {
 		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield"],
-		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper", "brickbreaker", "mortar"],
+		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "fireworks", "starlightZapper", "brickbreaker", "mortar"],
 		"abilities": ["shield", "cloak", "vortex", "burst"],
-		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster"],
+		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster", "jackBox", "musicBox", "juiceBox", "jellyJar"],
 	},
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe", "dualBlades"],
 		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger", "roaster", "clockwork"],
 		"abilities": ["winch", "hide", "rush"],
-		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter"],
+		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter", "marbleBomb", "juiceBox", "jellyJar"],
 	},
 }
 const CLASS_ORDER := ["light", "medium", "heavy"]
@@ -550,6 +553,46 @@ const CLASS_ORDER := ["light", "medium", "heavy"]
 ## "fire" (in explosion): leaves a burning patch that hurts enemies standing in it.
 ## pieceDamage = what the blast does to walls and props (two frags take down a hard wall).
 const GADGETS := {
+	## ---- 3.4: the Party Bag. Two for everyone, one for Light, two for Medium, one for Heavy.
+	"juiceBox": {"id": "juiceBox", "gadget": true, "name": "Juice Box", "short": "Juice", "cooldown": 20.0,
+		"blurb": "Drink up: 35 health back at once and Turbo Wheels speed for 5 seconds.",
+		"juice": {"heal": 35.0, "turbo": 5.0},
+		"colors": {"main": "#ff7a1a", "accent": "#ffffff", "glow": "#ffb347", "tracer": "#ff7a1a"}},
+	"jellyJar": {"id": "jellyJar", "gadget": true, "name": "Jelly Jar", "short": "Jelly", "cooldown": 16.0,
+		"blurb": "Smashes into a sticky puddle for 9 seconds. Enemies wading through it move at half speed.",
+		"damage": 0.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "grenade", "speed": 21.0, "gravity": 18.0, "radius": 0.14, "life": 2.4},
+		"explosion": {"radius": 1.0, "maxDamage": 0.0, "selfDamageMult": 0.0, "pieceDamage": 0.0, "patch": {"kind": "jelly", "radius": 4.0, "dps": 4.0, "time": 9.0, "slow": true}},
+		"colors": {"main": "#c9184a", "accent": "#fff0f3", "glow": "#ff758f", "tracer": "#c9184a"}},
+	"jacks": {"id": "jacks", "gadget": true, "name": "Jacks", "short": "Jacks", "cooldown": 16.0,
+		"blurb": "Scatters spiky jacks over the floor for 14 seconds. Treading on them hurts and slows enemies down.",
+		"damage": 0.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "grenade", "speed": 19.0, "gravity": 18.0, "radius": 0.14, "life": 2.4},
+		"explosion": {"radius": 1.0, "maxDamage": 0.0, "selfDamageMult": 0.0, "pieceDamage": 0.0, "patch": {"kind": "jacks", "radius": 3.2, "dps": 18.0, "time": 14.0, "slow": true}},
+		"colors": {"main": "#3a86ff", "accent": "#ffd23f", "glow": "#9bc1ff", "tracer": "#3a86ff"}},
+	"jackBox": {"id": "jackBox", "gadget": true, "name": "Jack-in-the-Box", "short": "Jack", "cooldown": 14.0,
+		"blurb": "Tossed ahead, it sits and waits. When an enemy comes close it springs open: 45 damage, and everyone nearby is thrown high into the air. Two at a time.",
+		"damage": 0.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "mine", "speed": 9.0, "gravity": 18.0, "radius": 0.16, "life": 4.0},
+		"mine": {"arm": 0.8, "trigger": 2.6, "life": 60.0, "max": 2},
+		"explosion": {"radius": 3.6, "maxDamage": 45.0, "flat": true, "selfDamageMult": 0.0, "pieceDamage": 40.0, "shove": {"push": 7.0, "lift": 15.0}},
+		"colors": {"main": "#8338ec", "accent": "#ffd23f", "glow": "#ff5d8f", "tracer": "#8338ec"}},
+	"musicBox": {"id": "musicBox", "gadget": true, "name": "Music Box", "short": "Music", "cooldown": 26.0,
+		"blurb": "Set it down and it plays for 12 seconds: you and every teammate within 6 m get 8 health a second.",
+		"deploy": "music", "life": 12.0, "heal": 8.0, "range": 6.0,
+		"colors": {"main": "#9d4edd", "accent": "#ffd6a5", "glow": "#7dff6b", "tracer": "#9d4edd"}},
+	"marbleBomb": {"id": "marbleBomb", "gadget": true, "name": "Marble Bomb", "short": "Marbles", "cooldown": 20.0,
+		"blurb": "Bursts into six big glass marbles that bounce off everything, then go off one by one. Nasty in a small room.",
+		"damage": 10.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "grenade", "speed": 20.0, "gravity": 18.0, "radius": 0.14, "life": 2.4},
+		"explosion": {"radius": 2.6, "maxDamage": 30.0, "selfDamageMult": 0.4, "pieceDamage": 120.0, "cluster": {"id": "marble", "count": 6}},
+		"colors": {"main": "#1b4965", "accent": "#5fa8d3", "glow": "#bee9e8", "tracer": "#5fa8d3"}},
+	## not carried: what a Marble Bomb is full of
+	"marble": {"id": "marble", "gadget": true, "ability": true, "name": "Marble Bomb", "short": "Marble", "cooldown": 1.0, "blurb": "",
+		"damage": 12.0, "headMult": 1.0, "pellets": 1,
+		"projectile": {"kind": "projectile", "visual": "marble", "speed": 8.0, "gravity": 16.0, "radius": 0.12, "life": 1.3, "bounce": 6},
+		"explosion": {"radius": 2.6, "maxDamage": 38.0, "selfDamageMult": 0.4, "pieceDamage": 160.0},
+		"colors": {"main": "#5fa8d3", "accent": "#ffffff", "glow": "#bee9e8", "tracer": "#5fa8d3"}},
 	"smokeBomb": {"id": "smokeBomb", "gadget": true, "name": "Smoke Bomb", "short": "Smoke", "cooldown": 18.0,
 		"blurb": "Bursts into a thick cloud for 9 seconds. Nobody can see through it, bots and turrets included.",
 		"damage": 0.0, "headMult": 1.0, "pellets": 1,
