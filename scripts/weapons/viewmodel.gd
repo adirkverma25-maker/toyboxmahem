@@ -489,6 +489,7 @@ func update(dt: float, c: Dictionary) -> void:
 			tilt = [rp.x, rp.y, rp.z]
 		match current_id if not m.real else "":
 			"clockwork": tilt = [0.2, 0.35, -0.5]
+			"fireworks": tilt = [0.0, 0.0, 0.0]
 			"crayonCannon": tilt = [0.5, -0.2, 0.2]
 			"bubbleBlaster": tilt = [0.15, 0.3, -0.7]
 			"thunderspring": tilt = [0.2, 0.25, 0.5]
@@ -665,7 +666,7 @@ func _bag_throw(ws: WeaponState, now: float, rf: float, rv: float, reduced: bool
 	rocket.position = at
 	rocket.rotation = rot
 	hand_r.position = current.right_grip + at
-	hand_r.rotation = Vector3(0.25, 0, 0) + rot
+	hand_r.rotation = Vector3(0.25 + rot.x * 0.2, 0, rot.z * 0.3)
 	for i in 6:
 		(bag.get_node("r%d" % i) as Node3D).visible = i < shown
 	return 0.05 * sin(clampf(t / 0.3, 0.0, 1.0) * PI) * m

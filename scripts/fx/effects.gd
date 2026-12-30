@@ -550,11 +550,74 @@ func reassemble(pos: Vector3, colors: Array) -> void:
 	glow.emit(c0, Vector3.ZERO, Color.WHITE, 3, 0.3)
 
 
-func explosion(pos: Vector3, normal: Vector3, colors: Array, reduced: bool) -> void:
+## Filmed-looking blasts: billboards that play a sheet of 6 x 6 frames (assets/fx, computed by tools/art/fx/blast.py).
+const SHEETS := [preload("res://assets/fx/blast_0.png"), preload("res://assets/fx/blast_1.png"), preload("res://assets/fx/burst.png")]
+const FLIP := preload("res://scripts/fx/flipbook.gdshader")
+const FLIP_BURST := preload("res://scripts/fx/flipbook_burst.gdshader")
+var _flips: Array = []  # [{node, t, len, rise}]
+
+func _flip(pos: Vector3, sheet: int, size: float, secs: float, a := Color.WHITE, b := Color.WHITE) -> void:
+	var f = null
+	for x in _flips:
+		if x.t >= x.len and x.sheet == sheet:
+			f = x
+			break
+	if f == null:
+		if _flips.size() >= 36:
+			return
+		var node := MeshInstance3D.new()
+		node.mesh = QuadMesh.new()
+		var mat := ShaderMaterial.new()
+		mat.shader = FLIP_BURST if sheet == 2 else FLIP
+		mat.set_shader_parameter("sheet", SHEETS[sheet])
+		node.material_override = mat
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
+		add_child(node)
+		f = {"node": node, "mat": mat, "sheet": sheet}
+		_flips.append(f)
+	f.t = 0.0
+	f.len = secs
+	f.node.visible = true
+	f.node.position = pos
+	f.node.scale = Vector3.ONE * size
+	f.mat.set_shader_parameter("frame", 0.0)
+	f.mat.set_shader_parameter("roll", U.rand(-0.35, 0.35) if sheet < 2 else U.rand(-PI, PI) * 0.12)
+	f.mat.set_shader_parameter("flip", 1.0 if randf() < 0.5 else -1.0)
+	f.mat.set_shader_parameter("tint_a", a)
+	f.mat.set_shader_parameter("tint_b", b)
+
+
+## Fire rolling up into black smoke, `r` metres across the middle.
+func blast(pos: Vector3, r: float) -> void:
+	_flip(pos + Vector3.UP * r * 0.18, randi() % 2, r * 2.5, 1.25)
+
+
+## A shell of stars opening in the air, as wide as its blast.
+func firework(pos: Vector3, r: float, color: String, second: String) -> void:
+	_flip(pos, 2, r * 2.35, 1.45, U.col(color), U.col(second))
+
+
+func _update_flips(dt: float) -> void:
+	for f in _flips:
+		if f.t >= f.len:
+			continue
+		f.t += dt
+		if f.t >= f.len:
+			f.node.visible = false
+		else:
+			# quick at first, slower as it hangs
+			f.mat.set_shader_parameter("frame", pow(f.t / f.len, 0.82) * 35.0)
+
+
+## `real` > 0: that many metres of filmed fire and smoke instead of the coloured puffs.
+func explosion(pos: Vector3, normal: Vector3, colors: Array, reduced: bool, real := 0.0) -> void:
+	if real > 0:
+		blast(pos, real)
 	var fl: float = _floor_below.call(pos + Vector3(0, 0.3, 0))
 	for i in (30 if reduced else 70):
 		glow.emit(pos, Vector3(U.rand(-1, 1), U.rand(-0.3, 1), U.rand(-1, 1)).normalized() * U.rand(4, 13), U.col(U.pick(colors)), U.rand(0.18, 0.35), U.rand(0.4, 0.9), {"gravity": 10, "drag": 2})
-	for i in (6 if reduced else 14):
+	for i in (0 if real > 0 else 6 if reduced else 14):
 		soft.emit(pos, Vector3(U.rand(-2.5, 2.5), U.rand(0.5, 3.5), U.rand(-2.5, 2.5)), U.col(U.pick(colors)).lerp(Color.WHITE, 0.4), U.rand(1.2, 2.2), U.rand(0.7, 1.3), {"grow": 3, "drag": 2.5, "alpha": 0.75})
 	for i in 12:
 		var s := U.rand(0.08, 0.2)
@@ -613,6 +676,7 @@ func spring_trail(from: Vector3, to: Vector3, color: String) -> void:
 
 
 func update(dt: float, _cam_pos := Vector3.ZERO) -> void:
+	_update_flips(dt)
 	soft.update(dt)
 	glow.update(dt)
 	chips.update(dt)

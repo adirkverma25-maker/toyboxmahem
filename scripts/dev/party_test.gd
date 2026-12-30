@@ -27,9 +27,19 @@ static func photos(g, dir: String) -> void:
 	me.yaw = 0
 	me.pitch = 0
 	await run_for.call(1.5)
-	if only != "gadgets":
+	if only == "burst":
+		for shell in [["firework", Cfg.WEAPONS.fireworks, Vector3(0, 4.5, 2)], ["frag", Cfg.GADGETS.fragGrenade, Vector3(0, 0.1, 4)]]:
+			g.combat.explode(shell[2], Vector3.UP, {"cfg": shell[1], "color": "#ff3b4e", "shooter": me, "power": 1.0}, null)
+			for i in 5:
+				await run_for.call([0.03, 0.10, 0.12, 0.2, 0.25][i])
+				await snap.call("%s_%d" % [shell[0], i])
+			await run_for.call(2.0)
+		tree.quit()
+		return
+	if not only.begins_with("gadgets"):
 		me.set_class("medium")
 		me.give_weapon("fireworks", 0)
+		g.vm.set_weapon("fireworks", false)
 		await run_for.call(0.8)
 		var ws: WeaponState = me.weapon()
 		await snap.call("fw_idle")
@@ -38,9 +48,12 @@ static func photos(g, dir: String) -> void:
 		g.input._down[key] = true
 		await tree.process_frame
 		g.input._down.erase(key)
-		await run_for.call(0.03)
+		await run_for.call(0.02)
 		await snap.call("fw_throw")
+		await run_for.call(0.2)
+		await snap.call("fw_dip")
 		var waited: float = g.time
+		me.pitch = 0.1
 		while g.time - waited < 2.0 and g.combat._projectiles.any(func(p): return p.active and p.visual == "firework"): await tree.process_frame
 		await snap.call("fw_burst")
 		ws.mag = 3
@@ -51,8 +64,9 @@ static func photos(g, dir: String) -> void:
 		for k in 5:
 			ws.reload_t = float(ws.cfg.reloadTime) * [0.18, 0.34, 0.52, 0.72, 0.9][k]
 			await snap.call("fw_reload%d" % k)
-	if only != "fireworks":
+	if only != "fireworks" and only != "burst":
 		for gid in ["juiceBox", "jellyJar", "jacks", "jackBox", "musicBox", "marbleBomb"]:
+			if only.contains(":") and not only.contains(gid): continue  # --only=gadgets:musicBox,marbleBomb
 			g.vm.set_item("gadget:" + gid)
 			me.gadgets = [gid, ""]
 			me.gadget_slot = 0

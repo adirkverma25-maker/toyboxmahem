@@ -1351,7 +1351,7 @@ func _b_fireworks() -> void:
 	parts.rocket = held
 	firework(k, held, "#e63946", Vector3(0, 0.05, -0.05), Vector3(-0.35, 0, -0.12), true)
 	var bag := Node3D.new()
-	bag.position = Vector3(-0.52, -0.1, -0.06)
+	bag.position = Vector3(-0.60, -0.17, -0.04)
 	add_child(bag)
 	parts.bag = bag
 	var kraft := Mats.plastic("#c98f55", {"rough": 0.9, "clearcoat": 0.0})
@@ -1373,7 +1373,7 @@ func _b_fireworks() -> void:
 		firework(k, r, colors[i], Vector3(-0.062 + (i % 3) * 0.062, 0.1 + 0.02 * (i % 2), -0.032 + 0.064 * (i / 3)), Vector3(0.12 * (1 if i > 2 else -1), 0, 0.14 * (1 - i % 3)))
 	k.bake()
 	real = false
-	_finalize(Vector3(0, 0.05, -0.12), Vector3(0, -0.01, -0.02), Vector3(-0.52, -0.16, 0.05), Vector3(0, -0.04, 0))
+	_finalize(Vector3(0, 0.05, -0.12), Vector3(0, -0.01, -0.02), Vector3(-0.60, -0.25, 0.07), Vector3(0, -0.04, 0))
 
 
 func _b_slugger() -> void:

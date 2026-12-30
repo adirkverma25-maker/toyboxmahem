@@ -403,6 +403,7 @@ func _autotest() -> void:
 		RenderingServer.render_loop_enabled = false
 		await get_tree().create_timer(1.0).timeout
 		menus.hide_menus()
+		r.set_menu_blur(false)
 		await get_tree().create_timer(2.0).timeout
 		RenderingServer.render_loop_enabled = true
 		for i in 5:

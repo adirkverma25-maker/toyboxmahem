@@ -822,14 +822,16 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 		colors = ["#b388ff", "#4cc9f0", "#ffffff", "#7b2cbf"]
 	elif ex.has("flash"):
 		colors = ["#ffffff", "#fff8d6", "#ffffff", "#d0d0d0"]
-	fx.explosion(center, normal, colors, reduced_motion)
 	if ex.has("patch"):
 		colors = [p.cfg.colors.main, p.cfg.colors.glow, p.cfg.colors.accent, p.cfg.colors.main]
+	# anything that really blows up looks like it: fire and smoke, as wide as the blast
+	var fiery: bool = float(ex.get("maxDamage", 0.0)) > 0 and not ex.has("glitch") and not ex.has("shove")
+	fx.explosion(center, normal, colors, reduced_motion, float(ex.radius) * (0.42 if stars else 0.8) if fiery else 0.0)
 	if stars:
 		_star_burst(center, float(ex.radius), p.color)
 	if (gadget and not ex.has("glitch") and not ex.has("flash") and not ex.has("patch")) or stars:
 		fx.impacts.add(point, normal, ex.radius * 0.45, "#1b1b1b", 20, 0.8)  # scorch mark
-	else:
+	elif not ex.has("patch"):
 		fx.paint_splat(point, normal, p.color, 2.6)
 	# extra paint splats on nearby surfaces
 	for i in (0 if gadget or stars else 5):
@@ -907,11 +909,12 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 ## A firework going off: a ball of stars that hangs, droops and crackles out.
 func _star_burst(at: Vector3, r: float, color: String) -> void:
 	var second: String = U.pick(FIREWORKS)
-	var n := 34 if reduced_motion else 84
+	fx.firework(at, r, color, second)
+	var n := 16 if reduced_motion else 34
 	for i in n:
 		var d := Vector3(U.rand(-1, 1), U.rand(-1, 1), U.rand(-1, 1)).normalized()
 		var ring := i % 3 == 0
-		fx.glow.emit(at, d * r * (2.2 if ring else U.rand(2.6, 3.6)), U.col(second if ring else color), U.rand(0.10, 0.22), U.rand(0.55, 1.1), {"gravity": 4, "drag": 3.2})
+		fx.glow.emit(at, d * r * (2.0 if ring else U.rand(2.4, 3.4)), U.col(second if ring else color), U.rand(0.20, 0.42), U.rand(0.7, 1.4), {"gravity": 4, "drag": 3.0})
 	fx.glow.emit(at, Vector3.ZERO, Color("#fff8e0"), 3.2, 0.12)
 	fx.flash_light(at, color, 90, 0.35, r * 2.2)
 	audio.firework(at)
@@ -927,9 +930,9 @@ func _add_patch(owner: Actor, gid: String, at: Vector3, until: float, auth: Stri
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(gid)
 	if pt.kind == "jelly":
-		var goo := Mats.translucent(cfg.colors.main, 0.72)
+		var goo := Mats.translucent(cfg.colors.main, 0.90)
 		goo.roughness = 0.05
-		goo.rim_enabled = true
+		goo.clearcoat_enabled = true
 		var g := Geo.new()
 		for i in 13:
 			var a := i * 2.4
