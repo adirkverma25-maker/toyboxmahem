@@ -292,6 +292,8 @@ func set_team(color: String) -> void:
 
 
 func set_weapon(model: Node3D) -> void:
+	if model is WeaponModel and model.parts.has("bag"):
+		model.parts.bag.visible = false  # the bag of fireworks is only for your own view: here it would hang in the air
 	for c in weapon_socket.get_children():
 		c.queue_free()
 	if model:
