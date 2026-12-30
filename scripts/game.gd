@@ -400,9 +400,13 @@ func _autotest() -> void:
 		return
 	if screen == "mapthumb":
 		# photograph this map from the menu flyover for the game picker's tiles: assets/ui/maps/<id>.jpg
+		RenderingServer.render_loop_enabled = false
 		await get_tree().create_timer(1.0).timeout
 		menus.hide_menus()
 		await get_tree().create_timer(2.0).timeout
+		RenderingServer.render_loop_enabled = true
+		for i in 5:
+			await get_tree().process_frame
 		var img := get_viewport().get_texture().get_image()
 		var w := img.get_width()
 		var h := mini(img.get_height(), int(w * 9.0 / 16.0))
@@ -416,6 +420,9 @@ func _autotest() -> void:
 	if screen == "achicons":
 		await AchievementIcons.run(self, shots if shots != "" else "build/achievement_icons")
 		get_tree().quit()
+		return
+	if screen == "partyshots":
+		await PartyTest.photos(self, shots)
 		return
 	if screen == "partytest":
 		await PartyTest.run(self)
@@ -711,6 +718,8 @@ func _autotest() -> void:
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--only="):
 				only = arg.trim_prefix("--only=")
+			if arg.begins_with("--clock="):  # so many seconds into the match (Crossroads: 42 = the train is here)
+				match_seconds = float(arg.trim_prefix("--clock="))
 		for v in map.get("views", []):
 			if only != "" and only != str(vi):
 				vi += 1

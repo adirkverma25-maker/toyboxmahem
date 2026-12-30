@@ -153,3 +153,14 @@ Weapon animation pass (looks only, protocol unchanged): `ReloadStyles` (per-gun 
 - The player carries a rack of four (`data.rack`), beats hand out blasters with `arm`, and chapter 13's gauntlet goes through all of them; the test checks that no blaster, melee weapon or gadget is left out.
 - Models: `tools/art/story/war.py` -> `assets/story/war.glb` (sheet `war`).
 - Tests: `scripts/story/test_endgame.gd` plays every step; add `--live` (`--screen=story:13 --live`) to have a clumsy shooter play the fights with real damage and print times and falls. Achievements `the_recall`, `rug_war`, `scorched_valley` (10 each), `return_to_sender` (30); six 40 XP ones went to 30 so the total stays 1000.
+
+## 3.4.0 (protocol 150)
+
+- Battle Royale and its island are gone (reverted; Legacy is back in the Mode grid).
+- Map **Crossroads** (`crossroads`, `scripts/world/arena_crossroads.gd` + `crossroads_ambient.gd`; models `tools/art/crossroads/plains.py` -> `assets/crossroads/plains.glb`, reached as `MapProps.mesh("plains/<Name>")`). x -60..56, z -42..42. The farm (x < -12) is 48 x 84 m = one acre. `height(x, z)` is what toys walk on; `swell()` and the lumps in `patch()` are looks only. Ground = `plains_ground.gdshader` (vertex colour r road, g grass, b gravel, a ploughed soil; noise blends the scans, furrows, wet banks, caustics under `level`). Grass and wheat = `foliage.gdshader` (alpha cut, gusts, backlight, sinks away by `far`). Pond = `pond.gdshader` + `pond.gd` (mirror camera on High / Ultra, within 34 m).
+- The train: `engine_z(match seconds)`, one every 75 s on the x = -1 track, from the shared match clock (`ambient.clock` is set by Game). `_strike` throws and hurts (60) whoever it touches; `mind_the_train` keeps bots off the line. The siding (x = -7.5) holds four freight cars, each a `struct` that can come down.
+- `--screen=views` draws only for the photos and prints draw calls and triangles per view; `--only=<n>` takes one.
+- Medium quality now has ambient occlusion (very low, half size); toys have a soft rim light (`Mats.plastic` opt `rim`).
+- Gadgets: ten per class = eight own + `Cfg.SHARED_GADGETS`. `explosion.patch` {kind jelly / jacks, radius, dps, time, slow} leaves a patch (`Combat._add_patch`, on the `_fires` clock; slow = `Actor.slowed_until`, snapshot `SLOW`), `juice` = heal + turbo for the user, deploy `music`, `explosion.cluster` {id, count} throws smaller ones, `projectile.bounce` = number of bounces.
+- **Fireworks** replace the Pike (`Progress._load` and `Loadout._data` turn a saved Pike or its skin into Fireworks). `projectile.minTravel` / `maxTravel`: glances off anything before it has flown 3 m, bursts at 24 m. `explosion.edgeDamage` + `curve`: 92 at the heart, 3 at the rim. Hand-thrown viewmodel: `Viewmodel._bag_throw`. Skin baked by `tools/art/fireworks_skin.gd`.
+- Dev: `--screen=partytest --map=toycity` checks all of it; `--screen=partyshots --shots=<dir>` photographs it.

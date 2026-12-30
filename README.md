@@ -68,7 +68,7 @@ Choose one weapon, one ability and two gadgets in **Loadout**. Switch with **1**
 | Class | HP | Weapons | Abilities |
 |---|---|---|---|
 | Light | 110 | Plasti-9, Slipstream, Throwing Knives, Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Tumbleweed, Toy Sword, Toy Knife | Wind-Up Dash, Spring Hook, Rewind |
-| Medium | 160 | ATM, Pike, Starlight Zapper, Popcorn Popper, Jack-in-the-Blaster, Ranger, Repeater, Brickbreaker, Toy Spear, Riot Shield | Mesh Shield, Cloak, Gravity Vortex, Bounce Burst |
+| Medium | 160 | ATM, Fireworks, Starlight Zapper, Popcorn Popper, Jack-in-the-Blaster, Ranger, Repeater, Brickbreaker, Toy Spear, Riot Shield | Mesh Shield, Cloak, Gravity Vortex, Bounce Burst |
 | Heavy | 200 | Foam Fury, Slugger, Pebble Pinger, Walloper, Crayon Cannon, Sizzler, Harpooner, Toy Pickaxe | Winch Claw, Iron Hide, Wrecking Rush |
 
 Each class starts with one free gun: Plasti-9 (Light), ATM (Medium) and Foam Fury (Heavy). Everything else is bought with coins, and buying a playstyle unlocks its gun, ability and both gadgets. The **Riot Shield** (Medium melee) does 45 a bash. Hold right click to raise it: it blocks shots from the front, bounces half of each blaster hit back at whoever fired it, and you only slow down a little (85% speed).
@@ -89,6 +89,16 @@ Each class starts with one free gun: Plasti-9 (Light), ATM (Medium) and Foam Fur
 - **Launch Pad:** a springy pad that throws anyone who steps on it about 9 m up.
 - **Turret:** fires bullets at enemies it can see.
 - **Health Infuser:** heals you and teammates close by.
+- **Juice Box** (every class): 35 health and 5 seconds of extra speed.
+- **Jelly Jar** (every class): a sticky puddle that halves enemies' speed.
+- **Jacks** (Light): spiky jacks on the floor that hurt and slow whoever treads on them.
+- **Jack-in-the-Box** (Medium): springs open next to an enemy, 45 damage, and throws everyone near it into the air.
+- **Music Box** (Medium): heals you and teammates within 6 m, 8 health a second for 12 seconds.
+- **Marble Bomb** (Heavy): bursts into six bouncing marbles that go off one by one.
+
+Every class carries ten gadgets: eight of its own, plus the Juice Box and the Jelly Jar.
+
+**Fireworks** (Medium): seven rockets in a paper bag, thrown by hand. A 6 m burst, 92 damage at the heart and 3 at the rim. They need 3 m of flight to arm and go off by themselves at 24 m. Reload to grab a new bag.
 
 - **Free-for-All:** everyone for themselves. First to 30 pops wins.
 - **Team Deathmatch:** 4 v 4, first team to 50.

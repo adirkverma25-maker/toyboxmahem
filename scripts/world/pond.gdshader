@@ -7,7 +7,7 @@ uniform sampler2D mirror : source_color, filter_linear, repeat_disable;
 uniform float real = 0.;
 uniform float flow = 1.;
 uniform vec3 deep : source_color = vec3(.10, .15, .11);
-uniform vec3 sky : source_color = vec3(.86, .76, .56);
+uniform vec3 sky : source_color = vec3(.50, .37, .22);
 varying vec3 world;
 void vertex(){ world = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; }
 float h(vec2 p){ return texture(noise, p*.17 + TIME*flow*vec2(.010, .006)).r*.6 + texture(noise, p*.41 - TIME*flow*vec2(.013, -.009)).r*.4; }
