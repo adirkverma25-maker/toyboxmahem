@@ -170,6 +170,8 @@ func _init_game() -> void:
 		return 0.0 if d == INF else p.y - d)
 	ambient = map.ambient.call(arena, phys, fx, audio)
 	r.world.add_child(ambient)
+	if "weather" in ambient:
+		ambient.weather = weather
 	if "clock" in ambient and ambient.clock is Callable:
 		ambient.clock = _day_seconds
 	traversal = Traversal.new(phys, audio, fx, map.pads, map.zips)
@@ -183,6 +185,7 @@ func _init_game() -> void:
 	combat = Combat.new(phys, fx, audio, events, func(): return actors, arena.loose_bricks)
 	r.world.add_child(combat)
 	combat.destruction = destruction
+	combat.traversal = traversal
 	combat.viewer = func(): return player.actor if player else null
 	debris = Debris.new()
 	r.world.add_child(debris)
@@ -421,6 +424,9 @@ func _autotest() -> void:
 	if screen == "achicons":
 		await AchievementIcons.run(self, shots if shots != "" else "build/achievement_icons")
 		get_tree().quit()
+		return
+	if screen == "fwperf":
+		FwPerf.run(self)
 		return
 	if screen == "partyshots":
 		await PartyTest.photos(self, shots)
@@ -721,25 +727,36 @@ func _autotest() -> void:
 				only = arg.trim_prefix("--only=")
 			if arg.begins_with("--clock="):  # so many seconds into the match (Crossroads: 42 = the train is here)
 				match_seconds = float(arg.trim_prefix("--clock="))
-		for v in map.get("views", []):
-			if only != "" and only != str(vi):
+		var looks := [""]  # --looks=stormy@14,sunny@20: the same views again under each
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--looks="):
+				looks = Array(arg.trim_prefix("--looks=").split(","))
+		for look: String in looks:
+			vi = 0
+			if look != "":
+				weather.apply(look.get_slice("@", 0))
+				weather._fixed_hour = float(look.get_slice("@", 1))
+				if "wet" in ambient: ambient.wet = -1.0
+				await get_tree().create_timer(1.0).timeout
+			for v in map.get("views", []):
+				if only != "" and not str(vi) in only.split(","):
+					vi += 1
+					continue
+				var began := Time.get_ticks_msec()
+				var eye: Vector3 = v[0]
+				var dv: Vector3 = (v[1] as Vector3) - eye
+				for f in 7:
+					RenderingServer.render_loop_enabled = f > 2
+					player.actor.teleport(eye - Vector3(0, 1.5, 0))
+					player.actor.vel = Vector3.ZERO
+					player.actor.yaw = atan2(-dv.x, -dv.z)
+					player.actor.pitch = atan2(dv.y, Vector2(dv.x, dv.z).length())
+					await get_tree().process_frame
+				if shots != "":
+					_shot(shots + "/view_%s_%d%s.png" % [map.id, vi, look.replace("@", "_")])
+				print("[view] %d: %d ms, %d draw calls, %d k tris" % [vi, Time.get_ticks_msec() - began,
+					Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
 				vi += 1
-				continue
-			var began := Time.get_ticks_msec()
-			var eye: Vector3 = v[0]
-			var dv: Vector3 = (v[1] as Vector3) - eye
-			for f in 7:
-				RenderingServer.render_loop_enabled = f > 2
-				player.actor.teleport(eye - Vector3(0, 1.5, 0))
-				player.actor.vel = Vector3.ZERO
-				player.actor.yaw = atan2(-dv.x, -dv.z)
-				player.actor.pitch = atan2(dv.y, Vector2(dv.x, dv.z).length())
-				await get_tree().process_frame
-			if shots != "":
-				_shot(shots + "/view_%s_%d.png" % [map.id, vi])
-			print("[view] %d: %d ms, %d draw calls, %d k tris" % [vi, Time.get_ticks_msec() - began,
-				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
-			vi += 1
 		get_tree().quit()
 		return
 	if screen == "traversal":
@@ -1406,6 +1423,7 @@ func start_match(d: String, m := mode, seats = null, local_seat := 0) -> void:
 			dash_from[a] = from
 			audio.dash(null if a.is_player else a.pos),
 		"on_footstep": func(a: Actor):
+			_leave_print(a, false)
 			if a.is_player:
 				audio.footstep(a.ground_mat, null, 0.5 if a.crouching else 1.0)
 			elif a.pos.distance_to(r.camera.global_position) < 22:
@@ -1689,7 +1707,8 @@ func _respawn(a: Actor, initial := false, at = null) -> void:
 			a.melee_held = false
 		var ab: String = pick.get("ability", "")
 		a.abilities = [] if bot.passive else ([ab] if ab != "" else Bot.pick_bot_abilities(bot.personality, bot.cls))
-		var gl := Loadout.gadgets_ready(bot.cls)
+		# bots do not plan climbs, so they leave the climbing gadgets on the shelf
+		var gl := Loadout.gadgets_ready(bot.cls).filter(func(x): return not x in ["launchPad", "portal", "pocketZip"])
 		var gd: String = pick.get("gadget", "")
 		var first: String = "" if bot.passive or gl.is_empty() else (gd if gd != "" else U.pick(gl))
 		var rest := gl.filter(func(x): return x != first)
@@ -2374,7 +2393,22 @@ func _nudge(a: Actor, dx: float, dz: float) -> void:
 	a.sync()
 
 
+## Boots leave prints on ground that takes them (the map says where that is), slides leave a long scrape.
+var _scrape_at := {}
+func _leave_print(a: Actor, scrape: bool) -> void:
+	if not arena.has("soft_ground") or not arena.soft_ground.call(a.pos):
+		return
+	var dir := Vector3(a.vel.x, 0, a.vel.z)
+	dir = dir.normalized() if dir.length() > 0.3 else U.yaw_fwd(a.yaw)
+	var side := Vector3(-dir.z, 0, dir.x) * (0.0 if scrape else 0.15 if a.last_footstep_side else -0.15)
+	fx.prints.add(a.pos + side, dir, Vector2(0.46, 0.95) if scrape else Vector2(0.21, 0.40), scrape)
+
+
 func _update_rigs(dt: float) -> void:
+	for a in actors:
+		if a.alive and a.sliding and a.grounded and a.pos.distance_squared_to(_scrape_at.get(a, Vector3.INF)) > 0.55:
+			_scrape_at[a] = a.pos
+			_leave_print(a, true)
 	for a in actors:
 		var rig: ToyRig = a.model
 		if rig == null:
@@ -2407,6 +2441,7 @@ func _update_rigs(dt: float) -> void:
 			var d: float = me.pos.distance_to(a.pos) if me else 99.0
 			op = 0.3 if ally else (0.12 if d < 3 else 0.045)
 		rig.set_cloak(op, time)
+		rig.set_scuff(1.0 - a.health / maxf(1.0, a.max_health))
 	_update_beacons()
 	# Spring Hook cords
 	ropes.begin()

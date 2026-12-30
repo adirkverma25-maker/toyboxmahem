@@ -165,6 +165,11 @@ var rewind_ready_at := 0.0
 var trail: Array = []
 var cloaked := false
 var cloak_start := 0.0
+## invisible from a Vanish Bomb until then (not the Cloak ability: it leaves that ability's recharge alone)
+var vanish_until := 0.0
+## inside a Gravity Cube's field until then, drifting up toward float_top
+var float_until := 0.0
+var float_top := 0.0
 ## seconds left on the punch animation
 var melee_t := 0.0
 ## the sword / spear is in hand (instead of the blaster): fire swings it
@@ -319,7 +324,7 @@ func has_buff(k: String, now: float) -> bool:
 
 
 func speed_mult(now: float) -> float:
-	# glitched (Glitch Jug), or wading through jelly or jacks: half speed until it wears off
+	# glitched (Glitch Jug), or slowed: half speed until it wears off
 	return speed_bonus * (float(Cfg.MELEE.riotShield.block.move) if blocking else 1.0) * (Cfg.PICKUPS.turboMult if has_buff("turbo", now) else 1.0) * (0.5 if glitched_until > now or slowed_until > now else 1.0)
 
 
@@ -369,11 +374,23 @@ func toggle_cloak(now: float) -> bool:
 	return true
 
 
+## Vanish Bomb: invisible for `secs`, or until you attack.
+func vanish(now: float, secs: float) -> void:
+	if cloaked and vanish_until <= 0:
+		return  # already under the Cloak ability
+	cloaked = true
+	cloak_start = now
+	vanish_until = now + secs
+
+
 func end_cloak(now: float) -> void:
 	if not cloaked:
 		return
 	var active := minf(Cfg.ABILITIES.cloak.maxActive, now - cloak_start)
 	cloaked = false
+	if vanish_until > 0:
+		vanish_until = 0.0
+		return
 	cloak_ready_at = now + active + Cfg.ABILITIES.cloak.baseCooldown
 
 
@@ -513,6 +530,8 @@ func spawn(at: Vector3, y: float, now: float) -> void:
 	revive_t = 0
 	reviver = null
 	cloaked = false
+	vanish_until = 0.0
+	float_until = 0.0
 	grapple = null
 	_mantle = null
 	zip = null
@@ -561,6 +580,8 @@ func spawn(at: Vector3, y: float, now: float) -> void:
 
 func despawn() -> void:
 	cloaked = false
+	vanish_until = 0.0
+	float_until = 0.0
 	grapple = null
 	zip = null
 	launched = false
@@ -843,7 +864,10 @@ func move(intent: Intent, dt: float, now: float, ev: Dictionary = {}) -> void:
 			slide_ready_at = now + M.slideCooldown
 		_emit(ev, "on_jump", [self])
 	# --- gravity
-	if not dashing and grapple == null:
+	if float_until > now and not dashing and grapple == null:
+		# no weight: drift up, then bob near the top of the field
+		vel.y = move_toward(vel.y, clampf((float_top - 1.0 - pos.y) * 1.6, -1.5, 5.0), 34.0 * dt)
+	elif not dashing and grapple == null:
 		vel.y -= M.gravity * dt * (1.0 if launched else gravity_scale)
 	if vel.y < -40:
 		vel.y = -40
@@ -909,7 +933,7 @@ func tick(dt: float, now: float) -> void:
 		health = minf(max_health, health + Cfg.COMBAT.regenRate * dt)
 	fire_kick = maxf(0, fire_kick - dt * 6)
 	melee_t = maxf(0, melee_t - dt)
-	if cloaked and (now - cloak_start >= Cfg.ABILITIES.cloak.maxActive or reveal_at > cloak_start):
+	if cloaked and ((now >= vanish_until if vanish_until > 0 else now - cloak_start >= Cfg.ABILITIES.cloak.maxActive) or reveal_at > cloak_start):
 		end_cloak(now)
 	if recent_damage.size() and now - recent_damage[0][0] > 5:
 		recent_damage.pop_front()

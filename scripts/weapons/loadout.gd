@@ -14,6 +14,8 @@ static func _prog() -> Node:
 
 
 ## Default picks per class (free starter blasters only).
+## 3.5: gadgets that were taken out -> what whoever had them gets instead
+const SWAPPED := {"juiceBox": "stinkBomb", "jellyJar": "sonarBall", "jacks": "vanishBomb", "jackBox": "bugZapper", "musicBox": "pocketZip", "marbleBomb": "floatCube"}
 const DEFAULTS := {
 	"light": {"gun": "plasti9", "abilities": ["dash"], "gadget": "fragGrenade", "gadget2": "flashbang"},
 	"medium": {"gun": "jackBlaster", "abilities": ["shield"], "gadget": "explosiveMine", "gadget2": "healthInfuser"},
@@ -25,6 +27,7 @@ const DEFAULTS := {
 ## your class and stays your blaster; Light keeps whichever of its abilities you had.
 static func _data() -> Dictionary:
 	var raw := str(Settings.get_v("loadouts")).replace("\"pike\"", "\"fireworks\"")  # 3.4: the Pike became Fireworks
+	for k in SWAPPED: raw = raw.replace("\"%s\"" % k, "\"%s\"" % SWAPPED[k])
 	var d = JSON.parse_string(raw) if raw != "" else null
 	if d is Dictionary and d.has("light") and d.has("medium"):
 		if not d.has("heavy"):

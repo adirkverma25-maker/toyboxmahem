@@ -154,6 +154,15 @@ Weapon animation pass (looks only, protocol unchanged): `ReloadStyles` (per-gun 
 - Models: `tools/art/story/war.py` -> `assets/story/war.glb` (sheet `war`).
 - Tests: `scripts/story/test_endgame.gd` plays every step; add `--live` (`--screen=story:13 --live`) to have a clumsy shooter play the fights with real damage and print times and falls. Achievements `the_recall`, `rug_war`, `scorched_valley` (10 each), `return_to_sender` (30); six 40 XP ones went to 30 so the total stays 1000.
 
+## 3.5.0 (protocol 151)
+
+- Particles (`Effects.ParticlePool`) live on the GPU: `emit` writes one instance and `shaders/particle.gdshader` works out its whole flight from the pool's clock. Nothing loops over them in script. The instance transform is not a transform, it carries start / velocity / gravity / drag / birth / life.
+- **Do not read `hint_depth_texture` or turn on `proximity_fade` in anything that is often on screen**: it makes the renderer copy the depth of the whole frame. That, two stacked full-size billboards and two lights were what halved the frame rate for each firework. Air bursts go through `Effects.star_burst` only.
+- `--screen=fwperf` prints what a firework costs (headless = script time).
+- Gadgets after The Finals: Stink Bomb (`patch` kind gas), Sonar Ball (`sonar`), Vanish Bomb (`vanish`, `Actor.vanish_until`; leaves the Cloak ability's recharge alone), Bug Zapper (deploy `zapper`: every game removes its own copy of the projectile), Pocket Zipline (deploy `zip`: `Combat.zip_spot` / `Traversal.add_line`; not spent when it cannot be hung), Gravity Cube (`float`: `Actor.float_until`, each game floats the toys it moves). Old ones in saves are swapped by `Loadout.SWAPPED`.
+- Looks: gusts and the train's wake in `foliage.gdshader`; `rain`, puddles and the tractor's tread in `plains_ground.gdshader`; `puddle.gdshader` for the storm puddles of every other map; `shaft.gdshader` (barn), `halo.gdshader` + `lantern()` (dusk), `mirage.gdshader` (all tiers) and `shimmer.gdshader` (High / Ultra: it copies the screen); `Effects.PrintPool` boot prints where `arena.soft_ground` says so; `scuff.gdshader`, wear over a toy's paint as it loses health (`ToyRig.set_scuff`). `crossroads_ambient._daylight` drives the ones that follow the hour and the weather.
+- `--screen=views --looks=stormy@14,sunny@20 --only=3,7` photographs the same views under several skies in one run.
+
 ## 3.4.0 (protocol 150)
 
 - Battle Royale and its island are gone (reverted; Legacy is back in the Mode grid).
@@ -161,6 +170,6 @@ Weapon animation pass (looks only, protocol unchanged): `ReloadStyles` (per-gun 
 - The train: `engine_z(match seconds)`, one every 75 s on the x = -1 track, from the shared match clock (`ambient.clock` is set by Game). `_strike` throws and hurts (60) whoever it touches; `mind_the_train` keeps bots off the line. The siding (x = -7.5) holds four freight cars, each a `struct` that can come down.
 - `--screen=views` draws only for the photos and prints draw calls and triangles per view; `--only=<n>` takes one.
 - Ambient occlusion stays High / Ultra only (on Medium it cost the dev laptop its 60 fps); toys have a soft rim light (`Mats.plastic` opt `rim`).
-- Gadgets: ten per class = eight own + `Cfg.SHARED_GADGETS`. `explosion.patch` {kind jelly / jacks, radius, dps, time, slow} leaves a patch (`Combat._add_patch`, on the `_fires` clock; slow = `Actor.slowed_until`, snapshot `SLOW`), `juice` = heal + turbo for the user, deploy `music`, `explosion.cluster` {id, count} throws smaller ones, `projectile.bounce` = number of bounces.
+- Gadgets: ten per class = eight own + `Cfg.SHARED_GADGETS` (the 3.4 set was replaced in 3.5, see below).
 - **Fireworks** replace the Pike (`Progress._load` and `Loadout._data` turn a saved Pike or its skin into Fireworks). `projectile.minTravel` / `maxTravel`: glances off anything before it has flown 3 m, bursts at 24 m. `explosion.edgeDamage` + `curve`: 92 at the heart, 3 at the rim. Hand-thrown viewmodel: `Viewmodel._bag_throw`. Skin baked by `tools/art/fireworks_skin.gd`.
 - Dev: `--screen=partytest --map=toycity` checks all of it; `--screen=partyshots --shots=<dir>` photographs it.

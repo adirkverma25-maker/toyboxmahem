@@ -118,6 +118,8 @@ func find_footings() -> void:
 ## Hide whatever lost its footing (and bring it back when the match resets).
 func _check_footings() -> void:
 	for e in pads + zips:
+		if e.get("pocket", false):
+			continue
 		var on := true
 		for id in e.rests:
 			on = on and (id is not int or not destruction.is_broken(id))
@@ -141,6 +143,40 @@ static func _y_to(d: Vector3) -> Basis:
 	if c.length() < 1e-5:
 		return Basis() if d.y > 0 else Basis(Vector3.RIGHT, PI)
 	return Basis(c.normalized(), up.angle_to(d))
+
+
+## A Pocket Zipline between two feet positions. `on_wall`: the far end is hooked to a wall, with no post. Returns its
+## index; taken-down ones are used again.
+func add_line(a: Vector3, b: Vector3, on_wall: bool, color: String) -> int:
+	var ca := a + Vector3(0, CABLE_UP, 0)
+	var cb := b + Vector3(0, CABLE_UP, 0)
+	var length := ca.distance_to(cb)
+	var d := (cb - ca) / maxf(0.01, length)
+	var node := Node3D.new()
+	add_child(node)
+	var post := Mats.plastic(color, {"rough": 0.4})
+	var dark := Mats.plastic("#2b2d42", {"rough": 0.5})
+	node.add_child(Geo.cylinder(0.03, 0.03, length, 6).mesh_instance(dark, (ca + cb) / 2, _y_to(d), false))
+	for i in (1 if on_wall else 2):
+		var top: Vector3 = [ca, cb][i]
+		node.add_child(Geo.cylinder(0.06, 0.09, CABLE_UP + 0.2, 10).mesh_instance(post, top - Vector3(0, CABLE_UP / 2 - 0.1, 0)))
+		node.add_child(Geo.cylinder(0.32, 0.38, 0.08, 16).mesh_instance(dark, top - Vector3(0, CABLE_UP - 0.04, 0)))
+	for top in [ca, cb]:
+		node.add_child(Geo.sphere(0.13, 12, 8).mesh_instance(post, top))
+	var z := {"a": a, "b": b, "ca": ca, "cb": cb, "len": length, "d": d, "node": node, "on": true, "rests": [], "pocket": true}
+	for i in zips.size():
+		if zips[i].get("pocket", false) and not zips[i].on:
+			zips[i] = z
+			return i
+	zips.append(z)
+	return zips.size() - 1
+
+
+func remove_line(i: int) -> void:
+	if i < 0 or i >= zips.size() or not zips[i].get("pocket", false) or not zips[i].on:
+		return
+	zips[i].on = false
+	(zips[i].node as Node).queue_free()
 
 
 # ------------------------------------------------------------------ nav

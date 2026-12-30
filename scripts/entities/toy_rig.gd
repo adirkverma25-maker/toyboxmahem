@@ -224,6 +224,27 @@ func set_cloak(opacity: float, t: float) -> void:
 		o.visible = false
 
 
+## Wear on the paint: `worn` 0 (new) .. 1 (about to pop). Drawn over the parts only while there is something to see.
+var _scuff_mat: ShaderMaterial = null
+var _worn := 0.0
+func set_scuff(worn: float) -> void:
+	worn = 0.0 if worn < 0.12 or _cloak_applied else snappedf(worn, 0.04)
+	if worn == _worn:
+		return
+	if (_worn == 0.0) != (worn == 0.0):
+		if _scuff_mat == null:
+			_scuff_mat = ShaderMaterial.new()
+			_scuff_mat.shader = preload("res://scripts/fx/scuff.gdshader")
+			_scuff_mat.set_shader_parameter("seed", phase * 3.0)
+		for m: MeshInstance3D in _meshes(hips):
+			if m == visor or outline_meshes.has(m) or weapon_socket.is_ancestor_of(m):
+				continue
+			m.material_overlay = _scuff_mat if worn > 0 else null
+	_worn = worn
+	if _scuff_mat:
+		_scuff_mat.set_shader_parameter("worn", worn)
+
+
 ## Generic limbs shared by most humanoid toys.
 func limbs(body: Material, limb: Material, hand: Material, boot: Material, opts := {}) -> void:
 	var t: float = opts.get("thick", 1.0)

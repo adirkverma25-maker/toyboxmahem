@@ -40,9 +40,9 @@ func _run() -> void:
 		and M.guns == ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "fireworks", "starlightZapper", "brickbreaker", "mortar"]
 		and H.guns == ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger", "roaster", "clockwork"]
 		and L.abilities == ["dash", "grapple", "rewind"] and M.abilities == ["shield", "cloak", "vortex", "burst"] and H.abilities == ["winch", "hide", "rush"]
-		and L.gadgets == ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor", "jacks", "juiceBox", "jellyJar"]
-		and M.gadgets == ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster", "jackBox", "musicBox", "juiceBox", "jellyJar"]
-		and H.gadgets == ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter", "marbleBomb", "juiceBox", "jellyJar"]
+		and L.gadgets == ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor", "vanishBomb", "stinkBomb", "sonarBall"]
+		and M.gadgets == ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster", "bugZapper", "pocketZip", "stinkBomb", "sonarBall"]
+		and H.gadgets == ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter", "floatCube", "stinkBomb", "sonarBall"]
 		and L.melees == ["sword", "knife"] and M.melees == ["spear", "riotShield"] and H.melees == ["pickaxe", "dualBlades"]
 		and L.health == 110.0 and M.health == 160.0 and H.health == 200.0 and L.speed == 1.1 and M.speed == 0.9 and H.speed == 0.8, "class_tables_match_spec")
 	check(not L.abilities.has("cloak") and not M.abilities.has("dash") and not M.abilities.has("grapple") and not M.gadgets.has("fragGrenade") and not L.gadgets.has("pyroGrenade") and not H.abilities.has("dash"), "classes_keep_their_own_tools")

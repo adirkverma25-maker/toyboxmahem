@@ -11,6 +11,9 @@ uniform sampler2D stone_n : hint_normal, filter_linear_mipmap_anisotropic, repea
 uniform bool rich = true;
 uniform vec4 pond = vec4(-49., -24., 6.5, 5.); // x, z, radii
 uniform float level = -.16;
+uniform float rain = 0.;   // 0 dry, 1 soaked: puddles fill as it rises
+uniform vec3 sky : source_color = vec3(.5, .55, .62);
+uniform vec4 tractor = vec4(-37.6, -8.4, -30.4, -2.7); // the way it came: from, to
 varying vec3 world;
 
 void vertex(){
@@ -47,6 +50,16 @@ void fragment(){
 	col = mix(col, vec3(.50, .255, .110) * (.50 + sl*1.25), road);
 	col *= 1. - .30*rut;
 	rough = mix(rough, .78, road);
+	// the tractor's tread, pressed in from the road to where it stands
+	vec2 ta = tractor.xy, tb = tractor.zw - ta, tp = p - ta;
+	float along = clamp(dot(tp, tb)/dot(tb, tb), 0., 1.);
+	float side = dot(tp - tb*along, normalize(vec2(-tb.y, tb.x)));
+	float tyre = 0.;
+	if (abs(side) < 1.3 && along > 0. && along < 1.) {
+		float across = (abs(side) - .82) / .19;
+		tyre = smoothstep(1., .75, abs(across)) * (.35 + .65*smoothstep(-.2, .5, sin(along*length(tb)*20. + abs(across)*3.2)));
+		col *= 1. - .48*tyre;
+	}
 	// furrows run east to west, one every 0.9 m
 	float f = sin(p.y * 6.98 + (n3-.5)*.9);
 	col = mix(col, mix(vec3(.17, .070, .030), vec3(.36, .165, .072), f*.5+.5) * (.55 + sl*1.1), soil);
@@ -67,6 +80,30 @@ void fragment(){
 	float under = smoothstep(level, level - .12, world.y) * step(r, 1.2);
 	col = mix(col, col*vec3(.62, .86, .78), under);
 	if (under > 0. && rich) col += vec3(.62, .60, .40) * web(p*3., TIME) * under * .55;
+	if (rain > .01) {
+		// soaked earth goes dark; water stands in the ruts, the furrows and the low spots
+		float low = n2*.62 + n1*.38 - .10*rut - .06*soil*(1.-(f*.5+.5)) + .03*gravel + .05*green;
+		float pool = smoothstep(.0, .035, mix(.30, .445, rain) - low) * smoothstep(.985, .998, normalize(cross(dFdy(world), dFdx(world))).y) * step(1.35, r);
+		col *= mix(1., .55, rain);
+		rough = mix(rough, .52, rain);
+		if (pool > .01) {
+			vec2 rip = vec2(0.);
+			if (rich) {
+				for (int k = 0; k < 2; k++) {
+					vec2 g2 = p*(1.7 + float(k)*.9) + float(k)*7.3, id = floor(g2), c = fract(g2) - .5;
+					float h1 = fract(sin(dot(id, vec2(127.1, 311.7)))*43758.5), tt = fract(TIME*.9 + h1);
+					float dd = length(c - (vec2(h1, fract(h1*17.3)) - .5)*.4);
+					rip += normalize(c + .001) * sin((dd - tt*.5)*44.) * exp(-abs(dd - tt*.5)*16.) * (1.-tt) * .16;
+				}
+			}
+			vec3 up = normalize(vec3(rip.x, 1., rip.y)), eye = normalize(world - CAMERA_POSITION_WORLD);
+			float fres = .05 + .95*pow(1. - max(dot(-eye, up), 0.), 4.);
+			col = mix(col, col*.35, pool);
+			rough = mix(rough, .06, pool);
+			n = mix(n, vec3(.5 + rip.x*.5, .5 + rip.y*.5, 1.), pool);
+			EMISSION = sky * fres * pool * .85;
+		}
+	}
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	SPECULAR = .25;

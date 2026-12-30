@@ -12,6 +12,10 @@ const LENGTH := 65.5  # nose to tail, from the engine's middle
 const HIT := 60.0
 
 var clock := Callable()  # seconds of play, set by the game
+var weather: Weather  # set by the game
+var wet := -1.0
+var kicked: MultiMesh
+var _look := 0.0
 var ambience_on := false
 var reduced := false
 var audio
@@ -92,6 +96,7 @@ func _init(a: Dictionary, p: Phys, aud) -> void:
 		weeds.append(w)
 	smoke = _puffs(26, Color(0.86, 0.80, 0.72, 0.42))
 	dust = _puffs(14, Color(0.93, 0.76, 0.50, 0.10))
+	kicked = _puffs(26, Color(0.80, 0.56, 0.32, 0.34))
 	set_reduced_motion(Settings.get_v("reducedMotion"))
 	_place()
 
@@ -113,8 +118,6 @@ func _puffs(count: int, color: Color) -> MultiMesh:
 	m.roughness = 1.0
 	m.backlight_enabled = true
 	m.backlight = Color(0.5, 0.4, 0.3)
-	m.proximity_fade_enabled = true
-	m.proximity_fade_distance = 0.8
 	var quad := QuadMesh.new()
 	quad.material = m
 	var mm := MultiMesh.new()
@@ -163,6 +166,7 @@ func update(dt: float, actors := [], hurt := Callable(), listener := Vector3.ZER
 	if running:
 		_strike(actors, hurt)
 	_drift(dt)
+	_daylight(dt)
 	if not ambience_on or audio == null: return
 	var engine := Vector3(-1, 2, head)
 	if warn:
@@ -215,6 +219,17 @@ func _drift(_dt: float) -> void:
 		var s := 0.8 + age * 4.6
 		smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * s), Vector3(-1.0 + sin(i * 2.4) * age * 1.6 + age * 2.2, 5.0 + age * 4.2, from)))
 		smoke.set_instance_color(i, Color(1, 1, 1, (1.0 - age) * smoothstep(0.0, 0.08, age)))
+	for i in kicked.instance_count:
+		# thrown up by the wheels, left hanging as the train goes on
+		var age := fposmod(t * 0.55 + i / float(kicked.instance_count), 1.0)
+		if not running or wet > 0.5:
+			kicked.set_instance_color(i, Color(1, 1, 1, 0))
+			continue
+		var from: float = head + fposmod(i * 0.618, 1.0) * LENGTH * 0.6 + LENGTH * 0.45 + age / 0.55 * SPEED
+		var side := 1.0 if i % 2 else -1.0
+		var s := 1.3 + age * 3.4
+		kicked.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(s * 1.3, s, 1)), Vector3(-1.0 + side * (1.9 + age * 2.4), 0.5 + age * 1.5, from)))
+		kicked.set_instance_color(i, Color(1, 1, 1, (1.0 - age) * smoothstep(0.0, 0.12, age)))
 	for i in dust.instance_count:
 		# haze lies out past the fences and over the creek, never at head height where people fight
 		var x := fposmod(i * 41.7 + t * 0.7, 190.0) - 95.0
@@ -230,6 +245,37 @@ func _drift(_dt: float) -> void:
 		w.visible = absf(x + 4) > 7.5 and (i < 4 or x > 1)
 		w.position = Vector3(x, Maps.Crossroads.height(x, z) + 0.38 + hop, z)
 		w.basis = Basis(Vector3(0, 0.2, -1).normalized(), t * speed / 0.42 + i)
+
+## What the hour and the weather do to the place: lamps at dusk, beams in the barn, heat at noon, water in a storm.
+func _daylight(dt: float) -> void:
+	var stormy: bool = weather != null and weather.kind == "stormy"
+	wet = move_toward(wet, 1.0 if stormy else 0.0, dt * 0.07) if wet >= 0 else (1.0 if stormy else 0.0)  # a match that starts in a storm starts wet
+	for m in arena.foliage: m.set_shader_parameter("train", head if running else 1000.0)
+	_look -= dt
+	if _look > 0: return
+	_look = 0.2
+	var hour: float = weather.hour if weather else 12.0
+	var clear: float = 1.0 if weather == null or weather.kind in ["sunny", "fall"] else 0.0
+	var day := smoothstep(5.0, 7.0, hour) * (1.0 - smoothstep(17.0, 19.4, hour))
+	if weather and weather.power_cut: day = 1.0  # the lamps go out with everything else
+	var dusk := maxf(1.0 - day, 0.45 if stormy else 0.0)
+	arena.lantern.emission_energy_multiplier = lerpf(0.5, 5.0, dusk)
+	arena.halo.set_shader_parameter("glow", dusk)
+	for q in arena.warm_lights: (q[0] as Light3D).light_energy = float(q[1]) * lerpf(1.0, 3.2, dusk)
+	for l in arena.dusk_lights: (l as Light3D).visible = dusk > 0.3
+	var sun: Light3D = arena.sun
+	var beams: MeshInstance3D = arena.shafts
+	var beam := clear * smoothstep(6.0, 8.0, hour) * (1.0 - smoothstep(16.5, 18.5, hour))
+	beams.transparency = 0.0 if beam > 0.02 else 1.0
+	(beams.material_override as ShaderMaterial).set_shader_parameter("strength", beam)
+	(beams.material_override as ShaderMaterial).set_shader_parameter("dir", -sun.global_basis.z)
+	var hot := (1.0 if weather == null or weather.kind == "sunny" else 0.0) * smoothstep(9.5, 11.5, hour) * (1.0 - smoothstep(14.5, 16.5, hour)) * (0.3 if reduced else 1.0)
+	for n in arena.heat:
+		n.visible = hot > 0.02
+		(n.material_override as ShaderMaterial).set_shader_parameter("heat", hot)
+	arena.ground.set_shader_parameter("rain", wet)
+	if weather: arena.ground.set_shader_parameter("sky", weather.sky_glow)
+	for m in arena.foliage: m.set_shader_parameter("rain", wet)
 
 func block_drop(_nav = null, _count := 8, _spots = null) -> Array: return []
 func clear_blocks() -> void: hit_at.clear()

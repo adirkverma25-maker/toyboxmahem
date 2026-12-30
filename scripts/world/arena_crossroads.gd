@@ -29,6 +29,9 @@ const VIEWS := [
 	[Vector3(12, 11.9, -10), Vector3(-30, 1, 14)],
 	[Vector3(27, 2.2, 4), Vector3(8, 4.6, 14)],
 	[Vector3(-34, 1.7, -4), Vector3(-26, 1.5, -30)],
+	[Vector3(-31.5, 1.7, 25.5), Vector3(-22, 1.0, 16)],
+	[Vector3(-3.6, 1.7, 36), Vector3(-1.0, 0.4, -10)],
+	[Vector3(-28.0, 4.2, 2.5), Vector3(-37, 0, -8)],
 ]
 const PADS := [
 	{"pos": Vector3(33, 0, -21.5), "to": Vector3(20.5, 10.2, -12)},
@@ -98,6 +101,7 @@ var root: Node3D
 var phys: Phys
 var b: Builder
 var lights := []
+var warm := []  # lamps that burn all day and are turned up at dusk
 var draws := {}
 var rng := RandomNumberGenerator.new()
 var out := {}
@@ -208,6 +212,7 @@ func terrain() -> void:
 	mat.set_shader_parameter("rich", Real._hq())
 	mat.set_shader_parameter("pond", POND)
 	mat.set_shader_parameter("level", WATER)
+	out.ground = mat
 	for i in 3:
 		patch(X0 - 2 + i * 40.0, X0 - 2 + (i + 1) * 40.0, -Z1 - 2, Z1 + 2, 1.0, mat)
 	patch(-172, 172, -172, 172, 8.0, mat, true)
@@ -432,7 +437,7 @@ func station() -> void:
 	for s in [-1, 1]:
 		b.slab([4.88 + s * 2.35, 4.02, -21], [4.88, 4.72, -21], 27.0, 0.12, tiles, "wood")
 	b.box([4.72, 4.64, -34.6], [5.04, 4.80, -7.4], oak, "")
-	for z in [-24.0, -18.0]: ArenaBedroom.omni(root, "#ffb45e", 4, 8, 1.3, Vector3(4.9, 3.5, z))
+	for z in [-24.0, -18.0]: warm.append(ArenaBedroom.omni(root, "#ffb45e", 4, 8, 1.3, Vector3(4.9, 3.5, z)))
 	for z in [-30.0, -12.0]: bench(5.9, z)
 	bench(5.9, -21.0)
 	place("Clock", 3.6, -7.0, PI / 2, 1.0, 0.5)
@@ -589,7 +594,7 @@ func barn() -> void:
 		for s in [-1, 1]:
 			b.box([-28 + s * 2.95 - 1.05, 0.05, z - 0.06], [-28 + s * 2.95 + 1.05, 3.4, z + 0.06], cream, "")
 			for q in [-1, 1]: b.obox([-28 + s * 2.95, 1.72, z + signf(z - 19) * 0.06], [0.15, 3.7, 0.06], Basis(Vector3.BACK, q * 0.52), red, "")
-	ArenaBedroom.omni(root, "#ffb45e", 6, 13, 1.3, Vector3(-28, 3.9, 21))
+	warm.append(ArenaBedroom.omni(root, "#ffb45e", 6, 13, 1.3, Vector3(-28, 3.9, 21)))
 	# stalls
 	for x in [-24.4, -21.6]: pass
 	for z in [18.4, 24.8]:
@@ -653,6 +658,120 @@ func farm() -> void:
 		bale(q[0], q[1], q[2], q[3] if q.size() > 3 else INF)
 	fences()
 var pumpkin_mat := Mats.std("#dd7420", 0.5)
+
+## An oil lantern on a bracket: glows a little by day, properly at dusk (crossroads_ambient.gd turns it up).
+var lantern_glass := Mats.glow("#ffb45e", 1.0)
+var halo := ShaderMaterial.new()
+func lantern(at: Vector3, struct := "") -> void:
+	var n := Node3D.new()
+	n.position = at
+	var frame := Geo.new()
+	for q in [[Geo.cylinder(0.10, 0.12, 0.04, 10), Vector3(0, -0.17, 0)], [Geo.cone(0.13, 0.10, 10), Vector3(0, 0.17, 0)], [Geo.torus(0.06, 0.010, 5, 12), Vector3(0, 0.27, 0)]] + range(4).map(func(k): return [Geo.cylinder(0.008, 0.008, 0.28, 5), Vector3(cos(k * PI / 2) * 0.09, 0, sin(k * PI / 2) * 0.09)]):
+		frame = merge(frame, q[0], q[1])
+	n.add_child(frame.mesh_instance(iron, Vector3.ZERO, Basis(), false))
+	n.add_child(Geo.cylinder(0.065, 0.075, 0.24, 10).mesh_instance(lantern_glass, Vector3.ZERO, Basis(), false))
+	var card := MeshInstance3D.new()
+	card.mesh = QuadMesh.new()
+	card.material_override = halo
+	card.scale = Vector3.ONE * 2.6
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(card)
+	for c in n.get_children(): (c as GeometryInstance3D).visibility_range_end = 70.0
+	root.add_child(n)
+	if struct != "": b.attach(n, struct)
+
+func lanterns() -> void:
+	halo.shader = preload("res://scripts/world/halo.gdshader")
+	for z in [-33.0, -27.0, -21.0, -15.0, -9.0]: lantern(Vector3(4.60, 3.0, z))
+	b.begin("barn", 2.0)
+	for q in [[-31.0, 28.35], [-25.0, 28.35], [-31.0, 9.65], [-25.0, 9.65], [-19.75, 19.4], [-28.0, 19.0]]: lantern(Vector3(q[0], 3.75, q[1]), "barn")
+	b.end()
+	b.begin("farmhouse", 2.0)
+	for x in [-29.8, -21.2]: lantern(Vector3(x, 2.25, -25.6), "farmhouse")
+	b.end()
+	# the lights that go with them: the porch and crossing ones are only on after dark
+	for q in [[Vector3(-25.5, 2.4, -25.0), 9.0], [Vector3(-28.0, 3.4, 29.4), 10.0], [Vector3(3.2, 2.8, 4.4), 10.0]]:
+		var l := ArenaBedroom.omni(root, "#ffb45e", 16, q[1], 1.3, q[0])
+		l.visible = false
+		out.dusk_lights.append(l)
+	lantern(Vector3(2.0, 1.75, 3.35))
+	out.lantern = lantern_glass
+	out.halo = halo
+	out.warm_lights = warm.map(func(l): return [l, l.light_energy])
+
+## Sunlight standing in the dust of the barn: one shaft for each opening on the sunny sides, from the opening to the
+## floor along the light. The shader turns them with the sun.
+func shafts() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var holes := []
+	for run in [[10.4, 20.0], [23.0, 27.6]]:  # windows of the east wall, as ArenaToyCity._wall lays them out
+		var p0: float = run[0] + (ArenaToyCity.CORNER if run[0] < 11 else 0.0)
+		var p1: float = run[1] - (ArenaToyCity.CORNER if run[1] > 27 else 0.0)
+		var n := maxi(1, roundi((p1 - p0) / ArenaToyCity.PANEL))
+		var step := (p1 - p0) / n
+		for i in n:
+			var mid: float = p0 + (i + 0.5) * step
+			holes.append([Vector3(-20.4, 0.9, mid), Vector3(0, 0, 0.5), 1.3])
+	holes.append([Vector3(-20.4, 0.03, 21.5), Vector3(0, 0, 1.5), 3.17])
+	holes.append([Vector3(-28.0, 0.03, 27.6), Vector3(1.8, 0, 0), 3.37])
+	for h in holes:
+		var ring: Array = [h[0] - h[1], h[0] + h[1], h[0] + h[1] + Vector3(0, h[2], 0), h[0] - h[1] + Vector3(0, h[2], 0)]
+		for k in 4:
+			var a: Vector3 = ring[k]
+			var c: Vector3 = ring[(k + 1) % 4]
+			for v in [[a, 0], [c, 0], [c, 1], [a, 0], [c, 1], [a, 1]]:
+				st.set_uv(Vector2(0.0 if v[0] == a else 1.0, v[1]))
+				st.add_vertex(v[0])
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/world/shaft.gdshader")
+	mat.set_shader_parameter("noise", noise_texture())
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-37, 0, 9), Vector3(18, 6, 20))
+	node.visibility_range_end = 60.0
+	root.add_child(node)
+	b.begin("barn", 5.0)
+	b.attach(node, "barn")
+	b.end()
+	out.shafts = node
+
+## Hot air over the rails. Every quality gets the mirage (a strip of sky lying on the track in the distance);
+## High and Ultra also bend what is behind it, which needs a copy of the whole picture.
+func heat() -> void:
+	out.heat = []
+	var strip := ShaderMaterial.new()
+	strip.shader = preload("res://scripts/world/mirage.gdshader")
+	for x in [SIDING, LINE]:
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(3.4, 220)
+		var n := MeshInstance3D.new()
+		n.mesh = plane
+		n.position = Vector3(x, 0.36, 0)
+		n.material_override = strip
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(n)
+		out.heat.append(n)
+	if not str(Settings.get_v("quality")) in ["high", "ultra"]: return
+	var air := ShaderMaterial.new()
+	air.shader = preload("res://scripts/world/shimmer.gdshader")
+	for x in [SIDING - 1.5, LINE + 1.5]:
+		var q := QuadMesh.new()
+		q.size = Vector2(84, 1.7)
+		var n := MeshInstance3D.new()
+		n.mesh = q
+		n.position = Vector3(x, 0.95, 0)
+		n.rotation.y = PI / 2
+		n.material_override = air
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(n)
+		out.heat.append(n)
+
+## Where boots leave a print: the open ground, not the rails, the creek stones or anything built.
+static func soft_ground(at: Vector3) -> bool:
+	return absf(at.y - height(at.x, at.z)) < 0.09 and ground_mix(at.x, at.z).b < 0.35
 
 func round_bale(x: float, z: float, yaw: float) -> void:
 	place("RoundBale", x, z, yaw)
@@ -796,6 +915,11 @@ func assemble(parent: Node3D, physics: Phys) -> Dictionary:
 	farm()
 	plains()
 	grass()
+	out.dusk_lights = []
+	lanterns()
+	shafts()
+	heat()
+	out.soft_ground = soft_ground
 	scatter()
 	batch.build(root)
 	var direction := Vector3(-0.62, -0.60, -0.38).normalized()

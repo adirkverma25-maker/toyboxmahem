@@ -16,34 +16,20 @@ const MAT_COLORS := {
 
 ## Soft camera-facing particles.
 class ParticlePool:
+	## Written once when it is born; the shader works out where it is from then on (shaders/particle.gdshader), so a
+	## burst costs the CPU nothing after the frame it goes off in. The 12 floats of the instance's transform carry:
+	## start + size, velocity + growth, gravity + drag + birth + life.
 	var n: int
 	var mm := MultiMesh.new()
 	var node := MultiMeshInstance3D.new()
-	var buf := PackedFloat32Array()
-	var pos := PackedVector3Array()
-	var vel := PackedVector3Array()
-	var col := PackedColorArray()
-	var size := PackedFloat32Array()
-	var life := PackedFloat32Array()
-	var mx := PackedFloat32Array()
-	var grow := PackedFloat32Array()
-	var grav := PackedFloat32Array()
-	var drag := PackedFloat32Array()
-	var a0 := PackedFloat32Array()
+	var mat := ShaderMaterial.new()
 	var next := 0
-	var alive := 0
-	var dirty := false
+	var clock := 0.0
+	var _until := 0.0  # when the last one alive dies
 
 	func _init(count: int, additive: bool) -> void:
 		n = count
-		for a in [pos, vel]:
-			a.resize(n)
-		col.resize(n)
-		for a in [size, life, mx, grow, grav, drag, a0]:
-			a.resize(n)
-		buf.resize(n * 16)
 		var q := QuadMesh.new()
-		var mat := ShaderMaterial.new()
 		mat.shader = load("res://shaders/particle_add.gdshader" if additive else "res://shaders/particle.gdshader")
 		mat.set_shader_parameter("uMap", Tex.soft_dot())
 		mat.render_priority = 3 if additive else 2
@@ -53,7 +39,6 @@ class ParticlePool:
 		mm.mesh = q
 		mm.instance_count = n
 		mm.visible_instance_count = 0
-		mm.buffer = buf
 		node.multimesh = mm
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
@@ -63,76 +48,79 @@ class ParticlePool:
 		next = (next + 1) % n
 		if i >= mm.visible_instance_count:
 			mm.visible_instance_count = i + 1
-		if life[i] <= 0:
-			alive += 1
-		pos[i] = p
-		vel[i] = v
-		col[i] = color
-		size[i] = sz
-		life[i] = lf
-		mx[i] = lf
-		grow[i] = opts.get("grow", 0.0)
-		grav[i] = opts.get("gravity", 0.0)
-		drag[i] = opts.get("drag", 0.0)
-		a0[i] = opts.get("alpha", 1.0)
-		dirty = true
+		_until = maxf(_until, clock + lf)
+		var o := Vector3(opts.get("gravity", 0.0), opts.get("drag", 0.0), clock)
+		# the rows of the matrix are the three groups above
+		mm.set_instance_transform(i, Transform3D(Vector3(p.x, v.x, o.x), Vector3(p.y, v.y, o.y), Vector3(p.z, v.z, o.z), Vector3(sz, opts.get("grow", 0.0), lf)))
+		color.a = opts.get("alpha", 1.0)
+		mm.set_instance_color(i, color)
 
 	func update(dt: float) -> void:
-		if alive <= 0 and not dirty:
+		if mm.visible_instance_count == 0:
 			return
-		var count := 0
-		var top := 0
-		for i in n:
-			if life[i] <= 0:
-				continue
-			life[i] -= dt
-			var o := i * 16
-			if life[i] <= 0:
-				buf[o] = 0
-				buf[o + 5] = 0
-				buf[o + 10] = 0
-				continue
-			count += 1
-			top = i + 1
-			var k := maxf(0, life[i] / mx[i])
-			var d := maxf(0, 1 - drag[i] * dt)
-			var v := vel[i]
-			v.x *= d
-			v.y = v.y * d - grav[i] * dt
-			v.z *= d
-			vel[i] = v
-			var p := pos[i] + v * dt
-			pos[i] = p
-			size[i] += grow[i] * dt
-			var s := size[i]
-			var c := col[i]
-			buf[o] = s
-			buf[o + 1] = 0
-			buf[o + 2] = 0
-			buf[o + 3] = p.x
-			buf[o + 4] = 0
-			buf[o + 5] = s
-			buf[o + 6] = 0
-			buf[o + 7] = p.y
-			buf[o + 8] = 0
-			buf[o + 9] = 0
-			buf[o + 10] = s
-			buf[o + 11] = p.z
-			buf[o + 12] = c.r
-			buf[o + 13] = c.g
-			buf[o + 14] = c.b
-			buf[o + 15] = a0[i] * (k / 0.6 if k < 0.6 else 1.0)
-		alive = count
-		mm.visible_instance_count = top
-		mm.buffer = buf
-		dirty = false
+		clock += dt
+		if clock >= _until:
+			clear()
+			return
+		mat.set_shader_parameter("clock", clock)
 
 	func clear() -> void:
-		life.fill(0)
-		buf.fill(0)
-		mm.buffer = buf
 		mm.visible_instance_count = 0
-		alive = 0
+		next = 0
+		clock = 0.0
+		_until = 0.0
+		mat.set_shader_parameter("clock", 0.0)
+
+
+## Prints pressed into soft ground. Written once each; the shader fades them out by the pool's clock.
+class PrintPool:
+	const COUNT := 420
+	const LIFE := 75.0
+	var mm := MultiMesh.new()
+	var node := MultiMeshInstance3D.new()
+	var mat := ShaderMaterial.new()
+	var next := 0
+	var clock := 0.0
+
+	func _init() -> void:
+		mat.shader = preload("res://scripts/fx/print.gdshader")
+		mat.set_shader_parameter("life", LIFE)
+		mat.set_shader_parameter("sheet", Tex.make("prints", 256, 256, func(ci: CanvasItem):
+			# left: a boot sole, toe up. Right: a scrape
+			for y in 5: ci.draw_rect(Rect2(34 + absf(y - 2) * 4, 30 + y * 22, 60 - absf(y - 2) * 8, 15), Color.WHITE)
+			ci.draw_circle(Vector2(64, 30), 24, Color.WHITE)
+			for y in 3: ci.draw_rect(Rect2(40, 168 + y * 22, 48, 15), Color.WHITE)
+			for i in 9: ci.draw_line(Vector2(146 + i * 11, 8 + (i * 37) % 30), Vector2(144 + i * 11.4, 250 - (i * 53) % 40), Color(1, 1, 1, 0.45 + 0.5 * ((i * 7) % 3) / 2.0), 7)
+		, {"placeholder": Color(1, 1, 1, 0)}))
+		mat.render_priority = -1
+		var q := PlaneMesh.new()
+		q.size = Vector2.ONE
+		q.material = mat
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = q
+		mm.instance_count = COUNT
+		mm.visible_instance_count = 0
+		node.multimesh = mm
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
+
+	func add(at: Vector3, dir: Vector3, size: Vector2, scrape: bool) -> void:
+		var i := next
+		next = (next + 1) % COUNT
+		mm.visible_instance_count = maxi(mm.visible_instance_count, i + 1)
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3(-dir.z, 0, dir.x) * size.x, Vector3.UP, -dir * size.y), at + Vector3(0, 0.03, 0)))
+		mm.set_instance_color(i, Color(clock, 1.0 if scrape else 0.0, 0, 1))
+
+	func update(dt: float) -> void:
+		if mm.visible_instance_count > 0:
+			clock += dt
+			mat.set_shader_parameter("clock", clock)
+
+	func clear() -> void:
+		mm.visible_instance_count = 0
+		next = 0
+		clock = 0.0
 
 
 ## Physical-ish bouncing pieces drawn with one MultiMesh.
@@ -198,7 +186,7 @@ class ChipPool:
 			return
 		var count := 0
 		var top := 0
-		for i in n:
+		for i in mm.visible_instance_count:
 			if life[i] <= 0:
 				continue
 			life[i] -= dt
@@ -383,6 +371,7 @@ var soft: ParticlePool
 var glow: ParticlePool
 var chips: ChipPool
 var springs: ChipPool
+var prints: PrintPool
 var impacts: DecalPool
 var splats: DecalPool
 var _tracers: Array = []
@@ -414,6 +403,8 @@ func _init() -> void:
 	add_child(springs.node)
 	impacts = DecalPool.new(220, Tex.decal("impact"), 2.5)
 	splats = DecalPool.new(70, Tex.decal("splat"), 3)
+	prints = PrintPool.new()
+	add_child(prints.node)
 	add_child(impacts.node)
 	add_child(splats.node)
 	_tracer_mesh = Geo.box(1, 1, 1).translate(0, 0, 0.5).to_mesh()
@@ -431,6 +422,8 @@ func _init() -> void:
 		m.extra_cull_margin = 300
 		add_child(m)
 		_tracers.append({"mesh": m, "mat": mat, "life": 0.0, "max": 1.0, "from": Vector3.ZERO, "to": Vector3.ZERO, "travel": 0.0, "width": 0.05})
+	for sheet in [0, 1, 2, 2, 2]:
+		_new_flip(sheet)  # made now, so the first blast of a match does not have to build its shader
 	for i in 3:
 		var l := OmniLight3D.new()
 		l.light_energy = 0
@@ -556,6 +549,37 @@ const FLIP := preload("res://scripts/fx/flipbook.gdshader")
 const FLIP_BURST := preload("res://scripts/fx/flipbook_burst.gdshader")
 var _flips: Array = []  # [{node, t, len, rise}]
 
+## An eight-sided card: the corners of a square would only be empty pixels to blend.
+static var _card: ArrayMesh
+static func _flip_card() -> ArrayMesh:
+	if _card == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 8:
+			for k in [Vector2.ZERO, Vector2.from_angle((i + 1.5) * TAU / 8) * 0.541, Vector2.from_angle((i + 0.5) * TAU / 8) * 0.541]:
+				var v: Vector2 = k.clamp(Vector2(-0.5, -0.5), Vector2(0.5, 0.5))
+				st.set_uv(Vector2(v.x + 0.5, 0.5 - v.y))
+				st.add_vertex(Vector3(v.x, v.y, 0))
+		_card = st.commit()
+	return _card
+
+
+func _new_flip(sheet: int) -> Dictionary:
+	var node := MeshInstance3D.new()
+	node.mesh = _flip_card()
+	var mat := ShaderMaterial.new()
+	mat.shader = FLIP_BURST if sheet == 2 else FLIP
+	mat.set_shader_parameter("sheet", SHEETS[sheet])
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
+	node.visible = false
+	add_child(node)
+	var f := {"node": node, "mat": mat, "sheet": sheet, "t": 1.0, "len": 0.0}
+	_flips.append(f)
+	return f
+
+
 func _flip(pos: Vector3, sheet: int, size: float, secs: float, a := Color.WHITE, b := Color.WHITE) -> void:
 	var f = null
 	for x in _flips:
@@ -565,17 +589,7 @@ func _flip(pos: Vector3, sheet: int, size: float, secs: float, a := Color.WHITE,
 	if f == null:
 		if _flips.size() >= 36:
 			return
-		var node := MeshInstance3D.new()
-		node.mesh = QuadMesh.new()
-		var mat := ShaderMaterial.new()
-		mat.shader = FLIP_BURST if sheet == 2 else FLIP
-		mat.set_shader_parameter("sheet", SHEETS[sheet])
-		node.material_override = mat
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
-		add_child(node)
-		f = {"node": node, "mat": mat, "sheet": sheet}
-		_flips.append(f)
+		f = _new_flip(sheet)
 	f.t = 0.0
 	f.len = secs
 	f.node.visible = true
@@ -610,6 +624,17 @@ func _update_flips(dt: float) -> void:
 			f.mat.set_shader_parameter("frame", pow(f.t / f.len, 0.82) * 35.0)
 
 
+## A firework going off in the air: the shell of stars, a few loose ones that fall out of it, one light. Nothing else is
+## laid over it: every extra full-size layer is paid for again on every pixel it covers.
+func star_burst(pos: Vector3, r: float, color: String, second: String, reduced: bool) -> void:
+	firework(pos, r, color, second)
+	for i in (8 if reduced else 20):
+		var d := Vector3(U.rand(-1, 1), U.rand(-1, 1), U.rand(-1, 1)).normalized()
+		glow.emit(pos, d * r * U.rand(1.9, 3.2), U.col(second if i % 3 == 0 else color), U.rand(0.18, 0.36), U.rand(0.7, 1.3), {"gravity": 4, "drag": 3.0})
+	glow.emit(pos, Vector3.ZERO, U.col("#fff8e0"), 2.6, 0.1)
+	flash_light(pos, color, 80, 0.3, 9.0)
+
+
 ## `real` > 0: that many metres of filmed fire and smoke instead of the coloured puffs.
 func explosion(pos: Vector3, normal: Vector3, colors: Array, reduced: bool, real := 0.0) -> void:
 	if real > 0:
@@ -624,6 +649,15 @@ func explosion(pos: Vector3, normal: Vector3, colors: Array, reduced: bool, real
 		chips.emit(pos + normal * 0.3, Vector3(U.rand(-7, 7), U.rand(3, 10), U.rand(-7, 7)), U.pick(colors), Vector3(s, s * 3, s), U.rand(1.5, 2.5), fl)
 	glow.emit(pos, Vector3.ZERO, U.col("#fff4d6"), 7, 0.12)
 	flash_light(pos, colors[0], 90, 0.3, 16)
+
+
+## A hoop of light running out along the ground (sonar).
+func pulse_ring(pos: Vector3, r: float, color: String, secs: float) -> void:
+	var c := U.col(color)
+	for i in 40:
+		var d := Vector3(cos(i * TAU / 40), 0, sin(i * TAU / 40))
+		glow.emit(pos + Vector3(0, 0.2, 0), d * r / secs, c, 0.34, secs * 1.1)
+	glow.emit(pos, Vector3.ZERO, c, 1.6, 0.2)
 
 
 func paint_splat(point: Vector3, normal: Vector3, color: String, size: float) -> void:
@@ -677,6 +711,7 @@ func spring_trail(from: Vector3, to: Vector3, color: String) -> void:
 
 func update(dt: float, _cam_pos := Vector3.ZERO) -> void:
 	_update_flips(dt)
+	prints.update(dt)
 	soft.update(dt)
 	glow.update(dt)
 	chips.update(dt)
@@ -730,6 +765,7 @@ func update(dt: float, _cam_pos := Vector3.ZERO) -> void:
 
 
 func clear() -> void:
+	prints.clear()
 	soft.clear()
 	glow.clear()
 	chips.clear()

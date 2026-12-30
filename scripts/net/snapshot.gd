@@ -61,7 +61,7 @@ const OBJ := 46
 ## Riot Shield up (protocol 141)
 const BLOCK := 47
 const FINISH := 48
-## seconds of half speed left (jelly, jacks)
+## seconds of half speed left (anything that slows)
 const SLOW := 49
 const LENGTH := 50
 

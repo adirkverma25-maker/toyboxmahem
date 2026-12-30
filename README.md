@@ -89,14 +89,14 @@ Each class starts with one free gun: Plasti-9 (Light), ATM (Medium) and Foam Fur
 - **Launch Pad:** a springy pad that throws anyone who steps on it about 9 m up.
 - **Turret:** fires bullets at enemies it can see.
 - **Health Infuser:** heals you and teammates close by.
-- **Juice Box** (every class): 35 health and 5 seconds of extra speed.
-- **Jelly Jar** (every class): a sticky puddle that halves enemies' speed.
-- **Jacks** (Light): spiky jacks on the floor that hurt and slow whoever treads on them.
-- **Jack-in-the-Box** (Medium): springs open next to an enemy, 45 damage, and throws everyone near it into the air.
-- **Music Box** (Medium): heals you and teammates within 6 m, 8 health a second for 12 seconds.
-- **Marble Bomb** (Heavy): bursts into six bouncing marbles that go off one by one.
+- **Stink Bomb** (every class): a green gas cloud, 20 damage a second to enemies for 8 seconds.
+- **Sonar Ball** (every class): four pulses that mark every enemy within 14 m through walls and give away anyone invisible.
+- **Vanish Bomb** (Light): you and teammates within 5 m go invisible for 5 seconds, or until you attack.
+- **Bug Zapper** (Medium): shoots enemy grenades, mines, rockets, fireworks and arrows out of the air within 8 m, up to 8 of them.
+- **Pocket Zipline** (Medium): strings a zipline from you to what you aim at, 5 to 40 m away, for 40 seconds. Anyone can ride it.
+- **Gravity Cube** (Heavy): turns gravity off 5 m around for 7 seconds. Everyone in it floats up.
 
-Every class carries ten gadgets: eight of its own, plus the Juice Box and the Jelly Jar.
+Every class carries ten gadgets: eight of its own, plus the Stink Bomb and the Sonar Ball.
 
 **Fireworks** (Medium): seven rockets in a paper bag, thrown by hand. A 6 m burst, 92 damage at the heart and 3 at the rim. They need 3 m of flight to arm and go off by themselves at 24 m. Reload to grab a new bag.
 

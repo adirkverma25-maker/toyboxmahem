@@ -830,8 +830,16 @@ func _use_abilities(now: float) -> void:
 				# throw it toward them (blown below when someone walks near it)
 				if not deps.combat.has_remote(a) and dist > 6 and dist < 22 and facing > 0.9:
 					Abilities.try_gadget(a, now, deps)
-			elif gc.has("juice") or gc.get("deploy", "") == "music":
-				if a.health < a.max_health * 0.65:
+			elif gc.get("explosion", {}).has("vanish"):
+				if a.health < a.max_health * 0.5:
+					# at its own feet
+					a.gadget_ready_at = now + float(gc.cooldown)
+					deps.combat.throw_gadget(a, a.gadget, a.eye_pos(), Vector3.DOWN)
+			elif gc.get("explosion", {}).has("sonar"):
+				if dist < 24 and randf() < 0.3:
+					Abilities.try_gadget(a, now, deps)
+			elif gc.get("deploy", "") == "zapper":
+				if dist > 9 or role == "holder":
 					Abilities.try_gadget(a, now, deps)
 			elif gc.has("heal"):
 				if a.health < a.max_health * 0.6:

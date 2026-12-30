@@ -24,70 +24,55 @@ static func build(node: Node3D, id: String, main: String, accent: String) -> voi
 	var M := _p(main)
 	var A := _p(accent)
 	match id:
-		"juiceBox":
-			k.add(node, M, Geo.box(0.1, 0.15, 0.065), Vector3(0, 0, 0))
-			k.add(node, A, Geo.box(0.102, 0.05, 0.067), Vector3(0, -0.01, 0))
-			k.add(node, _p("#2dc653", 0.5), Geo.sphere(0.018, 12, 8), Vector3(0, -0.01, 0.036))
-			k.add(node, _p("#ffd23f", 0.5), Geo.box(0.1, 0.012, 0.065), Vector3(0, 0.081, 0))
-			k.add(node, _p("#ffffff", 0.4), Geo.cylinder(0.006, 0.006, 0.1, 10), Vector3(0.025, 0.125, 0))
-			k.add(node, _p("#e63946", 0.4), Geo.cylinder(0.0063, 0.0063, 0.02, 10), Vector3(0.025, 0.14, 0))
-			k.add(node, _p("#ffffff", 0.4), Geo.cylinder(0.006, 0.006, 0.05, 10), Vector3(0.042, 0.187, 0), Vector3(0, 0, -0.8))
-		"jellyJar":
-			var jelly := Mats.translucent(main, 0.8)
-			k.add(node, jelly, Geo.cylinder(0.06, 0.055, 0.12, 20), Vector3(0, -0.01, 0))
-			k.add(node, jelly, Geo.cylinder(0.045, 0.06, 0.02, 20), Vector3(0, 0.06, 0))
-			k.add(node, _p("#ffd23f", 0.4), Geo.cylinder(0.052, 0.052, 0.035, 20), Vector3(0, 0.085, 0))
-			for i in 6:
-				k.add(node, _p("#ffe58a", 0.4), Geo.box(0.106, 0.004, 0.012), Vector3(0, 0.085, 0), Vector3(0, i * PI / 6, 0))
-			k.add(node, A, Geo.cylinder(0.0605, 0.058, 0.05, 20), Vector3(0, -0.01, 0))
-			k.add(node, _p("#e63946", 0.5), Geo.sphere(0.018, 12, 8), Vector3(0, -0.01, 0.058))
-		"jacks":
-			for q in [[Vector3(0, 0.03, 0), main], [Vector3(-0.05, -0.05, 0.03), accent], [Vector3(0.055, -0.045, 0.0), "#e63946"], [Vector3(0.0, -0.06, -0.05), "#2dc653"]]:
-				var steelish := Mats.metal(q[1], 0.3)
-				for ax in 3:
-					var turn := [Vector3.ZERO, Vector3(PI / 2, 0, 0), Vector3(0, 0, PI / 2)][ax] as Vector3
-					var d := [Vector3.UP, Vector3.BACK, Vector3.RIGHT][ax] as Vector3
-					k.add(node, steelish, Geo.cylinder(0.007, 0.007, 0.09, 8), q[0], turn)
-					for e in [-1.0, 1.0]:
-						k.add(node, steelish, Geo.sphere(0.014, 10, 8), (q[0] as Vector3) + d * e * 0.045)
-		"jackBox":
-			k.add(node, M, Geo.box(0.13, 0.12, 0.13), Vector3(0, -0.04, 0))
-			for s in [-1.0, 1.0]:
-				k.add(node, A, Geo.box(0.136, 0.014, 0.136), Vector3(0, -0.04 + s * 0.055, 0))
-				k.add(node, _p("#ff5d8f", 0.4), Geo.sphere(0.028, 12, 8), Vector3(s * 0.054, -0.04, 0))
-			k.add(node, M, Geo.box(0.13, 0.012, 0.13), Vector3(0, 0.07, -0.085), Vector3(-1.1, 0, 0))
-			for i in 5:
-				k.add(node, steel, Geo.torus(0.026, 0.005, 6, 16), Vector3(0, 0.03 + i * 0.016, 0), Vector3(PI / 2, 0, 0))
-			k.add(node, _p("#ffe0bd", 0.5), Geo.sphere(0.042, 16, 12), Vector3(0, 0.145, 0))
-			k.add(node, _p("#e63946", 0.4), Geo.sphere(0.011, 10, 8), Vector3(0, 0.145, 0.042))
-			for s in [-1.0, 1.0]:
-				k.add(node, dark, Geo.sphere(0.006, 8, 6), Vector3(s * 0.016, 0.158, 0.037))
-				k.add(node, _p("#3a86ff" if s > 0 else "#ffd23f", 0.4), Geo.cone(0.024, 0.08, 12), Vector3(s * 0.03, 0.195, 0), Vector3(0, 0, -s * 0.7))
-				k.add(node, _p("#ffffff", 0.4), Geo.sphere(0.01, 8, 6), Vector3(s * 0.057, 0.226, 0))
-			k.add(node, steel, Geo.cylinder(0.005, 0.005, 0.04, 8), Vector3(0.085, -0.04, 0), Vector3(0, 0, PI / 2))
-			k.add(node, steel, Geo.cylinder(0.005, 0.005, 0.045, 8), Vector3(0.103, -0.02, 0))
-		"musicBox":
-			k.add(node, M, Geo.rounded_box(0.16, 0.08, 0.12, 2, 0.012), Vector3(0, -0.05, 0))
-			k.add(node, _p("#e0a850", 0.3), Geo.box(0.165, 0.01, 0.125), Vector3(0, -0.008, 0))
-			k.add(node, M, Geo.box(0.16, 0.01, 0.12), Vector3(0, 0.045, -0.066), Vector3(-1.25, 0, 0))
-			k.add(node, _p("#e0a850", 0.3), Geo.cylinder(0.005, 0.005, 0.05, 8), Vector3(0, 0.02, 0))
-			k.add(node, _p("#ff8fab", 0.4), Geo.cone(0.032, 0.03, 14), Vector3(0, 0.052, 0))
-			k.add(node, A, Geo.sphere(0.014, 12, 8), Vector3(0, 0.095, 0))
-			k.add(node, A, Geo.cylinder(0.009, 0.011, 0.03, 10), Vector3(0, 0.074, 0))
-			for s in [-1.0, 1.0]:
-				k.add(node, A, Geo.cylinder(0.004, 0.004, 0.04, 6), Vector3(s * 0.014, 0.1, 0), Vector3(0, 0, -s * 0.5))
-			k.add(node, steel, Geo.cylinder(0.004, 0.004, 0.03, 8), Vector3(0.095, -0.05, 0), Vector3(0, 0, PI / 2))
-			k.add(node, _p("#ffd23f", 0.3), Geo.torus(0.016, 0.005, 6, 16), Vector3(0.12, -0.05, 0))
-		"marbleBomb":
-			var net := _p("#e9d8a6", 0.8)
-			for i in 9:
-				var a := i * 2.4
-				k.add(node, _p(["#5fa8d3", "#ff8fab", "#80ed99", "#ffd166", "#b392f0"][i % 5], 0.05), Geo.sphere(0.03, 16, 12), Vector3(cos(a) * 0.035, -0.05 + i * 0.012, sin(a) * 0.035))
-			for i in 4:
-				k.add(node, net, Geo.torus(0.07, 0.003, 5, 26), Vector3(0, -0.005, 0), Vector3(0, i * PI / 4, 0))
-			k.add(node, net, Geo.torus(0.07, 0.003, 5, 26), Vector3(0, -0.005, 0), Vector3(PI / 2, 0, 0))
-			k.add(node, metal, Geo.cylinder(0.018, 0.024, 0.04, 12), Vector3(0, 0.08, 0))
-			k.add(node, _glow("#ffb347", 3.0), Geo.sphere(0.01, 8, 6), Vector3(0, 0.108, 0))
+		"stinkBomb":
+			var glass := Mats.translucent(main, 0.75)
+			k.add(node, glass, Geo.sphere(0.075, 20, 14), Vector3(0, -0.02, 0))
+			k.add(node, _p("#386641", 0.4), Geo.sphere(0.055, 16, 10), Vector3(0, -0.03, 0))
+			k.add(node, glass, Geo.cylinder(0.022, 0.03, 0.05, 14), Vector3(0, 0.07, 0))
+			k.add(node, _p("#a47148", 0.9), Geo.cylinder(0.024, 0.02, 0.035, 12), Vector3(0, 0.105, 0))
+			k.add(node, A, Geo.box(0.07, 0.045, 0.004, 0.002), Vector3(0, -0.02, 0.075))
+			for x in [-0.014, 0.014]:
+				k.add(node, dark, Geo.sphere(0.007, 8, 6), Vector3(x, -0.014, 0.078))
+			k.add(node, dark, Geo.box(0.03, 0.004, 0.004), Vector3(0, -0.032, 0.078))
+		"sonarBall":
+			k.add(node, M, Geo.sphere(0.08, 22, 14), Vector3.ZERO)
+			k.add(node, A, Geo.torus(0.08, 0.01, 8, 30), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+			for q in [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
+				k.add(node, _glow("#48cae4", 2.6), Geo.sphere(0.018, 12, 8), q * 0.076 + Vector3(0, 0.035, 0))
+			k.add(node, metal, Geo.cylinder(0.012, 0.018, 0.03, 10), Vector3(0, 0.09, 0))
+			k.add(node, _glow("#48cae4", 3.0), Geo.sphere(0.013, 10, 8), Vector3(0, 0.112, 0))
+		"vanishBomb":
+			k.add(node, Mats.translucent(main, 0.45), Geo.sphere(0.085, 22, 14), Vector3.ZERO)
+			k.add(node, _glow("#e0e7ff", 1.4), Geo.sphere(0.035, 14, 10), Vector3.ZERO)
+			for i in 3:
+				k.add(node, A, Geo.torus(0.086, 0.004, 6, 30), Vector3.ZERO, Vector3(i * PI / 3, 0, i * 0.7))
+			k.add(node, steel, Geo.cylinder(0.02, 0.026, 0.03, 12), Vector3(0, 0.092, 0))
+			k.add(node, A, Geo.torus(0.018, 0.004, 6, 14), Vector3(0.028, 0.11, 0), Vector3(0, PI / 2, 0))
+		"bugZapper":
+			k.add(node, M, Geo.cylinder(0.05, 0.065, 0.03, 20), Vector3(0, -0.1, 0))
+			for y in [-0.07, 0.075]:
+				k.add(node, A, Geo.cylinder(0.056, 0.056, 0.014, 20), Vector3(0, y, 0))
+			for i in 8:
+				var a := i * TAU / 8
+				k.add(node, dark, Geo.cylinder(0.0035, 0.0035, 0.14, 6), Vector3(cos(a) * 0.049, 0.0, sin(a) * 0.049))
+			k.add(node, _glow("#7df9ff", 3.0), Geo.cylinder(0.02, 0.02, 0.12, 14), Vector3.ZERO)
+			k.add(node, steel, Geo.torus(0.026, 0.005, 6, 18), Vector3(0, 0.105, 0))
+		"pocketZip":
+			k.add(node, M, Geo.cylinder(0.075, 0.075, 0.05, 24), Vector3(0, -0.02, 0), Vector3(PI / 2, 0, 0))
+			for z in [-0.03, 0.03]:
+				k.add(node, A, Geo.cylinder(0.085, 0.085, 0.012, 24), Vector3(0, -0.02, z), Vector3(PI / 2, 0, 0))
+			k.add(node, steel, Geo.cylinder(0.012, 0.012, 0.09, 10), Vector3(0, -0.02, 0), Vector3(PI / 2, 0, 0))
+			k.add(node, dark, Geo.cylinder(0.006, 0.006, 0.12, 8), Vector3(0.05, 0.08, 0), Vector3(0, 0, -0.2))
+			for i in 3:
+				k.add(node, steel, Geo.cone(0.008, 0.05, 8), Vector3(0.062 + cos(i * 2.094) * 0.016, 0.15, sin(i * 2.094) * 0.016), Vector3(PI + sin(i * 2.094) * 0.5, 0, cos(i * 2.094) * 0.5))
+		"floatCube":
+			k.add(node, M, Geo.rounded_box(0.12, 0.12, 0.12, 2, 0.014), Vector3.ZERO)
+			for q in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+				k.add(node, _glow("#c77dff", 2.4), Geo.cylinder(0.026, 0.026, 0.006, 18), q * 0.06, Vector3(PI / 2, 0, 0) if q.z != 0 else Vector3(0, 0, PI / 2) if q.x != 0 else Vector3.ZERO)
+			for x in [-1, 1]:
+				for y in [-1, 1]:
+					for z in [-1, 1]:
+						k.add(node, A, Geo.sphere(0.017, 10, 8), Vector3(x, y, z) * 0.054)
 		"smokeBomb":
 			k.add(node, _p("#8d939c", 0.6), Geo.cylinder(0.055, 0.06, 0.16, 20), Vector3(0, 0, 0))
 			k.add(node, M, Geo.torus(0.058, 0.01, 8, 24), Vector3(0, 0.02, 0), Vector3(PI / 2, 0, 0))

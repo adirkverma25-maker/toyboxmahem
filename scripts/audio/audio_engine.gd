@@ -972,12 +972,9 @@ func firework(pos: Vector3) -> void:
 		return o, 0.9, pos, "SFX", 6)
 
 
-## One plucked note of the Music Box's tune.
-func music_box(pos: Vector3, step: int) -> void:
-	var tune := [784.0, 988.0, 1175.0, 988.0, 880.0, 1047.0, 1319.0, 1047.0, 988.0, 1175.0, 1568.0, 1175.0, 880.0, 988.0, 784.0, 0.0]
-	var f: float = tune[step % tune.size()]
-	if f > 0:
-		_play("musicbox%d" % int(f), func(): return [_T("sine", f, f, 0, 0.5, _E(0.002, 0.5, 0.4)), _T("sine", f * 4.0, f * 4.0, 0, 0.12, _E(0.001, 0.12, 0.08))], 0.5, pos, "SFX", 4)
+## A Sonar Ball pulse: a submarine ping.
+func sonar(pos: Vector3) -> void:
+	_play("sonar", func(): return [_T("sine", 1320, 1290, 0, 0.9, _E(0.002, 0.9, 0.5)), _T("sine", 660, 650, 0, 0.5, _E(0.002, 0.5, 0.25))], 0.8, pos, "SFX", 8)
 
 
 ## Falling whistle that follows a crayon projectile. Returns a handle with move(p) / stop().

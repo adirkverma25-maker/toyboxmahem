@@ -96,6 +96,8 @@ func _load() -> void:
 		for id in s.get("owned", []):
 			# 3.4: the Pike became Fireworks. Whoever bought it, or its skin, has the new one
 			id = {"pike": "fireworks", "skin:pike": "skin:fireworks"}.get(str(id), str(id))
+			for k in Loadout.SWAPPED:  # 3.5: same for the six gadgets that were replaced
+				if id == "gadget:" + k: id = "gadget:" + Loadout.SWAPPED[k]
 			if _known(id):
 				owned[id] = true
 		if s.get("started") is Dictionary:

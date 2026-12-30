@@ -33,6 +33,9 @@ var _tiles := {}  # Vector2i -> MeshInstance3D (snow)
 var _todo: Array = []  # tiles still to build
 var _litter: MultiMeshInstance3D
 var _litter_left := 0
+var _water: ShaderMaterial
+## what a puddle mirrors right now (the sky, darker at night, white in a flash)
+var sky_glow := Color("#8f9bab")
 var _loop: AudioStreamPlayer
 var _boom: AudioStreamPlayer
 var _flash: ColorRect
@@ -213,6 +216,9 @@ func relight() -> void:
 	env.tonemap_exposure = exposure
 	env.background_color = bg
 	env.fog_light_color = fog
+	sky_glow = bg.lerp(fog, 0.5)
+	if _water:
+		_water.set_shader_parameter("sky", sky_glow)
 	_r.vm_env.tonemap_exposure = held
 	var paint := Color.WHITE.lerp(Color(0.13, 0.18, 0.42), 1.0 - day).lerp(Color(1.0, 0.72, 0.5), warm * 0.5)
 	_tint_skies(paint.darkened(0.75) if power_cut else paint)
@@ -422,14 +428,15 @@ func _start_litter(amount: int, puddles: bool) -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_texture = _shape_tex("disc" if puddles else "leaf")
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if puddles:
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.roughness = 0.04
-		mat.metallic = 0.6
-	else:
+	if not puddles:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		mat.roughness = 0.8
 	quad.material = mat
+	if puddles:
+		_water = ShaderMaterial.new()
+		_water.shader = preload("res://scripts/world/puddle.gdshader")
+		_water.set_shader_parameter("shape", _shape_tex("disc"))
+		quad.material = _water
 	mm.mesh = quad
 	mm.instance_count = amount
 	mm.visible_instance_count = 0

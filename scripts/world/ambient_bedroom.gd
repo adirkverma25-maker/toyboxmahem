@@ -19,7 +19,7 @@ var fan_blades := Node3D.new()
 var fan_shadow: MeshInstance3D
 var beam_mat: ShaderMaterial
 var dust: Effects.ParticlePool
-var dust_vel := PackedVector3Array()
+var _mote := 0.0
 var rc: Array = []
 var robots: Array = []
 var clock_hands := {}
@@ -100,11 +100,8 @@ func _init(a: Dictionary, ph: Phys, effects: Effects, aud) -> void:
 	add_child(beam)
 	dust = Effects.ParticlePool.new(420, true)
 	add_child(dust.node)
-	dust_vel.resize(420)
 	for i in 420:
-		var p := _random_beam_point()
-		dust.emit(p, Vector3.ZERO, U.col("#fff1d0"), 0.09, 1e9, {"alpha": 0.85})
-		dust_vel[i] = Vector3(U.rand(-0.05, 0.05), U.rand(-0.03, 0.03), U.rand(-0.05, 0.05))
+		_dust_mote()
 	# ------------------------------------------------ rc cars on the garage track
 	for i in 2:
 		var car := _build_rc_car("#ff006e" if i == 0 else "#3a86ff")
@@ -172,6 +169,10 @@ func _build_track() -> void:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	add_child(mi)
+
+
+func _dust_mote() -> void:
+	dust.emit(_random_beam_point(), Vector3(U.rand(-0.04, 0.04), U.rand(-0.02, 0.02), U.rand(-0.04, 0.04)), U.col("#fff1d0"), 0.09, 260.0, {"alpha": 0.85})
 
 
 func _build_train() -> void:
@@ -370,18 +371,11 @@ func update(dt: float, actors: Array, hurt: Callable, listener: Vector3) -> void
 	fan_shadow.basis = Basis(Vector3.RIGHT, -PI / 2) * Basis(Vector3.BACK, fan_blades.rotation.y)
 	beam_mat.set_shader_parameter("uTime", t)
 	# dust
-	for i in 420:
-		var p := dust.pos[i]
-		var v := dust_vel[i]
-		p.x += (v.x + sin(t * 0.3 + i * 3) * 0.02) * dt
-		p.y += (v.y + sin(t * 0.21 + i * 3 * 0.7) * 0.015) * dt
-		p.z += v.z * dt
-		if p.y < 0.3 or p.y > 27 or randf() < dt * 0.01:
-			p = _random_beam_point()
-		dust.pos[i] = p
-		dust.vel[i] = Vector3.ZERO
-	dust.dirty = true
-	dust.update(0)
+	_mote += dt * 4.0  # each one drifts for about 105 seconds, then turns up somewhere else in the beam
+	while _mote >= 1.0:
+		_mote -= 1.0
+		_dust_mote()
+	dust.update(dt)
 	# rc cars
 	for c in rc:
 		c.angle += dt * c.speed

@@ -4,7 +4,7 @@ extends Node3D
 ## (port of src/combat/Combat.ts, solo/host path).
 ## Events: damage, kill, shot, explosion, hit (see Game for the payload keys).
 
-const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8, "harpoon": 24, "bigslug": 24, "tknife": 40, "cannonball": 16, "yoyo": 24, "firework": 32, "marble": 24}
+const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8, "harpoon": 24, "bigslug": 24, "tknife": 40, "cannonball": 16, "yoyo": 24, "firework": 32}
 const FIREWORKS := ["#ff3b4e", "#ffd23f", "#3a86ff", "#2dc653", "#c77dff", "#ff8c1a"]
 const STUCK := 40
 const PAINT := ["#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#8338ec", "#ff8c42"]
@@ -20,6 +20,11 @@ var reduced_motion := false
 var barriers: Barriers
 ## breakable walls and cover (null on maps built without it)
 var destruction: Destruction
+## where Pocket Ziplines are hung
+var traversal: Traversal
+## Sonar Balls still pulsing: {pos, owner, next, left, cfg}   Gravity Cubes: {pos, r, top, until, node, owner}
+var _sonars: Array = []
+var _floats: Array = []
 ## explosions hit walls and props this much harder than toys (a Crayon Cannon mag takes down a wall)
 const BLAST_STRUCT := 6.0
 ## guest: (id: int, dmg: float, kind: String) its own attack hit a breakable piece (the host applies it)
@@ -188,7 +193,6 @@ func _init(p: Phys, effects: Effects, aud, ev: Emitter, actor_list: Callable, lo
 		"yoyo": Geo.cylinder(0.16, 0.16, 0.1, 16).rotate_basis(Basis(Vector3.FORWARD, PI / 2)).to_mesh(white_std.call(0.3)),
 		"tknife": knife_geometry().to_mesh(white_std.call(0.25)),
 		"firework": firework_geometry().to_mesh(white_std.call(0.5, "#ff7a1a", 0.15)),
-		"marble": Geo.sphere(0.12, 14, 10).to_mesh(white_std.call(0.05)),
 	}
 	for k in PROJ_POOL:
 		_mm[k] = _make_mm(meshes[k], PROJ_POOL[k], k != "bolt" and k != "bubble" and k != "slug" and k != "bullet")
@@ -499,7 +503,6 @@ func _spawn_projectile(shooter: Actor, cfg: Dictionary, origin: Vector3, d: Vect
 		"yoyo": p.color = cfg.colors.main
 		"crayon": p.color = U.pick(PAINT)
 		"firework": p.color = U.pick(FIREWORKS)
-		"marble": p.color = U.pick(["#5fa8d3", "#ff8fab", "#80ed99", "#ffd166", "#b392f0"])
 		"bubble": p.color = U.pick(["#e0aaff", "#9be7ff", "#ffc6ff", "#caffbf"])
 		_: p.color = cfg.colors.tracer
 	if spec.visual == "slug":
@@ -530,6 +533,8 @@ func update(dt: float) -> void:
 	_update_burns(dt)
 	_update_deployed(dt)
 	_update_smokes(dt)
+	_update_sonars()
+	_update_floats(dt)
 	_update_marks()
 	_update_chains(dt)
 	_update_vortices(dt)
@@ -706,7 +711,7 @@ func update(dt: float) -> void:
 					p.life = 0.0  # as far as the fuse goes: it bursts where it is
 				if p.visual == "firework":
 					var tail: Vector3 = p.pos - d * 0.35
-					for i in 2:
+					for i in (2 if randf() < 0.5 else 1):
 						fx.glow.emit(tail, -d * U.rand(1, 3) + Vector3(U.rand(-0.8, 0.8), U.rand(-0.8, 0.8), U.rand(-0.8, 0.8)), U.col(U.pick(["#fff2b0", "#ffb347", p.color])), U.rand(0.05, 0.13), U.rand(0.15, 0.4), {"gravity": 5, "drag": 1})
 		if not done and p.life <= 0:
 			if p.visual == "bubble":
@@ -739,7 +744,7 @@ func update(dt: float) -> void:
 			"bolt": stretch = 1 + minf(3, sp * 0.02)
 			"slug", "bullet": stretch = 1 + minf(6, sp * 0.02)
 			"bigslug": stretch = 1 + minf(1.0, sp * 0.006)
-			"tknife", "cannonball", "yoyo", "firework", "marble": stretch = 1.0
+			"tknife", "cannonball", "yoyo", "firework": stretch = 1.0
 			_: stretch = 1 + minf(1.2, sp * 0.008)
 		var sz := U.rand(0.9, 1.1) if p.visual == "bubble" else 1.0
 		var b := _face(vel / maxf(1e-4, sp)).scaled_local(Vector3(sz, sz, stretch * sz))
@@ -759,7 +764,7 @@ func update(dt: float) -> void:
 	_flush_claims()
 
 
-## Glance off a surface and keep most of the speed (marbles, and fireworks that have not armed yet).
+## Glance off a surface and keep most of the speed (fireworks that have not armed yet).
 func _bounce(p: Dictionary, at: Vector3, normal: Vector3, d: Vector3) -> void:
 	var n := normal if normal.dot(d) < 0 else -normal
 	p.traveled += (p.pos as Vector3).distance_to(at)
@@ -822,16 +827,23 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 		colors = ["#b388ff", "#4cc9f0", "#ffffff", "#7b2cbf"]
 	elif ex.has("flash"):
 		colors = ["#ffffff", "#fff8d6", "#ffffff", "#d0d0d0"]
-	if ex.has("patch"):
+	if ex.has("patch") or ex.has("sonar") or ex.has("vanish") or ex.has("float"):
 		colors = [p.cfg.colors.main, p.cfg.colors.glow, p.cfg.colors.accent, p.cfg.colors.main]
 	# anything that really blows up looks like it: fire and smoke, as wide as the blast
 	var fiery: bool = float(ex.get("maxDamage", 0.0)) > 0 and not ex.has("glitch") and not ex.has("shove")
-	fx.explosion(center, normal, colors, reduced_motion, float(ex.radius) * (0.42 if stars else 0.8) if fiery else 0.0)
-	if stars:
-		_star_burst(center, float(ex.radius), p.color)
-	if (gadget and not ex.has("glitch") and not ex.has("flash") and not ex.has("patch")) or stars:
+	var in_air: bool = stars and float(p.get("life", 1.0)) <= 0  # its fuse ran out: there is no surface to mark
+	var quiet: bool = ex.has("sonar") or ex.has("vanish") or ex.has("float")  # it opens, it does not blow up
+	if quiet:
+		fx.energy_hit(center, p.cfg.colors.glow)
+	elif stars:
+		fx.star_burst(center, float(ex.radius), p.color, U.pick(FIREWORKS), reduced_motion)
+	else:
+		fx.explosion(center, normal, colors, reduced_motion, float(ex.radius) * 0.8 if fiery else 0.0)
+	if in_air:
+		pass
+	elif (gadget and not ex.has("glitch") and not ex.has("flash") and float(ex.get("maxDamage", 0.0)) > 0) or stars:
 		fx.impacts.add(point, normal, ex.radius * 0.45, "#1b1b1b", 20, 0.8)  # scorch mark
-	elif not ex.has("patch"):
+	elif not ex.has("patch") and not gadget:
 		fx.paint_splat(point, normal, p.color, 2.6)
 	# extra paint splats on nearby surfaces
 	for i in (0 if gadget or stars else 5):
@@ -839,8 +851,13 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 		var h := phys.raycast(center, d, ex.radius)
 		if not h.is_empty():
 			fx.paint_splat(h.point, h.normal, U.pick([p.color] + PAINT), U.rand(0.8, 1.6))
-	audio.explosion(center)
-	if bricks:
+	if stars:
+		audio.firework(center)
+	if quiet:
+		audio.zap(center)
+	else:
+		audio.explosion(center)
+	if bricks and not quiet:
 		bricks.blast(center, ex.radius, 3.2)
 	if destruction:
 		for e in destruction.blast_hits(center, ex.radius, ex.get("pieceDamage", ex.maxDamage * BLAST_STRUCT) * p.power):
@@ -874,7 +891,8 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 		# knockback
 		var push := Vector3(h.x - center.x, 0.6, h.z - center.z).normalized() * (6 * f)
 		_kick(a, push.x, push.y, push.z)
-	events.emit("explosion", {"pos": center, "radius": ex.radius})
+	if not quiet:
+		events.emit("explosion", {"pos": center, "radius": ex.radius})
 	if ex.has("shove"):
 		_shove(center, ex.radius, ex.shove.push, ex.shove.lift)
 	if ex.has("smoke"):
@@ -897,115 +915,172 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 		var pt: Dictionary = ex.patch
 		var under := phys.raycast(center, Vector3.DOWN, 4.0, true)
 		_add_patch(shooter, p.cfg.id, under.point if not under.is_empty() else point, now + float(pt.time), _auth)
-	if ex.has("cluster"):
-		# a ring of small ones, the same in every game
-		var child: Dictionary = Cfg.GADGETS[ex.cluster.id]
-		for i in int(ex.cluster.count):
-			var a := TAU * i / float(ex.cluster.count) + 0.3
-			_spawn_projectile(shooter, child, center + normal * 0.15, Vector3(cos(a), 0.75 + 0.25 * (i % 2), sin(a)).normalized(), center + normal * 0.15, p.power, 1.0, _auth)
-			_last_spawned.life += i * 0.13
+	if ex.has("sonar"):
+		_sonars.append({"pos": center, "owner": shooter, "next": now, "left": int(ex.sonar.pulses), "cfg": ex.sonar})
+	if ex.has("vanish"):
+		for a in actors.call():
+			if a.alive and (a == shooter or (shooter.team >= 0 and a.team == shooter.team)) and a.chest_pos().distance_to(center) < float(ex.vanish.radius):
+				a.vanish(now, ex.vanish.time)
+		for i in 12:
+			fx.soft.emit(center + Vector3(U.rand(-1.5, 1.5), U.rand(0, 1.2), U.rand(-1.5, 1.5)), Vector3(U.rand(-2, 2), U.rand(0.2, 1.2), U.rand(-2, 2)), Color("#e6e9ff"), U.rand(1.2, 2.0), U.rand(0.7, 1.2), {"grow": 1.6, "drag": 2.0, "alpha": 0.6})
+	if ex.has("float"):
+		var under := phys.raycast(center, Vector3.DOWN, 6.0, true)
+		_add_float(shooter, under.point if not under.is_empty() else point, now + float(ex.float.time))
 
 
-## A firework going off: a ball of stars that hangs, droops and crackles out.
-func _star_burst(at: Vector3, r: float, color: String) -> void:
-	var second: String = U.pick(FIREWORKS)
-	fx.firework(at, r, color, second)
-	var n := 16 if reduced_motion else 34
-	for i in n:
-		var d := Vector3(U.rand(-1, 1), U.rand(-1, 1), U.rand(-1, 1)).normalized()
-		var ring := i % 3 == 0
-		fx.glow.emit(at, d * r * (2.0 if ring else U.rand(2.4, 3.4)), U.col(second if ring else color), U.rand(0.20, 0.42), U.rand(0.7, 1.4), {"gravity": 4, "drag": 3.0})
-	fx.glow.emit(at, Vector3.ZERO, Color("#fff8e0"), 3.2, 0.12)
-	fx.flash_light(at, color, 90, 0.35, r * 2.2)
-	audio.firework(at)
-
-
-## Something left on the floor that enemies wade through: jelly or jacks. It shares the fire patches' clock.
+## A cloud of gas that hangs where a Stink Bomb burst. It shares the fire patches' clock.
 func _add_patch(owner: Actor, gid: String, at: Vector3, until: float, auth: String) -> void:
-	var cfg: Dictionary = Cfg.GADGETS[gid]
-	var pt: Dictionary = cfg.explosion.patch
+	var pt: Dictionary = Cfg.GADGETS[gid].explosion.patch
+	_fires.append({"pos": at, "r": pt.radius, "h": pt.height, "gas": Cfg.GADGETS[gid].colors, "puff": 0.0, "dps": pt.dps, "until": until, "shooter": owner, "auth": auth, "tick": 0.0, "wid": gid})
+
+
+## Sonar Balls: every pulse marks the owner's enemies in reach, through walls, and gives away anyone invisible.
+func _update_sonars() -> void:
+	if _sonars.is_empty():
+		return
+	var me: Actor = viewer.call() if viewer.is_valid() else null
+	for q in _sonars:
+		if now < q.next:
+			continue
+		var so: Dictionary = q.cfg
+		q.next += float(so.every)
+		q.left -= 1
+		fx.pulse_ring(q.pos, float(so.radius), "#48cae4", 0.7)
+		audio.sonar(q.pos)
+		var owner: Actor = q.owner
+		var mine := me != null and (me == owner or (me.team >= 0 and me.team == owner.team))
+		for a in actors.call():
+			if a.alive and owner.is_enemy(a) and a.chest_pos().distance_to(q.pos) <= float(so.radius):
+				a.reveal_at = now
+				if mine:
+					_mark(a, float(so.mark))
+	_sonars = _sonars.filter(func(q): return q.left > 0 and q.owner != null)
+
+
+## Gravity Cube: a column where nothing weighs anything. Each game floats the toys it moves; the rest follow.
+func _add_float(owner: Actor, at: Vector3, until: float) -> void:
+	var cfg: Dictionary = Cfg.GADGETS.floatCube
+	var fl: Dictionary = cfg.explosion.float
 	var node := Node3D.new()
 	node.position = at
 	add_child(node)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(gid)
-	if pt.kind == "jelly":
-		var goo := Mats.translucent(cfg.colors.main, 0.90)
-		goo.roughness = 0.05
-		goo.clearcoat_enabled = true
-		var g := Geo.new()
-		for i in 13:
-			var a := i * 2.4
-			var q := sqrt(i / 13.0) * float(pt.radius) * 0.82
-			var s := rng.randf_range(0.7, 1.25)
-			var blob := Geo.sphere(1.0, 14, 8).scale(s, 0.07 + 0.05 * rng.randf(), s).translate(cos(a) * q, 0.02, sin(a) * q)
-			g.v.append_array(blob.v)
-			g.n.append_array(blob.n)
-			g.uv.append_array(blob.uv)
-		node.add_child(g.mesh_instance(goo, Vector3.ZERO, Basis(), false))
-	else:
-		var spikes := Geo.new()
-		var one := Geo.new()
-		for ax in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
-			var rod := Geo.cylinder(0.022, 0.022, 0.3, 6).rotate_basis(Traversal._y_to(ax))
-			one.v.append_array(rod.v); one.n.append_array(rod.n); one.uv.append_array(rod.uv)
-			for e in [-1, 1]:
-				var tip := Geo.sphere(0.045, 8, 6).translate(ax.x * e * 0.15, ax.y * e * 0.15, ax.z * e * 0.15)
-				one.v.append_array(tip.v); one.n.append_array(tip.n); one.uv.append_array(tip.uv)
-		for i in 30:
-			var a := i * 2.4
-			var q := sqrt((i + 0.5) / 30.0) * float(pt.radius) * 0.95
-			var k := one.transformed(Transform3D(Basis.from_euler(Vector3(0.62, rng.randf() * TAU, 0.78)), Vector3(cos(a) * q, 0.11, sin(a) * q)))
-			spikes.v.append_array(k.v); spikes.n.append_array(k.n); spikes.uv.append_array(k.uv)
-		node.add_child(spikes.mesh_instance(Mats.metal(cfg.colors.main, 0.3), Vector3.ZERO, Basis(), true))
-	audio.impact("plastic", at, 0.6)
-	_fires.append({"pos": at, "r": pt.radius, "dps": pt.dps, "until": until, "shooter": owner, "auth": auth, "tick": 0.0, "wid": gid, "node": node})
+	var cube := Geo.rounded_box(0.34, 0.34, 0.34, 2, 0.05).mesh_instance(Mats.plastic(cfg.colors.main, {"rough": 0.25, "emissive": cfg.colors.glow, "emissive_intensity": 0.8}), Vector3(0, 0.7, 0))
+	node.add_child(cube)
+	var field := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = fl.radius
+	cyl.bottom_radius = fl.radius
+	cyl.height = fl.height
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	cyl.radial_segments = 40
+	cyl.rings = 1
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/fx/float_field.gdshader")
+	m.set_shader_parameter("tint", U.col(cfg.colors.glow))
+	cyl.material = m
+	field.mesh = cyl
+	field.position.y = float(fl.height) / 2
+	field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(field)
+	_floats.append({"pos": at, "r": float(fl.radius), "top": at.y + float(fl.height), "until": until, "node": node, "cube": cube, "mat": m, "owner": owner})
 
 
-## Juice Box: a gulp of health and a burst of speed for whoever used it.
-func _drink(a: Actor, cfg: Dictionary, auth: String) -> void:
-	var c := a.chest_pos()
-	for i in 20:
-		fx.glow.emit(c + Vector3(U.rand(-0.4, 0.4), U.rand(-0.5, 0.5), U.rand(-0.4, 0.4)), Vector3(0, U.rand(1, 3), 0), U.col(U.pick(["#ff7a1a", "#ffd23f", "#ffffff"])), U.rand(0.1, 0.2), U.rand(0.3, 0.7), {"gravity": -1, "drag": 2})
-	audio.pickup("turbo", c, a.is_player)
-	a.buffs.turbo = maxf(a.buffs.turbo, now + float(cfg.juice.turbo))
-	if auth == "claims":
-		if on_heal_claim.is_valid():
-			on_heal_claim.call(a, cfg.juice.heal)
-	elif auth != "visual":
-		a.health = minf(a.max_health, a.health + float(cfg.juice.heal))
+func _update_floats(dt: float) -> void:
+	if _floats.is_empty():
+		return
+	var keep := []
+	for z in _floats:
+		var left: float = float(z.until) - now
+		if left <= 0:
+			(z.node as Node).queue_free()
+			continue
+		keep.append(z)
+		var at: Vector3 = z.pos
+		(z.cube as Node3D).rotate(Vector3(0.4, 1, 0.2).normalized(), dt * 2.4)
+		(z.mat as ShaderMaterial).set_shader_parameter("strength", clampf(left * 1.5, 0, 1))
+		if randf() < dt * 26:
+			var o := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * float(z.r)
+			fx.glow.emit(at + Vector3(o.x, 0.1, o.y), Vector3(0, U.rand(2, 4), 0), Color("#c77dff"), U.rand(0.06, 0.14), U.rand(1.0, 1.8))
+		for a in actors.call():
+			if a.alive and a.zip == null and a.pos.y > at.y - 1.0 and a.pos.y < float(z.top) + 0.5 and Vector2(a.pos.x - at.x, a.pos.z - at.z).length() < float(z.r):
+				a.float_until = now + 0.3
+				a.float_top = z.top
+		if bricks:
+			for b in bricks.bodies:
+				if b.global_position.distance_to(at) < float(z.r) and b.global_position.y < float(z.top):
+					b.apply_central_impulse(Vector3(0, b.mass * 24.0 * dt, 0))
+	_floats = keep
 
 
-## Music Box: heal the owner's side every half second while it plays.
-func _update_music(d: Dictionary) -> void:
-	(d.head as Node3D).rotation.y += 0.05
+## Bug Zapper: the nearest enemy grenade, mine in flight, rocket, firework or arrow is shot down. Every game does it to
+## its own copy, the thrower's included, so it never goes off anywhere.
+func _update_zapper(d: Dictionary) -> void:
+	var cfg: Dictionary = Cfg.GADGETS.bugZapper
+	var head: Vector3 = (d.pos as Vector3) + Vector3(0, 1.0, 0)
+	(d.head as Node3D).scale = Vector3.ONE * (1.0 + 0.05 * sin(now * 9.0))
 	if now < d.next_shot:
 		return
-	d.next_shot = now + 0.5
-	var cfg: Dictionary = Cfg.GADGETS.musicBox
-	var at: Vector3 = d.pos
-	fx.glow.emit(at + Vector3(U.rand(-0.3, 0.3), 0.7, U.rand(-0.3, 0.3)), Vector3(U.rand(-0.6, 0.6), 1.4, U.rand(-0.6, 0.6)), U.col(U.pick(["#7dff6b", "#ffd6a5", "#9d4edd"])), 0.2, 0.9, {"gravity": -1})
-	audio.music_box(at + Vector3.UP * 0.5, int(now * 2.0))
-	if d.auth == "visual":
+	for p in _projectiles:
+		if not p.active or p.stuck or p.shooter == null or not d.owner.is_enemy(p.shooter):
+			continue
+		if not p.cfg.has("explosion") and not p.visual in ["arrow", "tknife"]:
+			continue
+		var at: Vector3 = p.pos
+		if at.distance_to(head) > float(cfg.range) or not phys.los(head, at, true):
+			continue
+		p.active = false
+		if p.whistle:
+			p.whistle.stop()
+		p.whistle = null
+		_hide(_buf[p.visual], p.idx)
+		_dirty[p.visual] = true
+		fx.tracer(head, at, cfg.colors.glow, 0.07, 0.16)
+		fx.energy_hit(at, cfg.colors.glow)
+		audio.zap(at)
+		d.next_shot = now + float(cfg.gap)
+		d.zaps -= 1
+		if d.zaps <= 0:
+			_undeploy(d)
 		return
+
+
+## Where a Pocket Zipline fired along `dir` would go: {a, b (feet positions), wall}, empty if it cannot.
+func zip_spot(owner: Actor, cfg: Dictionary, origin: Vector3, dir: Vector3) -> Dictionary:
+	if traversal == null:
+		return {}
+	var hit := phys.raycast(origin, dir, float(cfg.range), true)
+	if hit.is_empty():
+		return {}
+	var n: Vector3 = hit.normal
+	var wall := n.y < 0.6
+	var up := Vector3(0, Traversal.CABLE_UP, 0)
+	var b: Vector3 = hit.point if not wall else (hit.point as Vector3) + Vector3(n.x, 0, n.z).normalized() * 0.25 - up
+	var a := owner.pos
+	var line := (b + up) - (a + up)
+	if line.length() < float(cfg.minRange):
+		return {}
+	# the cable needs a clear run, and room above your head
+	if not phys.los(a + Vector3(0, 1.0, 0), a + up, true) or not phys.los(a + up, b + up - line.normalized() * 0.4, true):
+		return {}
+	return {"a": a, "b": b, "wall": wall}
+
+
+func _hang_zip(owner: Actor, auth: String, spot: Dictionary, until: float) -> void:
+	var cfg: Dictionary = Cfg.GADGETS.pocketZip
+	for d in _deployed.duplicate():
+		if d.owner == owner and d.kind == "zip":
+			_undeploy(d)
+	var i := traversal.add_line(spot.a, spot.b, spot.wall, cfg.colors.main)
+	_deployed.append({"kind": "zip", "owner": owner, "auth": auth, "until": until, "node": Node3D.new(), "body": null, "pos": spot.a, "to": spot.b, "yaw": 1.0 if spot.wall else 0.0, "next_shot": 0.0, "head": null, "line": i})
+	audio.zip_grab((spot.a as Vector3) + Vector3(0, 2, 0))
+
+
+func _cut_zip(d: Dictionary) -> void:
 	for a in actors.call():
-		if not a.alive or a.health >= a.max_health or a.pos.distance_to(at) > float(cfg.range):
-			continue
-		if a != d.owner and (d.owner.team < 0 or a.team != d.owner.team):
-			continue
-		if d.auth == "claims":
-			if on_heal_claim.is_valid():
-				on_heal_claim.call(a, float(cfg.heal) * 0.5)
-		else:
-			a.health = minf(a.max_health, a.health + float(cfg.heal) * 0.5)
-
-
-## Is a playing Music Box of `owner`'s near `at`? (the host checks a guest's heals with it)
-func music_near(owner: Actor, at: Vector3) -> bool:
-	for d in _deployed:
-		if d.kind == "music" and d.owner == owner and at.distance_to(d.pos) < float(Cfg.GADGETS.musicBox.range) + 2.0:
-			return true
-	return false
+		if a.zip != null and int(a.zip.line) == int(d.line):
+			a.end_zip()
+	traversal.remove_line(d.line)
 
 
 ## Throw / place a gadget (auth as for fire(): "" = this game's own, "visual" = someone else's, replayed).
@@ -1020,9 +1095,6 @@ func throw_gadget(shooter: Actor, gid: String, origin: Vector3, dir: Vector3, au
 	shooter.reveal_at = now
 	if cfg.has("deploy"):
 		_deploy(shooter, gid, origin, dir, auth)
-		return
-	if cfg.has("juice"):
-		_drink(shooter, cfg, auth)
 		return
 	if cfg.has("heal"):
 		heal_burst(shooter, auth)
@@ -1128,6 +1200,11 @@ func _deploy(owner: Actor, gid: String, origin: Vector3, dir: Vector3, auth: Str
 	if cfg.deploy == "portal":
 		_deploy_portal(owner, cfg, origin, dir, auth)
 		return
+	if cfg.deploy == "zip":
+		var spot := zip_spot(owner, cfg, origin, dir)
+		if not spot.is_empty():
+			_hang_zip(owner, auth, spot, now + cfg.life)
+		return
 	if cfg.deploy == "barricade":
 		# the Heavy's Mesh Shield: a big hex-wire wall a couple of steps ahead, facing where you look
 		var fl := Vector3(dir.x, 0, dir.z)
@@ -1177,23 +1254,22 @@ func _deploy(owner: Actor, gid: String, origin: Vector3, dir: Vector3, auth: Str
 		body.queue_free()
 		d.body = null
 		d.next_shot = now
-	elif cfg.deploy == "music":
-		var case_ := Mats.plastic(cfg.colors.main, {"rough": 0.3})
-		var trim := Mats.metal("#e0a850", 0.3)
-		node.add_child(Geo.rounded_box(0.62, 0.34, 0.46, 2, 0.05).mesh_instance(case_, Vector3(0, 0.17, 0)))
-		node.add_child(Geo.box(0.62, 0.03, 0.46).mesh_instance(case_, Vector3(0, 0.55, 0.26), Basis(Vector3.RIGHT, 1.25)))
-		node.add_child(Geo.box(0.66, 0.03, 0.50).mesh_instance(trim, Vector3(0, 0.33, 0)))
-		var dancer := Node3D.new()
-		dancer.position = Vector3(0, 0.36, 0)
-		var white := Mats.plastic(cfg.colors.accent, {"rough": 0.4})
-		dancer.add_child(Geo.cylinder(0.02, 0.02, 0.24, 8).mesh_instance(trim, Vector3(0, 0.12, 0)))
-		dancer.add_child(Geo.cone(0.13, 0.12, 14).mesh_instance(Mats.plastic("#ff8fab", {"rough": 0.4}), Vector3(0, 0.24, 0)))
-		dancer.add_child(Geo.capsule(0.04, 0.1, 4, 8).mesh_instance(white, Vector3(0, 0.33, 0)))
-		dancer.add_child(Geo.sphere(0.05, 10, 8).mesh_instance(white, Vector3(0, 0.45, 0)))
-		for s in [-1, 1]: dancer.add_child(Geo.capsule(0.015, 0.16, 3, 6).mesh_instance(white, Vector3(s * 0.06, 0.46, 0), Basis(Vector3.BACK, s * 0.5)))
-		node.add_child(dancer)
-		node.add_child(Geo.torus(float(cfg.range), 0.035, 4, 64).mesh_instance(Mats.glow(cfg.colors.glow, 0.8), Vector3(0, 0.05, 0), Basis(Vector3.RIGHT, PI / 2), false))
-		d.head = dancer
+	elif cfg.deploy == "zapper":
+		var case_ := Mats.plastic(cfg.colors.main, {"rough": 0.35})
+		var trim := Mats.plastic(cfg.colors.accent, {"rough": 0.3})
+		node.add_child(Geo.cylinder(0.24, 0.32, 0.12, 18).mesh_instance(case_, Vector3(0, 0.06, 0)))
+		node.add_child(Geo.cylinder(0.05, 0.07, 0.55, 10).mesh_instance(case_, Vector3(0, 0.36, 0)))
+		for y in [0.66, 1.34]:
+			node.add_child(Geo.cylinder(0.2, 0.2, 0.06, 18).mesh_instance(trim, Vector3(0, y, 0)))
+		for k in 8:
+			var a := k * TAU / 8
+			node.add_child(Geo.cylinder(0.012, 0.012, 0.64, 6).mesh_instance(case_, Vector3(cos(a) * 0.18, 1.0, sin(a) * 0.18)))
+		var tube := Node3D.new()
+		tube.position = Vector3(0, 1.0, 0)
+		tube.add_child(Geo.capsule(0.07, 0.42, 4, 12).mesh_instance(Mats.glow(cfg.colors.glow, 2.6), Vector3.ZERO, Basis(), false))
+		node.add_child(tube)
+		d.head = tube
+		d.zaps = int(cfg.zaps)
 		body.queue_free()
 		d.body = null
 		d.next_shot = now
@@ -1221,6 +1297,8 @@ func _undeploy(d: Dictionary) -> void:
 	_deployed.erase(d)
 	if d.has("exit") and _deployed.has(d.exit):
 		_undeploy(d.exit)
+	if d.kind == "zip":
+		_cut_zip(d)
 	fx.reassemble(d.pos + Vector3(0, -0.5, 0), ["#ffd23f", "#3a86ff"])
 	(d.node as Node).queue_free()
 
@@ -1347,11 +1425,11 @@ func _update_sensor(d: Dictionary) -> void:
 			_mark(a)
 
 
-func _mark(a: Actor) -> void:
+func _mark(a: Actor, secs := 0.5) -> void:
 	var l: Label3D = null
 	for m in _marks:
 		if m.until <= now or m.actor == a:
-			m.until = now + 0.5
+			m.until = maxf(m.until, now + secs) if m.actor == a else now + secs
 			m.actor = a
 			l = m.node
 			break
@@ -1365,7 +1443,7 @@ func _mark(a: Actor) -> void:
 		l.modulate = Color("#ff4d6d")
 		l.outline_size = 18
 		add_child(l)
-		_marks.append({"node": l, "until": now + 0.5, "actor": a})
+		_marks.append({"node": l, "until": now + secs, "actor": a})
 	l.visible = true
 
 
@@ -1396,8 +1474,10 @@ func _update_deployed(_dt: float) -> void:
 		if d.kind == "sensor":
 			_update_sensor(d)
 			continue
-		if d.kind == "music":
-			_update_music(d)
+		if d.kind == "zapper":
+			_update_zapper(d)
+			continue
+		if d.kind == "zip":
 			continue
 		if d.kind == "portal":
 			_update_portal(d)
@@ -1599,19 +1679,18 @@ func _update_fires(dt: float) -> void:
 	var keep := []
 	for z in _fires:
 		if now >= z.until or z.shooter == null:
-			if z.has("node"):
-				(z.node as Node).queue_free()
 			continue
 		keep.append(z)
 		var zp: Vector3 = z.pos
-		if z.has("node"):  # jelly or jacks: sinks away in its last half second
-			(z.node as Node3D).scale.y = clampf((float(z.until) - now) * 2.0, 0.02, 1.0)
-		for i in (0 if z.has("node") else 3):
-			var a := randf() * TAU
-			var rr := sqrt(randf()) * float(z.r)
-			fx.glow.emit(zp + Vector3(cos(a) * rr, 0.15, sin(a) * rr), Vector3(U.rand(-0.3, 0.3), U.rand(1.5, 3.2), U.rand(-0.3, 0.3)), U.col(U.pick(["#ff6b2b", "#ffb347", "#ffd23f", "#d62828"])), U.rand(0.25, 0.5), U.rand(0.3, 0.6), {"gravity": -2, "drag": 1})
-		if not z.has("node") and randf() < 0.3:
-			fx.soft.emit(zp + Vector3(U.rand(-1, 1), 0.6, U.rand(-1, 1)), Vector3(0, U.rand(0.8, 1.6), 0), Color(0.25, 0.22, 0.2), U.rand(0.8, 1.4), U.rand(0.8, 1.4), {"grow": 1.5, "drag": 1, "alpha": 0.35})
+		if z.has("gas"):
+			_gas_puffs(z, dt)
+		else:
+			for i in 3:
+				var a := randf() * TAU
+				var rr := sqrt(randf()) * float(z.r)
+				fx.glow.emit(zp + Vector3(cos(a) * rr, 0.15, sin(a) * rr), Vector3(U.rand(-0.3, 0.3), U.rand(1.5, 3.2), U.rand(-0.3, 0.3)), U.col(U.pick(["#ff6b2b", "#ffb347", "#ffd23f", "#d62828"])), U.rand(0.25, 0.5), U.rand(0.3, 0.6), {"gravity": -2, "drag": 1})
+			if randf() < 0.3:
+				fx.soft.emit(zp + Vector3(U.rand(-1, 1), 0.6, U.rand(-1, 1)), Vector3(0, U.rand(0.8, 1.6), 0), Color(0.25, 0.22, 0.2), U.rand(0.8, 1.4), U.rand(0.8, 1.4), {"grow": 1.5, "drag": 1, "alpha": 0.35})
 		z.tick -= dt
 		if z.tick > 0:
 			continue
@@ -1624,12 +1703,24 @@ func _update_fires(dt: float) -> void:
 			if sh.team >= 0 and a.team == sh.team:
 				continue
 			var d := Vector2(a.pos.x - zp.x, a.pos.z - zp.z).length()
-			if d > float(z.r) or absf(a.pos.y - zp.y) > 1.8:
+			if d > float(z.r) or absf(a.pos.y - zp.y) > float(z.get("h", 1.8)):
 				continue
+			if z.has("gas") and not phys.los(zp + Vector3(0, 1.0, 0), a.chest_pos(), true):
+				continue  # gas does not go through a wall
 			apply_damage(a, sh, float(z.dps) * 0.25, false, a.chest_pos(), z.wid, Vector3.UP)
 		_auth = "full"
 		_flush_claims()
 	_fires = keep
+
+
+## A few big puffs a second, not hundreds of small ones: a cloud is mostly overdraw.
+func _gas_puffs(z: Dictionary, dt: float) -> void:
+	z.puff -= dt
+	if z.puff > 0:
+		return
+	z.puff = 0.085
+	var o := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * float(z.r) * 0.8
+	fx.soft.emit((z.pos as Vector3) + Vector3(o.x, U.rand(0.3, 1.9), o.y), Vector3(U.rand(-0.3, 0.3), U.rand(0.05, 0.3), U.rand(-0.3, 0.3)), U.col(U.pick([z.gas.main, z.gas.glow, z.gas.main])), U.rand(1.6, 2.4), U.rand(1.6, 2.4), {"grow": 0.7, "drag": 0.8, "alpha": 0.62})
 
 
 ## Arrows stuck inside `box` (their middle point).
@@ -1917,12 +2008,15 @@ func clear() -> void:
 		(m.node as Node).queue_free()
 	_marks.clear()
 	barriers.clear()
-	for z in _fires:
-		if z.has("node"):
-			(z.node as Node).queue_free()
 	_fires.clear()
+	_sonars.clear()
+	for z in _floats:
+		(z.node as Node).queue_free()
+	_floats.clear()
 	_burns.clear()
 	for d in _deployed.duplicate():
+		if d.kind == "zip":
+			_cut_zip(d)
 		(d.node as Node).queue_free()
 	_deployed.clear()
 	_stuck_life.fill(0)
@@ -2232,6 +2326,10 @@ func pack_deployments(actors: Array) -> Array:
 		out.append(["smoke", 0, Snapshot.v3(s.pos), s.until - now, s.r])
 	for fire in _fires:
 		out.append(["fire", actors.find(fire.shooter), Snapshot.v3(fire.pos), fire.until - now, fire.r, fire.wid])
+	for q in _sonars:
+		out.append(["sonar", actors.find(q.owner), Snapshot.v3(q.pos), q.next - now, q.left])
+	for z in _floats:
+		out.append(["float", actors.find(z.owner), Snapshot.v3(z.pos), z.until - now])
 	for v in _vortices:
 		out.append(["vortex", actors.find(v.owner), Snapshot.v3(v.pos), now - v.born])
 	return out
@@ -2268,6 +2366,12 @@ func restore_deployments(rows: Array, actors: Array) -> void:
 				_add_patch(owner, row[5], at, now + left, "visual")
 			"fire":
 				_fires.append({"pos": at, "r": row[4], "until": now + left, "dps": 0, "shooter": owner, "auth": "visual", "tick": 0.0, "wid": row[5]})
+			"sonar":
+				_sonars.append({"pos": at, "owner": owner, "next": now + left, "left": int(row[4]), "cfg": Cfg.GADGETS.sonarBall.explosion.sonar})
+			"float":
+				_add_float(owner, at, now + left)
+			"zip":
+				_hang_zip(owner, "visual", {"a": at, "b": Snapshot.vec(row[5]), "wall": row[4] > 0.5}, now + left)
 			"vortex":
 				start_vortex(owner, at, "visual")
 				_vortices.back().born = now - left
@@ -2289,8 +2393,8 @@ func restore_deployments(rows: Array, actors: Array) -> void:
 					_deployed.back().pos = at
 					_deployed.back().until = now + left
 				mark.until = now + left
-			"pad", "sensor", "turret", "music":
-				var gid: String = {"pad": "launchPad", "sensor": "motionSensor", "turret": "turret", "music": "musicBox"}[row[0]]
+			"pad", "sensor", "turret", "zapper":
+				var gid: String = {"pad": "launchPad", "sensor": "motionSensor", "turret": "turret", "zapper": "bugZapper"}[row[0]]
 				var dir := U.yaw_fwd(row[4])
 				_deploy(owner, gid, at - dir * 1.6, dir, "visual")
 				var d: Dictionary = _deployed.back()

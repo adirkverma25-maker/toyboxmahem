@@ -153,30 +153,37 @@ func _draw() -> void:
 			_shape([Vector2(78, 12), Vector2(70, 40), Vector2(50, 22)])
 			_line([Vector2(60, 30), Vector2(34, 62)], 18)
 			_line([Vector2(34, 62), Vector2(14, 88)], 6)
-		"juiceBox":
-			draw_rect(Rect2(26, 34, 44, 54), tint)
-			_line([Vector2(58, 34), Vector2(58, 16), Vector2(76, 8)], 7)
-		"jellyJar":
-			draw_rect(Rect2(30, 14, 40, 12), tint)
-			_line([Vector2(28, 34), Vector2(72, 34), Vector2(72, 86), Vector2(28, 86)], 8, true)
-			_dot(Vector2(50, 62), 14)
-		"jacks":
-			for a in 3:
-				var d := Vector2.from_angle(a * PI / 3 + PI / 6) * 34
-				_line([Vector2(50, 50) - d, Vector2(50, 50) + d], 8)
-				_dot(Vector2(50, 50) - d, 9)
-				_dot(Vector2(50, 50) + d, 9)
-		"jackBox":
-			draw_rect(Rect2(24, 58, 52, 32), tint)
-			_line([Vector2(40, 56), Vector2(60, 50), Vector2(40, 44), Vector2(58, 38)], 5)
-			_dot(Vector2(50, 24), 13)
-		"musicBox":
-			_dot(Vector2(32, 76), 12)
-			_dot(Vector2(72, 68), 12)
-			_line([Vector2(42, 76), Vector2(42, 24), Vector2(82, 16), Vector2(82, 68)], 8)
-		"marbleBomb":
-			for c in [Vector2(34, 38), Vector2(66, 36), Vector2(50, 64), Vector2(24, 70), Vector2(78, 68)]:
-				_dot(c, 13)
+		"stinkBomb":
+			_dot(Vector2(50, 66), 24)
+			draw_rect(Rect2(42, 32, 16, 14), tint)
+			for x in [30, 50, 70]:
+				_line([Vector2(x, 28), Vector2(x + 6, 20), Vector2(x - 4, 14), Vector2(x + 2, 6)], 5)
+		"sonarBall":
+			_dot(Vector2(50, 50), 12)
+			for r in [24, 38]:
+				_ring(Vector2(50, 50), r, 6, -0.9, 0.9)
+				_ring(Vector2(50, 50), r, 6, PI - 0.9, PI + 0.9)
+		"vanishBomb":
+			for i in 8:
+				_ring(Vector2(50, 52), 32, 7, i * TAU / 8, i * TAU / 8 + 0.45)
+			_dot(Vector2(40, 48), 6)
+			_dot(Vector2(60, 48), 6)
+		"bugZapper":
+			draw_rect(Rect2(26, 12, 48, 10), tint)
+			draw_rect(Rect2(26, 78, 48, 10), tint)
+			for x in [30, 70]:
+				_line([Vector2(x, 22), Vector2(x, 78)], 5)
+			_line([Vector2(56, 28), Vector2(42, 50), Vector2(58, 50), Vector2(44, 72)], 7)
+		"pocketZip":
+			_line([Vector2(10, 22), Vector2(90, 46)], 6)
+			_dot(Vector2(50, 34), 9)
+			_line([Vector2(50, 38), Vector2(50, 60)], 6)
+			_line([Vector2(34, 86), Vector2(50, 60), Vector2(66, 86)], 8)
+		"floatCube":
+			_line([Vector2(28, 62), Vector2(72, 62), Vector2(72, 92), Vector2(28, 92)], 8, true)
+			for x in [30, 50, 70]:
+				_line([Vector2(x - 9, 30), Vector2(x, 18), Vector2(x + 9, 30)], 6)
+				_line([Vector2(x, 20), Vector2(x, 48)], 6)
 		"melter":
 			_shape([Vector2(50, 10), Vector2(74, 50), Vector2(66, 68), Vector2(34, 68), Vector2(26, 50)])
 			_line([Vector2(16, 84), Vector2(36, 78), Vector2(56, 86), Vector2(84, 78)])

@@ -39,8 +39,12 @@ static func try_gadget(a: Actor, now: float, deps: Dictionary) -> bool:
 		cd = float(g.remote.ready)  # thrown: it can be blown as soon as it's out
 	if g.get("deploy", "") == "portal" and not deps.combat.has_portal_mark(a):
 		cd = 1.0  # placing the mark; the full recharge starts when the portal opens
-	a.gadget_ready_at = now + cd
 	var th := gadget_throw(a)
+	if g.get("deploy", "") == "zip":
+		th = [a.eye_pos(), a.forward()]
+		if deps.combat.zip_spot(a, g, th[0], th[1]).is_empty():
+			return false  # too close, too far or something in the way: keep it
+	a.gadget_ready_at = now + cd
 	deps.combat.throw_gadget(a, a.gadget, th[0], th[1])
 	deps.audio.punch(false, _src(a))
 	return true

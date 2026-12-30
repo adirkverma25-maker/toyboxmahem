@@ -458,10 +458,11 @@ func set_nav_mode(on: bool) -> void:
 ## Standing pieces whose box comes within r of center.
 func pieces_in_sphere(center: Vector3, r: float) -> Array[int]:
 	var out: Array[int] = []
+	var r2 := r * r
 	for p in pieces:
-		if p.broken or not p.body:
+		if p.broken:
 			continue
-		if closest_point(p.id, center).distance_to(center) <= r:
+		if center.distance_squared_to(center.clamp(p.mn, p.mx)) <= r2 and p.body:
 			out.append(p.id)
 	return out
 
