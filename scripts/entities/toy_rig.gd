@@ -66,7 +66,9 @@ static func capsule(r: float, l: float) -> Geo:
 
 
 static func P(c, opts := {}) -> StandardMaterial3D:
-	return Mats.plastic(c, opts)
+	var o := opts.duplicate()
+	o.rim = 0.4
+	return Mats.plastic(c, o)
 
 
 func _init(d: Dictionary) -> void:

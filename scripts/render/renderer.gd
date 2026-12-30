@@ -93,7 +93,7 @@ func set_quality(q: String) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality(
 		RenderingServer.SHADOW_QUALITY_SOFT_HIGH if ultra else (RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if hi else (RenderingServer.SHADOW_QUALITY_SOFT_LOW if q == "medium" else RenderingServer.SHADOW_QUALITY_HARD)))
 	# half-resolution screen-space effects keep High / Ultra affordable
-	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM if ultra else RenderingServer.ENV_SSAO_QUALITY_LOW, true, 0.5, 2, 50, 300)
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM if ultra else (RenderingServer.ENV_SSAO_QUALITY_LOW if hi else RenderingServer.ENV_SSAO_QUALITY_VERY_LOW), true, 0.5, 2, 50, 300)
 	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_LOW, true, 0.5, 2, 50, 300)
 	RenderingServer.environment_set_sdfgi_ray_count(RenderingServer.ENV_SDFGI_RAY_COUNT_16)
 	RenderingServer.environment_set_sdfgi_frames_to_converge(RenderingServer.ENV_SDFGI_CONVERGE_IN_30_FRAMES)
@@ -106,7 +106,7 @@ func set_quality(q: String) -> void:
 			(l as Light3D).visible = q != "low" or (l as Light3D).light_energy > 15 * Lighting.POINT_SCALE
 	if e:
 		e.glow_enabled = q != "low"
-		e.ssao_enabled = hi
+		e.ssao_enabled = q != "low"
 		e.ssao_radius = 1.2
 		e.ssao_intensity = 1.6
 		# screen-space reflections: off for now (they streak on the glossy plastic toys)

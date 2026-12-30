@@ -1073,6 +1073,14 @@ func train_whistle(pos: Vector3) -> void:
 		return o, 0.35, pos, "Amb", 10)
 
 
+func crossing_bell(pos: Vector3) -> void:
+	_play("crossbell", func():
+		var o := []
+		for f in [[1180.0, 0.11], [1770.0, 0.06], [2960.0, 0.03]]:
+			o.append(_T("sine", f[0], f[0], 0.0, 0.45, _E(0.002, 0.4, f[1])))
+		return o, 0.5, pos, "Amb", 14)
+
+
 func train_chug(pos: Vector3) -> void:
 	_play("chug", func(): return [_N("white", "bandpass", 1200, 1.2, 0, _E(0.005, 0.08, 0.6))], 0.18, pos, "Amb", 8)
 

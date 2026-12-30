@@ -1383,6 +1383,10 @@ func update(dt: float, now: float) -> void:
 		_progress_pos = a.pos
 	if now < _unstick_until:
 		it.wish = _unstick_dir
+	# a train is coming: wait for it, or get off the track
+	var life = w.ambient.call() if w.has("ambient") else null
+	if life and life.has_method("mind_the_train"):
+		it.wish = life.mind_the_train(a.pos, it.wish)
 	# on a zipline or flying off a pad: hands off (a stray jump would let go)
 	if a.zip != null or a.launched:
 		it.jump = false

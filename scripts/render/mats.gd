@@ -13,10 +13,11 @@ static func std(color = "#ffffff", rough := 0.5, metal := 0.0) -> StandardMateri
 	return m
 
 
-## Glossy toy plastic with clearcoat and subtle scratches. opts: rough, emissive, emissive_intensity, clearcoat, metal
+## Glossy toy plastic with clearcoat and subtle scratches. opts: rough, emissive, emissive_intensity, clearcoat, metal,
+## rim (light caught along the outline, for the toys themselves)
 static func plastic(color, opts := {}) -> StandardMaterial3D:
 	var col := U.col(color)
-	var key := "%s|%s|%s|%s|%s|%s" % [col.to_html(), opts.get("rough", 0.38), opts.get("emissive", ""), opts.get("emissive_intensity", 0), opts.get("clearcoat", 0.6), opts.get("metal", 0)]
+	var key := "%s|%s|%s|%s|%s|%s|%s" % [col.to_html(), opts.get("rough", 0.38), opts.get("emissive", ""), opts.get("emissive_intensity", 0), opts.get("clearcoat", 0.6), opts.get("metal", 0), opts.get("rim", 0.0)]
 	if _plastic.has(key):
 		return _plastic[key]
 	var m := StandardMaterial3D.new()
@@ -31,6 +32,10 @@ static func plastic(color, opts := {}) -> StandardMaterial3D:
 		m.clearcoat_enabled = true
 		m.clearcoat = cc
 		m.clearcoat_roughness = 0.25
+	if float(opts.get("rim", 0.0)) > 0:
+		m.rim_enabled = true
+		m.rim = opts.rim
+		m.rim_tint = 0.55
 	if opts.has("emissive") and float(opts.get("emissive_intensity", 0)) > 0:
 		m.emission_enabled = true
 		m.emission = U.col(opts.emissive)

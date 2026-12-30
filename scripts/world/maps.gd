@@ -3,11 +3,26 @@ class_name Maps
 
 const Lantern = preload("res://scripts/world/arena_lantern.gd")
 const Petals = preload("res://scripts/world/lantern_ambient.gd")
-const MAP_ORDER := ["bedroom", "rome", "toycity", "valley", "lantern"]
+const Crossroads = preload("res://scripts/world/arena_crossroads.gd")
+const Whistlestop = preload("res://scripts/world/crossroads_ambient.gd")
+const MAP_ORDER := ["bedroom", "rome", "toycity", "valley", "lantern", "crossroads"]
 
 
 static func get_map(id: String) -> Dictionary:
 	match id:
+		"crossroads":
+			return {
+				"id": "crossroads", "name": "Crossroads",
+				"blurb": "New. A railway station out on the plains: an acre of farm with berry rows and a hay barn, two railroad tracks, and a clubhouse over the platform. Mind the train.",
+				"loading": "Laying the rails", "build": Crossroads.build,
+				"ambient": func(arena, phys, _fx, audio): return Whistlestop.new(arena, phys, audio),
+				"pads": Crossroads.PADS, "zips": Crossroads.ZIPS, "hillSites": Crossroads.sites(),
+				"sectors": Crossroads.sectors(), "homes": Crossroads.HOMES.duplicate(), "highY": 4.2, "blockDrops": false,
+				"sky": {"daylight": {"bg": "#efd9ae", "fog": ["#ecd0a0", 60.0, 250.0], "hemi": ["#ffe9c4", "#9a6238"], "power": 1.10, "sun": "#ffd596", "exposure": 1.0},
+					"background": "#ecd3a0", "fog": ["#ecd0a0", 60.0, 250.0], "env": 0.55, "exposure": 0.95, "hemi": ["#ffe6c0", "#8f5a34", 0.9]},
+				"menuCam": {"r": 34.0, "h": 20.0}, "views": Crossroads.VIEWS,
+				"ffaIntro": "Seven toys start up high: the clubhouse roof, the barn and the water tower. When the bell rings, get off the track.",
+			}
 		"lantern":
 			return {
 				"id":"lantern", "name":"Lantern Hills",

@@ -150,8 +150,10 @@ func _init_game() -> void:
 	var hy: float = map.highY
 	# never on a breakable floor panel (it could be gone by the time someone spawns there)
 	# Keep first contact in the original arena. Side districts are flank routes.
-	var spawn_limit := 34.0 if map.id in ["toycity","lantern"] else INF
-	spawn_points = nav.spawn_points(22, func(n): return absf(n.pos.x) < spawn_limit and n.open >= 6 and n.pos.y < hy - 1 and n.get("under", -1) < 0)
+	var spawn_limit := 34.0 if map.id in ["toycity","lantern"] else (44.0 if map.id == "crossroads" else INF)
+	# Crossroads is wide: more places, so that a team comes back together, and never on the rails
+	var wide: bool = map.id == "crossroads"
+	spawn_points = nav.spawn_points(40 if wide else 22, func(n): return (not wide or absf(n.pos.x + 1.0) > 4.0) and absf(n.pos.x) < spawn_limit and n.open >= 6 and n.pos.y < hy - 1 and n.get("under", -1) < 0)
 	shelf_spawns = nav.spawn_points(10, func(n): return absf(n.pos.x) < spawn_limit and n.pos.y > hy and n.open >= 3 and n.get("under", -1) < 0)
 	print("[nav] %d nodes in sealed pockets (no spawns there)" % nav.sealed_nodes().size())
 	weather = Weather.new()
@@ -168,6 +170,8 @@ func _init_game() -> void:
 		return 0.0 if d == INF else p.y - d)
 	ambient = map.ambient.call(arena, phys, fx, audio)
 	r.world.add_child(ambient)
+	if "clock" in ambient and ambient.clock is Callable:
+		ambient.clock = _day_seconds
 	traversal = Traversal.new(phys, audio, fx, map.pads, map.zips)
 	traversal.destruction = destruction
 	r.world.add_child(traversal)
@@ -550,7 +554,7 @@ func _autotest() -> void:
 				if not clear: bad+=1
 				print("[interiors] two-way route via ",middle,": ",clear)
 		var shot_i := 0
-		var blds: Dictionary = {"rome": ArenaRome.BUILDINGS, "valley": ArenaValley.BUILDINGS, "lantern": Maps.Lantern.BUILDINGS}.get(Maps.selected().id, ArenaToyCity.BUILDINGS)
+		var blds: Dictionary = {"rome": ArenaRome.BUILDINGS, "valley": ArenaValley.BUILDINGS, "lantern": Maps.Lantern.BUILDINGS, "crossroads": Maps.Crossroads.BUILDINGS}.get(Maps.selected().id, ArenaToyCity.BUILDINGS)
 		for key in blds:
 			var d: Dictionary = blds[key]
 			var levels := [0.0, 3.6]
@@ -693,15 +697,26 @@ func _autotest() -> void:
 		return
 	if screen == "views":
 		# photograph the map from the vantage points in its "views" list ([eye, look-at] pairs; needs --shots)
+		RenderingServer.render_loop_enabled = false  # drawn only for the photos: without a GPU a frame takes seconds
 		await get_tree().create_timer(1.0).timeout
 		start_match("normal", "training")
 		while match_.phase != "playing":
 			await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
 		var vi := 0
+		var only := ""  # --only=<n>: just that one
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--only="):
+				only = arg.trim_prefix("--only=")
 		for v in map.get("views", []):
+			if only != "" and only != str(vi):
+				vi += 1
+				continue
+			var began := Time.get_ticks_msec()
 			var eye: Vector3 = v[0]
 			var dv: Vector3 = (v[1] as Vector3) - eye
-			for f in 12:
+			for f in 7:
+				RenderingServer.render_loop_enabled = f > 2
 				player.actor.teleport(eye - Vector3(0, 1.5, 0))
 				player.actor.vel = Vector3.ZERO
 				player.actor.yaw = atan2(-dv.x, -dv.z)
@@ -709,6 +724,8 @@ func _autotest() -> void:
 				await get_tree().process_frame
 			if shots != "":
 				_shot(shots + "/view_%s_%d.png" % [map.id, vi])
+			print("[view] %d: %d ms, %d draw calls, %d k tris" % [vi, Time.get_ticks_msec() - began,
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
 			vi += 1
 		get_tree().quit()
 		return
@@ -1220,6 +1237,7 @@ func _world_dict() -> Dictionary:
 			return {"pos": s.pos, "radius": s.def.radius, "height": s.def.height},
 		"team_mode": Modes.MODES[mode].teams, "mode": mode,
 		"traversal": func(): return traversal,
+		"ambient": func(): return ambient,
 	}
 
 

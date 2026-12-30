@@ -18,3 +18,4 @@
 
 # plan-execution scratch
 /.superpowers/
+__pycache__/
