@@ -84,7 +84,72 @@ func reset(now: float) -> void:
 		_refresh_sector_scores()
 
 
+## Gem Run's vault and bank stand on the ground, never on a roof, a deck or a platform: spots where nothing walkable
+## lies lower close by, with room to fight round them. Found from the bots' walking map, so every arena has them.
+var ground_sites: Array = []
+
+
+func find_ground_sites(nav: NavGraph) -> void:
+	ground_sites.clear()
+	var shut := nav.sealed_nodes()
+	var ok := []
+	for i in nav.nodes.size():
+		var n: Dictionary = nav.nodes[i]
+		if shut.has(i) or not nav.node_open(i) or (n.links as Array).size() < 4:
+			continue
+		var p: Vector3 = n.pos
+		var fits := true
+		for o: Dictionary in nav.nodes:
+			var d := Vector2(o.pos.x - p.x, o.pos.z - p.z).length()
+			if d < 9.0 and o.pos.y < p.y - (0.25 + d * 0.12):  # a slope may fall away, a step down may not
+				fits = false
+				break
+		if not fits:
+			continue
+		for k in 8:
+			var edge := p + Vector3(cos(k * TAU / 8), 0, sin(k * TAU / 8)) * 2.4
+			var g := phys.ray_dist(edge + Vector3(0, 1.5, 0), Vector3.DOWN, 2.2, true)
+			if absf(g - 1.5) > 0.4 or not phys.los(p + Vector3(0, 1.0, 0), edge + Vector3(0, 1.0, 0), true):
+				fits = false
+				break
+		if fits:
+			ok.append(p)
+	# spread them out: each next one is the farthest from those already picked
+	if ok.is_empty():
+		return
+	var middle := Vector3.ZERO
+	ok.sort_custom(func(a, b): return a.distance_squared_to(middle) < b.distance_squared_to(middle))
+	ground_sites.append(ok[0])
+	while ground_sites.size() < 9:
+		var best := -1.0
+		var pick := Vector3.ZERO
+		for p in ok:
+			var d := INF
+			for q in ground_sites: d = minf(d, p.distance_to(q))
+			if d > best:
+				best = d
+				pick = p
+		if best < 9.0:
+			break
+		ground_sites.append(pick)
+
+
+var _last_vault := Vector3.INF
+
+
 func _new_run() -> GemRun:
+	if ground_sites.size() >= 2:
+		var spots := ground_sites.duplicate()
+		spots.shuffle()
+		if (spots[0] as Vector3).is_equal_approx(_last_vault):
+			spots.push_back(spots.pop_front())
+		_last_vault = spots[0]
+		var bank: Vector3 = spots[1]
+		for p in spots:  # a carry worth defending: 20 m or more when the map has it
+			if p.distance_to(_last_vault) >= 20.0:
+				bank = p
+				break
+		return GemRun.new(phys, _last_vault, bank)
 	var vault := _draw_site()
 	return GemRun.new(phys, _snap(vault), _snap(_draw_site(vault)))
 

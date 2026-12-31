@@ -297,12 +297,13 @@ func _start_fall(amount: int, speed: float, size: Vector3, color: Color, spread:
 	add_child(_rain)
 	# drops stop on roofs and floors
 	_field = GPUParticlesCollisionHeightField3D.new()
-	_field.size = Vector3(48, _top() - _bounds.position.y, 48)
+	# one picture of the whole map from above, taken once. It must not follow the camera: then every step you take draws
+	# the entire map a second time (that was most of the slowness in snow and rain)
+	_field.size = Vector3(_bounds.size.x, _top() - _bounds.position.y, _bounds.size.z)
 	_field.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_512
-	_field.follow_camera_enabled = true
 	_field.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED
 	add_child(_field)
-	_field.global_position = Vector3(0, _bounds.position.y + _field.size.y / 2.0, 0)
+	_field.global_position = Vector3(_bounds.get_center().x, _bounds.position.y + _field.size.y / 2.0, _bounds.get_center().z)
 
 
 func _leaf_ramp() -> GradientTexture1D:
@@ -400,7 +401,6 @@ func _build_tile(at: Vector2i) -> void:
 		_snow_mat = StandardMaterial3D.new()
 		_snow_mat.vertex_color_use_as_albedo = true
 		_snow_mat.roughness = 0.75
-		_snow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_snow_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)

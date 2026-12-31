@@ -305,12 +305,12 @@ const WEAPONS := {
 	## 45 a hit, 12 rounds. A click a little early is kept and fires the moment the gun is ready.
 	"fireworks": {
 		"id": "fireworks", "name": "FIREWORKS", "category": "Thrown explosives", "slotHint": 1,
-		"blurb": "Seven rockets in a paper bag, lit and thrown by hand. A wide 6 m burst: 92 at the heart, down to 3 at the rim. They need 3 m in the air to arm and burst by 24 m. Empty bag? Grab another.",
+		"blurb": "Seven rockets in a paper bag, lit and thrown by hand. A wide 6 m burst: 92 in the middle and still 65 at the very edge. They need 3 m in the air to arm and burst by 24 m. Empty bag? Grab another.",
 		"damage": 92, "headMult": 1.0, "pellets": 1, "magSize": 7, "reserve": 28, "rpm": 75, "auto": false, "thrown": true,
 		"reloadTime": 2.2, "effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
 		"adsZoom": 1.15, "adsTime": 0.15, "adsMoveMult": 0.85,
 		"projectile": {"kind": "projectile", "visual": "firework", "speed": 27, "gravity": 7, "radius": 0.1, "life": 3.0, "minTravel": 3.0, "maxTravel": 24.0},
-		"explosion": {"radius": 6.0, "maxDamage": 92, "edgeDamage": 3, "curve": 2.0, "selfDamageMult": 0.5, "pieceDamage": 45, "stars": true},
+		"explosion": {"radius": 6.0, "maxDamage": 92, "edgeDamage": 65, "curve": 1.0, "selfDamageMult": 0.5, "pieceDamage": 45, "stars": true},
 		"spread": {"hip": 0.8, "ads": 0.2, "move": 0.6, "air": 1.2, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
 		"recoil": {"kind": "random", "pitch": 0.8, "pitchGrowth": 0, "pitchMax": 0.8, "yaw": 0.3, "yawGrowth": 0, "yawBias": 0},
 		"recoveryRate": 9, "recoveryDelay": 0.05, "adsRecoilMult": 0.8,

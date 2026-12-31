@@ -98,7 +98,7 @@ Each class starts with one free gun: Plasti-9 (Light), ATM (Medium) and Foam Fur
 
 Every class carries ten gadgets: eight of its own, plus the Stink Bomb and the Sonar Ball.
 
-**Fireworks** (Medium): seven rockets in a paper bag, thrown by hand. A 6 m burst, 92 damage at the heart and 3 at the rim. They need 3 m of flight to arm and go off by themselves at 24 m. Reload to grab a new bag.
+**Fireworks** (Medium): seven rockets in a paper bag, thrown by hand. A 6 m burst, 92 damage in the middle and 65 at the edge. They need 3 m of flight to arm and go off by themselves at 24 m. Reload to grab a new bag.
 
 - **Free-for-All:** everyone for themselves. First to 30 pops wins.
 - **Team Deathmatch:** 4 v 4, first team to 50.

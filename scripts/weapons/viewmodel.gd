@@ -243,6 +243,15 @@ func _make_hand(color: String, cuff: String, side: float) -> Node3D:
 	return g
 
 
+## The guns not in hand are kept outside the scene, so nothing frees them when the game closes. The release engine then
+## tears their meshes down in the wrong order and crashes (heap corruption on exit, every time).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for m in models.values() + [hand_r, hand_l, flash]:
+			if is_instance_valid(m) and (m as Node).get_parent() == null:
+				(m as Node).free()
+
+
 func _get_model(id: String) -> WeaponModel:
 	var finish := Finishes.selected(id)
 	var key := id + "/" + finish

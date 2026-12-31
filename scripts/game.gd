@@ -203,6 +203,7 @@ func _init_game() -> void:
 	pickups = Pickups.new(spots, fx, audio, events)
 	r.world.add_child(pickups)
 	match_ = Match.new(phys, spawn_points)
+	match_.find_ground_sites(nav)
 	hill_zone = Zones.HillZone.new()
 	r.world.add_child(hill_zone)
 	sector_zones = Zones.SectorZones.new()
@@ -290,6 +291,9 @@ func _init_game() -> void:
 	if audio.music:
 		audio.music.start()
 	ready_ok = true
+	if Bench.wanted() != "":
+		Bench.run(self, Bench.wanted())
+		return
 	_autotest()
 
 
@@ -424,6 +428,16 @@ func _autotest() -> void:
 	if screen == "achicons":
 		await AchievementIcons.run(self, shots if shots != "" else "build/achievement_icons")
 		get_tree().quit()
+		return
+	if screen == "sites":
+		for p: Vector3 in match_.ground_sites: print("[sites] %s (%.1f, %.2f, %.1f)" % [map.id, p.x, p.y, p.z])
+		get_tree().quit()
+		return
+	if screen == "cost":
+		SceneCost.run(self)
+		return
+	if screen == "soak":
+		Soak.run(self, secs)
 		return
 	if screen == "fwperf":
 		FwPerf.run(self)
