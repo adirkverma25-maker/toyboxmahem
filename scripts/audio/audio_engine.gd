@@ -39,6 +39,8 @@ const GUN_KINDS := {
 }
 ## blaster -> [kind, tweaks]
 const GUN_SOUNDS := {
+	"pike": ["launcher", {"pitch": 1.9, "gain": 0.7, "crack": 0.25, "body_tau": 0.02, "thump": 0.45, "thump_f": 150.0, "thump_tau": 0.04, "mech": 0.9, "mech_f": 3200.0, "tail": 0.25}],
+	"gumballer": ["launcher", {"pitch": 1.1, "gain": 0.9, "thump": 1.2, "thump_f": 82.0, "mech": 0.6, "mech_f": 1900.0}],
 	# Lights: bright and snappy. Mediums: mid, a clean crack. Heavies: low, boomy, long.
 	"plasti9": ["pistol", {"pitch": 1.15, "thump": 0.5, "tail": 0.35}],
 	"tumbleweed": ["pistol", {"pitch": 1.05, "thump": 0.8, "thump_f": 90.0, "body_tau": 0.035, "tail": 0.5}],

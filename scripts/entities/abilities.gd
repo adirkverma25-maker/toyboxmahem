@@ -137,6 +137,31 @@ static func try_jab(a: Actor, now: float, jab: Dictionary, deps: Dictionary) -> 
 	return true
 
 
+## Fox Lamp: "azure" lets five foxfires go; "dash" and "beam" are the two ways its Firestorm comes out.
+static func try_fox(a: Actor, now: float, move: String, deps: Dictionary) -> bool:
+	var md := a.melee_def()
+	if not a.alive or not md.has("azure") or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:
+		return false
+	if now < (a.azure_ready_at if move == "azure" else a.storm_ready_at):
+		return false
+	var dir := a.forward()
+	if move == "azure":
+		a.azure_ready_at = now + float(md.azure.cooldown)
+		deps.combat.throw_gadget(a, "foxFires", a.eye_pos(), dir)
+	else:
+		a.storm_ready_at = now + float(md.storm.cooldown)
+		deps.combat.throw_gadget(a, "foxDash" if move == "dash" else "foxBeam", a.eye_pos(), dir)
+		if move == "dash":
+			var flat := Vector3(dir.x, 0, dir.z).normalized()
+			var wall: Dictionary = deps.phys.raycast(a.chest_pos(), flat, float(md.storm.dash) + 0.8, true)
+			var go := minf(float(md.storm.dash), (float(wall.dist) - 0.8) if not wall.is_empty() else INF)
+			if go > 0.5:
+				a.start_reel(a.pos + flat * go, now, float(md.storm.speed))
+	a.melee_ready_at = maxf(a.melee_ready_at, now + 0.2)
+	a.melee_t = md.swing
+	return true
+
+
 ## Toy Knife stab: `frac` (0..1) = how long aim was held out of `stab.charge`; `stab.damage` at full charge, same front or back.
 static func try_stab(a: Actor, now: float, frac: float, deps: Dictionary) -> bool:
 	if not a.alive or now < a.melee_ready_at or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:

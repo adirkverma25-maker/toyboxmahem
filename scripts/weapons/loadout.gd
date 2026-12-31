@@ -26,9 +26,11 @@ const DEFAULTS := {
 ## {class: {gun, abilities}}. The first time, it is built from the 1.1 loadout: your old main blaster decides
 ## your class and stays your blaster; Light keeps whichever of its abilities you had.
 static func _data() -> Dictionary:
-	var raw := str(Settings.get_v("loadouts")).replace("\"pike\"", "\"fireworks\"")  # 3.4: the Pike became Fireworks
+	var raw := str(Settings.get_v("loadouts"))
 	for k in SWAPPED: raw = raw.replace("\"%s\"" % k, "\"%s\"" % SWAPPED[k])
 	var d = JSON.parse_string(raw) if raw != "" else null
+	if d is Dictionary and d.get("medium") is Dictionary and d.medium.get("gun") == "fireworks":
+		d.medium.gun = "pike"  # 3.6: Fireworks went to Light
 	if d is Dictionary and d.has("light") and d.has("medium"):
 		if not d.has("heavy"):
 			_add_heavy(d)

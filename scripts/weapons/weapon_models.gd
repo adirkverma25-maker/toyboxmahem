@@ -1343,6 +1343,97 @@ static func firework(k: GunKit, node: Node3D, color: String, at := Vector3.ZERO,
 		k.add(node, Mats.glow("#ffcf5a", 5.0), Geo.icosahedron(0.013, 0), at + b * Vector3(-0.022, -0.112, 0), rot)
 
 
+func _b_pike() -> void:
+	# a repeating crossbow: walnut stock, steel bow on the nose, a wooden box of bolts on top, a cocking lever at the side
+	var k := GunKit.new()
+	var wood := GunKit.accent("#7f4f24")
+	var dark := GunKit.accent("#4a2c14")
+	var brass := GunKit.mat("brass")
+	var gm := GunKit.mat("gunmetal")
+	k.add(self, wood, GunKit.box(0.052, 0.06, 0.52, 0.014), Vector3(0, 0.0, -0.2))
+	k.add(self, dark, GunKit.box(0.03, 0.012, 0.5, 0.003), Vector3(0, 0.034, -0.22))
+	k.add(self, gm, GunKit.box(0.01, 0.006, 0.5, 0.002), Vector3(0, 0.041, -0.22))  # the groove the bolt runs in
+	k.add(self, wood, GunKit.box(0.046, 0.075, 0.2, 0.02), Vector3(0, -0.018, 0.14), Vector3(0.1, 0, 0))
+	k.add(self, wood, GunKit.box(0.048, 0.125, 0.05, 0.018), Vector3(0, -0.032, 0.25))
+	k.add(self, GunKit.mat("rubber"), GunKit.box(0.05, 0.13, 0.014, 0.006), Vector3(0, -0.032, 0.28))
+	k.add(self, dark, GunKit.box(0.04, 0.13, 0.055, 0.014), Vector3(0, -0.09, 0.03), Vector3(-0.32, 0, 0))
+	k.add(self, gm, Geo.torus(0.024, 0.0035, 6, 18), Vector3(0, -0.052, -0.03), Vector3(0, PI / 2, 0))
+	k.add(self, brass, GunKit.box(0.062, 0.07, 0.03, 0.006), Vector3(0, 0.0, -0.44))
+	# the bow: four sections a side, bending back
+	for sx in [-1.0, 1.0]:
+		var at := Vector3(sx * 0.03, 0.01, -0.455)
+		for i in 4:
+			var ang := 0.14 + i * 0.17
+			var step := Vector3(sx * cos(ang), 0, sin(ang)) * 0.075
+			k.add(self, gm, GunKit.box(0.08, 0.026 - i * 0.003, 0.012 - i * 0.0015, 0.003), at + step * 0.5, Vector3(0, -sx * ang, 0))
+			at += step
+		k.add(self, brass, Geo.sphere(0.009, 10, 8), at)
+		var to := Vector3(0, 0.042, -0.16) - at
+		k.add(self, GunKit.accent("#e8dcc0"), Geo.cylinder(0.0025, 0.0025, to.length(), 5).rotate_basis(Basis(Quaternion(Vector3.UP, to.normalized()))), at + to * 0.5)
+	# iron foot stirrup
+	k.add(self, gm, Geo.torus(0.035, 0.005, 6, 20), Vector3(0, 0.0, -0.5), Vector3(PI / 2, 0, 0))
+	k.add(self, gm, GunKit.box(0.006, 0.03, 0.006, 0.001), Vector3(0, 0.15, -0.36))
+	k.add(self, gm, GunKit.box(0.03, 0.02, 0.008, 0.002), Vector3(0, 0.145, 0.02))
+	var mag := Node3D.new()
+	mag.position = Vector3(0, 0.09, -0.2)
+	add_child(mag)
+	parts.mag = mag
+	k.add(mag, wood, GunKit.box(0.05, 0.07, 0.24, 0.006))
+	k.add(mag, brass, GunKit.box(0.054, 0.01, 0.244, 0.002), Vector3(0, 0.025, 0))
+	k.add(mag, brass, GunKit.box(0.054, 0.01, 0.244, 0.002), Vector3(0, -0.025, 0))
+	for i in 3:
+		k.add(mag, brass, GunKit.tube(0.004, 0.02), Vector3(-0.014 + i * 0.014, 0.0, -0.125))
+	var lever := Node3D.new()
+	lever.position = Vector3(0.034, 0.02, -0.02)
+	add_child(lever)
+	parts.charge = lever
+	k.add(lever, gm, GunKit.box(0.008, 0.012, 0.12, 0.003), Vector3(0.006, 0, 0.02))
+	k.add(lever, wood, Geo.sphere(0.014, 12, 8), Vector3(0.012, 0, 0.085))
+	k.bake()
+	real = true
+	_finalize(Vector3(0, 0.045, -0.5), Vector3(0, -0.09, 0.03), Vector3(0, -0.045, -0.3), Vector3(0, -0.165, 0.02))
+
+
+func _b_gumballer() -> void:
+	# a gumball machine turned into a launcher: a see-through drum of sweets on a red body, one fat barrel
+	var k := GunKit.new()
+	var red := GunKit.accent("#d62839")
+	var gold := GunKit.mat("brass")
+	var gm := GunKit.mat("gunmetal")
+	var poly := GunKit.mat("polymer")
+	k.add(self, gm, GunKit.tube(0.052, 0.3), Vector3(0, 0.04, -0.4))
+	k.add(self, red, GunKit.tube(0.062, 0.07, 18), Vector3(0, 0.04, -0.53))
+	k.add(self, GunKit.mat("port"), GunKit.tube(0.043, 0.004), Vector3(0, 0.04, -0.567))
+	k.add(self, red, GunKit.box(0.07, 0.05, 0.36, 0.014), Vector3(0, 0.125, -0.13))
+	k.add(self, red, GunKit.box(0.075, 0.13, 0.13, 0.02), Vector3(0, 0.03, 0.07))
+	k.add(self, gold, GunKit.box(0.078, 0.016, 0.134, 0.004), Vector3(0, 0.07, 0.07))
+	k.add(self, poly, GunKit.box(0.048, 0.14, 0.065, 0.016), Vector3(0, -0.095, 0.06), Vector3(-0.32, 0, 0))
+	k.add(self, gm, Geo.torus(0.026, 0.004, 6, 18), Vector3(0, -0.05, 0.0), Vector3(0, PI / 2, 0))
+	k.add(self, poly, GunKit.box(0.04, 0.05, 0.14, 0.012), Vector3(0, 0.03, 0.2))
+	k.add(self, GunKit.mat("rubber"), GunKit.box(0.05, 0.13, 0.03, 0.01), Vector3(0, 0.005, 0.28))
+	k.add(self, poly, GunKit.tube(0.02, 0.1), Vector3(0, -0.055, -0.38), Vector3(PI / 2, 0, 0))
+	k.add(self, gm, GunKit.box(0.008, 0.03, 0.008, 0.001), Vector3(0, 0.165, -0.28))
+	k.add(self, gm, GunKit.box(0.034, 0.024, 0.01, 0.002), Vector3(0, 0.162, 0.02))
+	var drum := Node3D.new()
+	drum.position = Vector3(0, 0.0, -0.13)
+	add_child(drum)
+	parts.mag = drum
+	for z in [-0.085, 0.085]:
+		k.add(drum, gold, GunKit.tube(0.1, 0.016, 24), Vector3(0, 0, z))
+	k.add(drum, gm, GunKit.tube(0.018, 0.19), Vector3.ZERO)
+	rounds = Node3D.new()
+	rounds.name = "rounds"
+	drum.add_child(rounds)
+	var sweets := ["#ff4d6d", "#4cc9f0", "#ffd23f", "#80ed99", "#c77dff", "#ff9f1c"]
+	for i in 6:
+		var a := i * TAU / 6 + PI / 2
+		k.add(rounds, Mats.plastic(sweets[i], {"rough": 0.12, "clearcoat": 1.0}), Geo.sphere(0.036, 14, 10), Vector3(cos(a) * 0.06, sin(a) * 0.06, 0))
+	k.bake()
+	drum.add_child(m(Geo.cylinder(0.098, 0.098, 0.155, 24, 1, true).rotate_basis(Basis(Vector3.RIGHT, PI / 2)), glass("#d8f3ff", 0.22, false)))
+	real = true
+	_finalize(Vector3(0, 0.04, -0.58), Vector3(0, -0.095, 0.06), Vector3(0, -0.075, -0.38), Vector3(0, -0.185, 0))
+
+
 func _b_fireworks() -> void:
 	# thrown by hand: a lit rocket in the right, a striped paper bag with the rest of them in the left
 	var k := GunKit.new()

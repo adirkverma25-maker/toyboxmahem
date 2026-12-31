@@ -56,7 +56,7 @@ static func table() -> Dictionary:
 
 
 const DUEL_MIN := 0.8
-const DUEL_MAX := 1.25
+const DUEL_MAX := 1.28  # 1.25 until 3.6: the slow Fireworks left the Mediums, whose average got quicker
 
 
 ## [[class a, class b, a's average time to pop b, b's average time to pop a, ratio], ...] for each pair.

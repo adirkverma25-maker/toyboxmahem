@@ -344,7 +344,22 @@ func update(dt: float, now: float, carrying := false) -> void:
 				if held_for >= float(mdef.lunge.charge) and Abilities.try_lunge(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
 					vm.melee(mdef.id, mdef.swing)
 					add_trauma(0.2)
-		if not a.blocking and input.act_pressed("fire") and a.stunned_until <= now and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
+		if mdef.has("azure"):
+			var fdeps := {"combat": combat, "phys": deps.phys, "audio": audio}
+			var did := false
+			if input.act_pressed("aim"):
+				did = Abilities.try_fox(a, now, "azure", fdeps)
+			if input.act_pressed("reload") and now >= a.storm_ready_at:
+				a.storm_start = now
+			elif a.storm_start >= 0:
+				var long: bool = now - a.storm_start >= float(mdef.storm.hold)
+				if long or not input.act("reload"):
+					a.storm_start = -1.0
+					did = Abilities.try_fox(a, now, "beam" if long else "dash", fdeps)
+			if did:
+				vm.melee(mdef.id, mdef.swing)
+				add_trauma(0.2)
+		if not a.blocking and (input.act_pressed("fire") or (mdef.has("hold") and input.act("fire"))) and a.stunned_until <= now and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
 			vm.melee(a.melee_def().id, a.melee_def().swing)
 			add_trauma(0.1)
 	elif a.alive and ws:

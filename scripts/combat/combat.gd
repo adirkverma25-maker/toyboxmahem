@@ -4,7 +4,7 @@ extends Node3D
 ## (port of src/combat/Combat.ts, solo/host path).
 ## Events: damage, kill, shot, explosion, hit (see Game for the payload keys).
 
-const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8, "harpoon": 24, "bigslug": 24, "tknife": 40, "cannonball": 16, "yoyo": 24, "firework": 32}
+const PROJ_POOL := {"dart": 140, "bubble": 160, "crayon": 20, "bolt": 120, "arrow": 40, "slug": 40, "bullet": 64, "pebble": 40, "grenade": 24, "mine": 32, "drill": 8, "harpoon": 24, "bigslug": 24, "tknife": 40, "cannonball": 16, "yoyo": 24, "firework": 32, "gumball": 40}
 const FIREWORKS := ["#ff3b4e", "#ffd23f", "#3a86ff", "#2dc653", "#c77dff", "#ff8c1a"]
 const STUCK := 40
 const PAINT := ["#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#8338ec", "#ff8c42"]
@@ -183,6 +183,7 @@ func _init(p: Phys, effects: Effects, aud, ev: Emitter, actor_list: Callable, lo
 		"pebble": Geo.icosahedron(0.055, 1).to_mesh(white_std.call(0.8, "#cfc6b4")),
 		# gadgets: a round toy grenade and a flat disc mine (its axis follows the surface it sticks to)
 		"grenade": Geo.sphere(0.13, 12, 9).to_mesh(white_std.call(0.45)),
+		"gumball": Geo.sphere(0.14, 16, 11).to_mesh(white_std.call(0.12)),
 		"mine": Geo.cylinder(0.2, 0.22, 0.09, 16).rotate_basis(Basis(Vector3.RIGHT, PI / 2)).to_mesh(white_std.call(0.4)),
 		"drill": Geo.cone(0.09, 0.5, 8).rotate_basis(Basis(Vector3.RIGHT, -PI / 2)).to_mesh(white_std.call(0.35)),
 		"harpoon": harpoon_geometry().to_mesh(white_std.call(0.3)),
@@ -503,6 +504,7 @@ func _spawn_projectile(shooter: Actor, cfg: Dictionary, origin: Vector3, d: Vect
 		"yoyo": p.color = cfg.colors.main
 		"crayon": p.color = U.pick(PAINT)
 		"firework": p.color = U.pick(FIREWORKS)
+		"gumball": p.color = U.pick(["#ff4d6d", "#4cc9f0", "#ffd23f", "#80ed99", "#c77dff", "#ff9f1c"])
 		"bubble": p.color = U.pick(["#e0aaff", "#9be7ff", "#ffc6ff", "#caffbf"])
 		_: p.color = cfg.colors.tracer
 	if spec.visual == "slug":
@@ -534,6 +536,7 @@ func update(dt: float) -> void:
 	_update_deployed(dt)
 	_update_smokes(dt)
 	_update_sonars()
+	_update_alight(dt)
 	_update_floats(dt)
 	_update_marks()
 	_update_chains(dt)
@@ -604,6 +607,8 @@ func update(dt: float) -> void:
 		vel.y -= p.gravity * dt
 		if p.drag:
 			vel *= maxf(0, 1 - p.drag * dt)
+		if p.cfg.projectile.has("homing"):
+			vel = _hunt(p, vel, dt)
 		p.vel = vel
 		var step := vel * dt
 		var seg_len := step.length()
@@ -632,6 +637,11 @@ func update(dt: float) -> void:
 				else:
 					_hit_barrier(shield.b, point, cfg.damage * p.power)
 				done = true
+			elif not hit.is_empty() and hit.t <= wt and p.bounces == 0 and cfg.projectile.get("bounceFirst", false):
+				# a gumball has not bounced yet: it comes off the toy like off a wall, with a thump
+				p.bounces = 1
+				apply_damage(hit.actor, p.shooter, 15.0 * p.power, false, prev + d * hit.t, cfg.id, d)
+				_bounce(p, prev + d * hit.t, Vector3(-d.x, 0.5, -d.z).normalized(), d)
 			elif not hit.is_empty() and hit.t <= wt:
 				var target: Actor = hit.actor
 				p.hits[target.id] = true
@@ -744,7 +754,7 @@ func update(dt: float) -> void:
 			"bolt": stretch = 1 + minf(3, sp * 0.02)
 			"slug", "bullet": stretch = 1 + minf(6, sp * 0.02)
 			"bigslug": stretch = 1 + minf(1.0, sp * 0.006)
-			"tknife", "cannonball", "yoyo", "firework": stretch = 1.0
+			"tknife", "cannonball", "yoyo", "firework", "gumball": stretch = 1.0
 			_: stretch = 1 + minf(1.2, sp * 0.008)
 		var sz := U.rand(0.9, 1.1) if p.visual == "bubble" else 1.0
 		var b := _face(vel / maxf(1e-4, sp)).scaled_local(Vector3(sz, sz, stretch * sz))
@@ -762,6 +772,74 @@ func update(dt: float) -> void:
 		(_mm[k] as MultiMesh).visible_instance_count = top.get(k, 0)
 	_auth = "full"
 	_flush_claims()
+
+
+## Foxfires: hang in their ring a moment, then turn on the nearest enemy they can see.
+func _hunt(p: Dictionary, vel: Vector3, dt: float) -> Vector3:
+	if randf() < dt * 45:
+		fx.glow.emit(p.pos, Vector3(U.rand(-0.4, 0.4), U.rand(0.2, 1.2), U.rand(-0.4, 0.4)), U.col(p.cfg.projectile.trail), U.rand(0.16, 0.34), U.rand(0.2, 0.45), {"grow": -0.4})
+	if now - float(p.born) < 0.22 or p.shooter == null:
+		return vel
+	var best := float(p.cfg.projectile.homing)
+	var at := Vector3.INF
+	for a in actors.call():
+		if a.alive and p.shooter.is_enemy(a) and not a.cloaked:
+			var d: float = a.chest_pos().distance_to(p.pos)
+			if d < best and phys.los(p.pos, a.chest_pos(), true):
+				best = d
+				at = a.chest_pos()
+	if at == Vector3.INF:
+		return vel
+	var want: Vector3 = (at - (p.pos as Vector3)).normalized()
+	return vel.normalized().lerp(want, clampf(9.0 * dt, 0, 1)).normalized() * vel.length()
+
+
+## The Fox Lamp's beam: everyone along the line (not through walls), then their flame goes off a moment later.
+func _fox_beam(shooter: Actor, cfg: Dictionary, origin: Vector3, dir: Vector3, auth: String) -> void:
+	var reach := minf(float(cfg.beam.range), phys.ray_dist(origin, dir, float(cfg.beam.range), true))
+	var from := origin + Vector3(0, -0.25, 0)
+	fx.tracer(from, origin + dir * reach, "#4cc9f0", float(cfg.beam.radius) * 0.22, 0.32)
+	fx.tracer(from, origin + dir * reach, "#ffffff", float(cfg.beam.radius) * 0.09, 0.26)
+	for i in int(reach * 5.0):
+		fx.glow.emit(from + dir * (0.8 + i * 0.2), Vector3(U.rand(-1, 1), U.rand(0.4, 2.4), U.rand(-1, 1)), U.col(U.pick(["#4cc9f0", "#4361ee", "#9be7ff"])), U.rand(0.25, 0.6), U.rand(0.3, 0.6), {"grow": -0.5})
+	fx.flash_light(origin + dir * minf(3.0, reach), "#4cc9f0", 60, 0.25, 8.0)
+	audio.zap(origin)
+	_auth = auth
+	for a in actors.call():
+		if not a.alive or not shooter.is_enemy(a):
+			continue
+		var c: Vector3 = a.chest_pos()
+		var t := clampf((c - origin).dot(dir), 0.0, reach)
+		if c.distance_to(origin + dir * t) > float(cfg.beam.radius) + float(a.def.hitbox.bodyR) or not phys.los(origin, c, true):
+			continue
+		if not barriers.between(origin, c, shooter).is_empty():
+			continue
+		apply_damage(a, shooter, float(cfg.damage), false, c, cfg.id, dir)
+		_light_up(a, shooter)
+	_hit_piece(phys.raycast(origin, dir, float(cfg.beam.range)), float(cfg.damage))
+	_auth = "full"
+	_flush_claims()
+
+
+## Blue flame on someone the Fox Lamp hit: it goes off a moment later.
+var _alight: Array = []
+func _light_up(target: Actor, by: Actor) -> void:
+	_alight.append({"at": now + float(Cfg.MELEE.foxLamp.after.delay), "target": target, "by": by, "auth": _auth})
+
+
+func _update_alight(dt: float) -> void:
+	if _alight.is_empty():
+		return
+	for e in _alight:
+		if e.target.alive and randf() < dt * 30:
+			fx.glow.emit(e.target.chest_pos() + Vector3(U.rand(-0.3, 0.3), U.rand(-0.4, 0.4), U.rand(-0.3, 0.3)), Vector3(0, U.rand(0.8, 1.8), 0), Color("#4cc9f0"), U.rand(0.15, 0.3), 0.35, {"grow": -0.4})
+		if now >= e.at and e.target.alive:
+			_auth = e.auth
+			fx.energy_hit(e.target.chest_pos(), "#4cc9f0")
+			apply_damage(e.target, e.by, float(Cfg.MELEE.foxLamp.after.damage), false, e.target.chest_pos(), "foxLamp", Vector3.UP)
+	_auth = "full"
+	_flush_claims()
+	_alight = _alight.filter(func(e): return now < e.at and e.target.alive)
 
 
 ## Glance off a surface and keep most of the speed (fireworks that have not armed yet).
@@ -833,7 +911,13 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 	var fiery: bool = float(ex.get("maxDamage", 0.0)) > 0 and not ex.has("glitch") and not ex.has("shove")
 	var in_air: bool = stars and float(p.get("life", 1.0)) <= 0  # its fuse ran out: there is no surface to mark
 	var quiet: bool = ex.has("sonar") or ex.has("vanish") or ex.has("float")  # it opens, it does not blow up
-	if quiet:
+	var foxfire: bool = p.cfg.get("id", "") == "foxFires"
+	if foxfire:
+		# a lick of blue flame, not a grenade
+		fx.energy_hit(center, "#4cc9f0")
+		for i in 14:
+			fx.glow.emit(center, Vector3(U.rand(-2.2, 2.2), U.rand(0.4, 3.4), U.rand(-2.2, 2.2)), U.col(U.pick(["#4cc9f0", "#4361ee", "#9be7ff", "#ffffff"])), U.rand(0.22, 0.5), U.rand(0.25, 0.55), {"grow": -0.6, "drag": 2.0})
+	elif quiet:
 		fx.energy_hit(center, p.cfg.colors.glow)
 	elif stars:
 		fx.star_burst(center, float(ex.radius), p.color, U.pick(FIREWORKS), reduced_motion)
@@ -841,7 +925,7 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 		fx.explosion(center, normal, colors, reduced_motion, float(ex.radius) * 0.8 if fiery else 0.0)
 	if in_air:
 		pass
-	elif (gadget and not ex.has("glitch") and not ex.has("flash") and float(ex.get("maxDamage", 0.0)) > 0) or stars:
+	elif (gadget and not foxfire and not ex.has("glitch") and not ex.has("flash") and float(ex.get("maxDamage", 0.0)) > 0) or stars:
 		fx.impacts.add(point, normal, ex.radius * 0.45, "#1b1b1b", 20, 0.8)  # scorch mark
 	elif not ex.has("patch") and not gadget:
 		fx.paint_splat(point, normal, p.color, 2.6)
@@ -853,7 +937,7 @@ func explode(point: Vector3, normal: Vector3, p: Dictionary, direct) -> void:
 			fx.paint_splat(h.point, h.normal, U.pick([p.color] + PAINT), U.rand(0.8, 1.6))
 	if stars:
 		audio.firework(center)
-	if quiet:
+	if quiet or foxfire:
 		audio.zap(center)
 	else:
 		audio.explosion(center)
@@ -1098,6 +1182,19 @@ func throw_gadget(shooter: Actor, gid: String, origin: Vector3, dir: Vector3, au
 		return
 	if cfg.has("heal"):
 		heal_burst(shooter, auth)
+		return
+	if cfg.has("beam"):
+		_fox_beam(shooter, cfg, origin, dir, auth)
+		return
+	if cfg.has("swarm"):
+		# a ring of them opens round the lamp, and each finds its own way
+		_auth = auth
+		var side := dir.cross(Vector3.UP).normalized() if absf(dir.y) < 0.99 else Vector3.RIGHT
+		for i in int(cfg.swarm):
+			var out := side.rotated(dir, i * TAU / int(cfg.swarm))
+			_spawn_projectile(shooter, cfg, origin, (dir + (out + Vector3(0, 0.35, 0)) * 0.42).normalized(), origin + out * 0.5, 1.0, 1.0, auth)
+		_auth = "full"
+		audio.zap(origin)
 		return
 	if cfg.has("air"):
 		_air_blast(shooter, cfg, origin, dir, auth)
@@ -1812,6 +1909,8 @@ func melee(attacker: Actor, def := {}) -> Array:
 		var push := Vector3(a.pos.x - attacker.pos.x, 0, a.pos.z - attacker.pos.z).normalized()
 		apply_damage(a, attacker, md.damage * power, false, hit_at, md.id, push)
 		_kick(a, push.x * md.knockback, 0, push.z * md.knockback, 3.0)
+		if md.has("after"):
+			_light_up(a, attacker)
 		fx.hit_spark(hit_at, md.color, false, true)
 		hits.append(a)
 	attacker.shots_fired += 1
@@ -1902,6 +2001,9 @@ func apply_damage(target: Actor, attacker, amount: float, head: bool, point: Vec
 		return
 	if weapon == "winch" and attacker:
 		_reel(target, attacker, dir)
+	if weapon == "foxFires" and attacker and attacker != target:
+		target.stunned_until = maxf(target.stunned_until, now + float(Cfg.GADGETS.foxFires.stun))
+		target.stun_start = now
 	if weapon == "lunge" and attacker:
 		var lst := float(Cfg.MELEE.dualBlades.lunge.stun)
 		target.stunned_until = maxf(target.stunned_until, now + lst)
@@ -2010,6 +2112,7 @@ func clear() -> void:
 	barriers.clear()
 	_fires.clear()
 	_sonars.clear()
+	_alight.clear()
 	for z in _floats:
 		(z.node as Node).queue_free()
 	_floats.clear()

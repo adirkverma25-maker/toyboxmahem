@@ -89,7 +89,7 @@ func reset(now: float) -> void:
 var ground_sites: Array = []
 
 
-func find_ground_sites(nav: NavGraph) -> void:
+func find_ground_sites(nav: NavGraph, keep_off := Callable()) -> void:
 	ground_sites.clear()
 	var shut := nav.sealed_nodes()
 	var ok := []
@@ -98,6 +98,8 @@ func find_ground_sites(nav: NavGraph) -> void:
 		if shut.has(i) or not nav.node_open(i) or (n.links as Array).size() < 4:
 			continue
 		var p: Vector3 = n.pos
+		if p.y < -2.0 or (keep_off.is_valid() and keep_off.call(p)):
+			continue  # not down in the subway, not where the map says no (the railway)
 		var fits := true
 		for o: Dictionary in nav.nodes:
 			var d := Vector2(o.pos.x - p.x, o.pos.z - p.z).length()

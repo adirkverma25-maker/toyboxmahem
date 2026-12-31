@@ -67,9 +67,9 @@ Choose one weapon, one ability and two gadgets in **Loadout**. Switch with **1**
 
 | Class | HP | Weapons | Abilities |
 |---|---|---|---|
-| Light | 110 | Plasti-9, Slipstream, Throwing Knives, Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Tumbleweed, Toy Sword, Toy Knife | Wind-Up Dash, Spring Hook, Rewind |
-| Medium | 160 | ATM, Fireworks, Starlight Zapper, Popcorn Popper, Jack-in-the-Blaster, Ranger, Repeater, Brickbreaker, Toy Spear, Riot Shield | Mesh Shield, Cloak, Gravity Vortex, Bounce Burst |
-| Heavy | 200 | Foam Fury, Slugger, Pebble Pinger, Walloper, Crayon Cannon, Sizzler, Harpooner, Toy Pickaxe | Winch Claw, Iron Hide, Wrecking Rush |
+| Light | 110 | Plasti-9, Slipstream, Throwing Knives, Rapid Rascal, Bubble Blaster, Thunderspring, Plunger Longbow, Tumbleweed, Fireworks, Toy Sword, Toy Knife and more (12) | Wind-Up Dash, Spring Hook, Rewind |
+| Medium | 160 | ATM, Pike, Starlight Zapper, Popcorn Popper, Jack-in-the-Blaster, Ranger, Repeater, Brickbreaker, Toy Spear, Riot Shield, Fox Lamp and more (12) | Mesh Shield, Cloak, Gravity Vortex, Bounce Burst |
+| Heavy | 200 | Foam Fury, Slugger, Pebble Pinger, Walloper, Crayon Cannon, Sizzler, Harpooner, Gumballer, Toy Pickaxe and more (12) | Winch Claw, Iron Hide, Wrecking Rush |
 
 Each class starts with one free gun: Plasti-9 (Light), ATM (Medium) and Foam Fury (Heavy). Everything else is bought with coins, and buying a playstyle unlocks its gun, ability and both gadgets. The **Riot Shield** (Medium melee) does 45 a bash. Hold right click to raise it: it blocks shots from the front, bounces half of each blaster hit back at whoever fired it, and you only slow down a little (85% speed).
 
@@ -98,7 +98,13 @@ Each class starts with one free gun: Plasti-9 (Light), ATM (Medium) and Foam Fur
 
 Every class carries ten gadgets: eight of its own, plus the Stink Bomb and the Sonar Ball.
 
-**Fireworks** (Medium): seven rockets in a paper bag, thrown by hand. A 6 m burst, 92 damage in the middle and 65 at the edge. They need 3 m of flight to arm and go off by themselves at 24 m. Reload to grab a new bag.
+**Pike** (Medium): a repeating crossbow. 45 a bolt, 3 bolts a second, 15 in the magazine, no falloff.
+
+**Fox Lamp** (Medium melee): hold fire to swing, 26 a swipe with a blue flame that burns for 12 more. Aim throws five foxfires that chase toys and stun them. Reload dashes; hold it to charge a beam that does up to 75.
+
+**Gumballer** (Heavy): a six-shot grenade launcher. Gumballs bounce off walls, floors and toys and go off after 2.5 seconds: 90 in the middle, 20 at the 4 m edge.
+
+**Fireworks** (Light): seven rockets in a paper bag, thrown by hand. A 6 m burst, 92 damage in the middle and 65 at the edge. They need 3 m of flight to arm and go off by themselves at 24 m. Reload to grab a new bag.
 
 - **Free-for-All:** everyone for themselves. First to 30 pops wins.
 - **Team Deathmatch:** 4 v 4, first team to 50.

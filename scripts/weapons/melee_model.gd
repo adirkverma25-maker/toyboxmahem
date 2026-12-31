@@ -6,6 +6,8 @@ class_name MeleeModel
 
 ## first-person keyframes: [time 0..1, euler (x, y, z), position]; the first/last key is the ready pose
 const VIEW_KEYS := {
+	"foxLamp": [[0.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)],
+		[0.14, Vector3(0.5, 0.95, -1.3), Vector3(0.36, -0.12, -0.34)], [0.45, Vector3(0.0, -1.2, -1.2), Vector3(-0.2, -0.24, -0.52)], [0.6, Vector3(-0.1, -1.4, -1.1), Vector3(-0.26, -0.27, -0.46)], [1.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)]],
 	"sword": [
 		[0.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)],
 		[0.22, Vector3(0.95, 0.95, -1.1), Vector3(0.36, 0.06, -0.3)],  # wind-up: up and back over the right shoulder
@@ -51,6 +53,10 @@ const VIEW_KEYS := {
 }
 ## The second and third hit of a combo (VIEW_KEYS is the first). Each starts and ends in the same ready pose.
 const COMBO := {
+	"foxLamp": [  # back the other way, down the middle, then a full turn
+		[[0.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)], [0.14, Vector3(0.1, -1.2, 1.2), Vector3(-0.26, -0.2, -0.38)], [0.45, Vector3(0.2, 1.0, 1.3), Vector3(0.3, -0.16, -0.52)], [0.6, Vector3(0.2, 1.2, 1.2), Vector3(0.36, -0.14, -0.44)], [1.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)]],
+		[[0.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)], [0.16, Vector3(1.4, 0.1, 0.2), Vector3(0.16, 0.08, -0.32)], [0.46, Vector3(-0.6, 0.0, 0.1), Vector3(0.04, -0.28, -0.62)], [0.62, Vector3(-0.7, 0.0, 0.1), Vector3(0.04, -0.33, -0.56)], [1.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)]],
+		[[0.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)], [0.12, Vector3(0.0, 1.2, -1.5), Vector3(0.34, -0.2, -0.36)], [0.5, Vector3(0.0, -1.5, -1.5), Vector3(-0.3, -0.2, -0.56)], [0.66, Vector3(0.0, -1.7, -1.5), Vector3(-0.36, -0.22, -0.44)], [1.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)]]],
 	"sword": [
 		[  # a rising backhand from the lower left
 			[0.0, Vector3(0.25, -0.35, -0.55), Vector3(0.24, -0.26, -0.42)],
@@ -137,6 +143,7 @@ const BLOCK_VIEW := [Vector3(0.0, 0.06, 0.0), Vector3(0.02, -0.21, -0.5)]
 const BLOCK_ARM := [Vector3(-0.25, 0.15, 1), -1.2]
 ## third-person keyframes: [time, arm direction in torso space (+Z forward), forearm bend]
 const ARM_KEYS := {
+	"foxLamp": [[0.0, Vector3(-0.1, -0.2, 1), -0.2], [0.14, Vector3(0.9, 0.2, 0.4), -0.8], [0.45, Vector3(-0.8, -0.1, 0.8), -0.1], [0.6, Vector3(-0.9, -0.1, 0.6), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.2]],
 	"sword": [[0.0, Vector3(-0.1, -0.2, 1), -0.2], [0.22, Vector3(0.6, 0.9, -0.1), -1.2], [0.5, Vector3(-0.8, -0.3, 0.9), -0.1], [0.66, Vector3(-0.9, -0.5, 0.6), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.2]],
 	"dualBlades": [[0.0, Vector3(-0.1, -0.2, 1), -0.3], [0.2, Vector3(0.5, 0.8, 0.1), -1.2], [0.45, Vector3(-0.6, -0.4, 0.9), -0.1], [0.62, Vector3(-0.7, -0.5, 0.7), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.3]],
 	"knife": [[0.0, Vector3(-0.1, -0.2, 1), -0.5], [0.3, Vector3(0.2, 0.3, 0.7), -1.2], [0.55, Vector3(-0.05, -0.1, 1), -0.1], [0.7, Vector3(-0.05, -0.1, 1), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.5]],
@@ -145,6 +152,10 @@ const ARM_KEYS := {
 	"spear": [[0.0, Vector3(-0.1, -0.1, 1), -0.4], [0.3, Vector3(0.1, 0.1, 0.4), -1.3], [0.48, Vector3(-0.05, 0.05, 1), 0.0], [0.62, Vector3(-0.05, 0.05, 1), 0.0], [1.0, Vector3(-0.1, -0.1, 1), -0.4]],
 }
 const ARM_COMBO := {
+	"foxLamp": [
+		[[0.0, Vector3(-0.1, -0.2, 1), -0.2], [0.14, Vector3(-0.9, 0.0, 0.5), -0.6], [0.45, Vector3(0.8, 0.1, 0.7), -0.1], [0.6, Vector3(0.9, 0.1, 0.5), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.2]],
+		[[0.0, Vector3(-0.1, -0.2, 1), -0.2], [0.16, Vector3(0.0, 1.0, 0.0), -1.0], [0.46, Vector3(-0.1, -0.5, 0.9), -0.05], [0.62, Vector3(-0.1, -0.7, 0.8), -0.05], [1.0, Vector3(-0.1, -0.2, 1), -0.2]],
+		[[0.0, Vector3(-0.1, -0.2, 1), -0.2], [0.12, Vector3(1.0, 0.0, 0.2), -0.5], [0.5, Vector3(-1.0, 0.0, 0.4), 0.0], [0.66, Vector3(-1.0, 0.0, 0.1), 0.0], [1.0, Vector3(-0.1, -0.2, 1), -0.2]]],
 	"sword": [
 		[[0.0, Vector3(-0.1, -0.2, 1), -0.2], [0.2, Vector3(-0.9, -0.5, 0.6), -0.6], [0.48, Vector3(0.7, 0.5, 0.7), -0.1], [0.64, Vector3(0.8, 0.6, 0.4), -0.1], [1.0, Vector3(-0.1, -0.2, 1), -0.2]],
 		[[0.0, Vector3(-0.1, -0.2, 1), -0.2], [0.26, Vector3(0.0, 1.0, -0.2), -1.1], [0.5, Vector3(-0.1, -0.5, 0.9), -0.05], [0.68, Vector3(-0.1, -0.7, 0.8), -0.05], [1.0, Vector3(-0.1, -0.2, 1), -0.2]]],
@@ -185,6 +196,36 @@ static func build(kind: String, with_hand := false, skin := "") -> Node3D:
 		root.add_child(Geo.rounded_box(0.05, 0.06, 0.07, 2, 0.01).mesh_instance(steel, Vector3(0, 0, -0.53), Basis(), false))
 		root.add_child(Geo.cone(0.03, 0.22, 6).mesh_instance(steel, Vector3(0, 0.13, -0.55), Basis(Vector3.RIGHT, 0.25), false))
 		root.add_child(Geo.rounded_box(0.06, 0.12, 0.02, 2, 0.006).mesh_instance(steel, Vector3(0, -0.09, -0.54), Basis(), false))
+	elif kind == "foxLamp":
+		# a slim dark blade with a blue-hot edge, and a little fox-eared paper lantern swinging from the guard
+		var steel := Mats.metal("#2b3044", 0.28)
+		var edge := Mats.glow("#4cc9f0", 2.4)
+		var cord := Mats.plastic("#1b1f3b", {"rough": 0.7})
+		var brass := Mats.metal("#d9a441", 0.3)
+		var paper := Mats.glow("#8fdcff", 1.5)
+		paper.albedo_color = Color("#eaf8ff")
+		root.add_child(Geo.cylinder(0.022, 0.026, 0.2, 10).mesh_instance(cord, Vector3(0, 0, 0.05), down, false))
+		for z in [0.12, 0.06, 0.0]:
+			root.add_child(Geo.torus(0.025, 0.005, 5, 14).mesh_instance(brass, Vector3(0, 0, z), Basis(), false))
+		root.add_child(Geo.cylinder(0.06, 0.06, 0.016, 18).mesh_instance(brass, Vector3(0, 0, -0.06), down, false))
+		# the blade leans back a little more with every section, so it curves
+		for i in 6:
+			var z2 := -0.13 - i * 0.115
+			var up := 0.0035 * i * i
+			root.add_child(Geo.rounded_box(0.014, 0.05 - i * 0.003, 0.125, 2, 0.004).mesh_instance(steel, Vector3(0, up, z2), Basis(Vector3.RIGHT, 0.028 * i), false))
+			root.add_child(Geo.box(0.006, 0.008, 0.122).mesh_instance(edge, Vector3(0, up - 0.026 + i * 0.0015, z2), Basis(Vector3.RIGHT, 0.028 * i), false))
+		root.add_child(Geo.cone(0.018, 0.09, 4).mesh_instance(steel, Vector3(0, 0.098, -0.8), Basis(Vector3.RIGHT, -PI / 2 + 0.2), false))
+		var lamp := Node3D.new()
+		lamp.name = "lamp"
+		lamp.position = Vector3(0, -0.05, -0.07)
+		root.add_child(lamp)
+		lamp.add_child(Geo.cylinder(0.003, 0.003, 0.06, 5).mesh_instance(cord, Vector3(0, -0.03, 0), Basis(), false))
+		lamp.add_child(Geo.sphere(0.052, 16, 12).mesh_instance(paper, Vector3(0, -0.11, 0), Basis.from_scale(Vector3(1, 1.12, 1)), false))
+		for y in [-0.055, -0.165]:
+			lamp.add_child(Geo.cylinder(0.026, 0.026, 0.012, 14).mesh_instance(cord, Vector3(0, y, 0), Basis(), false))
+		for x in [-1, 1]:
+			lamp.add_child(Geo.cone(0.018, 0.05, 4).mesh_instance(paper, Vector3(x * 0.03, -0.045, 0), Basis(Vector3.BACK, -x * 0.35), false))
+			lamp.add_child(Geo.box(0.02, 0.005, 0.004).mesh_instance(cord, Vector3(x * 0.02, -0.105, 0.052), Basis(Vector3.BACK, x * 0.4), false))
 	elif kind == "riotShield":
 		# a toy riot shield: a rounded clear-blue panel with a see-through window, a sun-yellow rim and a
 		# POLICE-style stripe that just says TOYS, a strap and handle behind it
@@ -341,6 +382,8 @@ static func animate(root: Node3D, kind: String, k: float, variant: int, skin: St
 		var s: Node3D = root.get_node("spin")
 		s.rotation.z = 0.0 if still else clock * 1.4 + hit * 3.0
 		s.scale = Vector3.ONE * (1.0 if still else 1.0 + 0.7 * hit)
+	if root.has_node("lamp"):
+		(root.get_node("lamp") as Node3D).rotation = Vector3.ZERO if still else Vector3(sin(clock * 2.6) * 0.14 + hit * 1.0, 0, sin(clock * 1.9) * 0.12 + hit * 0.7)
 	if root.has_node("sway"):
 		(root.get_node("sway") as Node3D).rotation = Vector3.ZERO if still else Vector3(sin(clock * 2.3) * 0.12 + hit * 1.1, 0, sin(clock * 1.7) * 0.1 + hit * 0.5)
 

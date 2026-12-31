@@ -123,6 +123,10 @@ var block_broken_until := 0.0
 var stab_start := -1.0
 ## Twin Tacks (id dualBlades) lunge: when it is ready again
 var lunge_ready_at := 0.0
+## Fox Lamp: its two moves, and when the reload key went down (-1 = up)
+var azure_ready_at := 0.0
+var storm_ready_at := 0.0
+var storm_start := -1.0
 var assists := 0
 ## how much this toy has done for the mode's objective (Match scores it)
 var obj_score := 0.0

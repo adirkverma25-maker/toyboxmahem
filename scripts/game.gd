@@ -203,7 +203,7 @@ func _init_game() -> void:
 	pickups = Pickups.new(spots, fx, audio, events)
 	r.world.add_child(pickups)
 	match_ = Match.new(phys, spawn_points)
-	match_.find_ground_sites(nav)
+	match_.find_ground_sites(nav, arena.get("no_vault", Callable()))
 	hill_zone = Zones.HillZone.new()
 	r.world.add_child(hill_zone)
 	sector_zones = Zones.SectorZones.new()
@@ -1128,7 +1128,7 @@ func _register_events() -> void:
 		var victim: Actor = k.victim
 		var killer = k.killer
 		match_.on_kill(killer, victim, k.get("assists", []))
-		var wname: String = "KNIFE" if k.weapon == "knife" else "TWIN TACKS" if k.weapon == "lunge" else "COLLAPSE" if k.weapon == "collapse" else "FALLING BLOCK" if k.weapon == "block" else (Cfg.MELEE[k.weapon].name.to_upper() if Cfg.MELEE.has(k.weapon) else Cfg.GADGETS[k.weapon].name.to_upper() if Cfg.GADGETS.has(k.weapon) else Cfg.WEAPONS.get(k.weapon, {}).get("name", ""))
+		var wname: String = "KNIFE" if k.weapon == "knife" else "FOX LAMP" if k.weapon == "foxLamp" else "TWIN TACKS" if k.weapon == "lunge" else "COLLAPSE" if k.weapon == "collapse" else "FALLING BLOCK" if k.weapon == "block" else (Cfg.MELEE[k.weapon].name.to_upper() if Cfg.MELEE.has(k.weapon) else Cfg.GADGETS[k.weapon].name.to_upper() if Cfg.GADGETS.has(k.weapon) else Cfg.WEAPONS.get(k.weapon, {}).get("name", ""))
 		hud.kill_feed(killer, victim, wname, k.head, killer == pl or victim == pl)
 		if victim == pl and player:
 			player.on_death(killer)

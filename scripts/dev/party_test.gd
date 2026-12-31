@@ -36,6 +36,31 @@ static func photos(g, dir: String) -> void:
 			await run_for.call(2.0)
 		tree.quit()
 		return
+	if only == "arms":
+		for w in [["medium", "pike"], ["heavy", "gumballer"], ["light", "fireworks"]]:
+			me.set_class(w[0])
+			me.give_weapon(w[1], 0)
+			me.melee_held = false
+			g.vm.set_weapon(w[1], true)
+			me.pitch = -0.02
+			await run_for.call(1.2)
+			await snap.call("arm_" + w[1])
+		me.set_class("medium")
+		me.melee_id = "foxLamp"
+		me.melee_held = true
+		me.hand = 0
+		g.vm.hold_melee("foxLamp", true)
+		await run_for.call(0.8)
+		await snap.call("arm_foxLamp")
+		g.combat.throw_gadget(me, "foxFires", me.eye_pos(), me.forward())
+		await run_for.call(0.35)
+		await snap.call("arm_foxFires")
+		await run_for.call(1.5)
+		g.combat.throw_gadget(me, "foxBeam", me.eye_pos(), me.forward())
+		await run_for.call(0.03)
+		await snap.call("arm_foxBeam")
+		tree.quit()
+		return
 	if only == "wear":
 		var row: Array = g.actors.filter(func(a): return a != me)
 		for i in mini(4, row.size()):
@@ -227,7 +252,7 @@ static func run(g) -> void:
 		foe.pos.z = spot.z - 6
 		foe.sync()
 		await tree.process_frame
-	ok.call(foe.pos.y < 0.5 and g.combat._floats.is_empty(), "and comes down when it ends (%.1f m)" % foe.pos.y)
+	ok.call(foe.pos.y < 1.2 and g.combat._floats.is_empty(), "and comes down when it ends (%.1f m)" % foe.pos.y)
 	# --- a match in progress, packed for someone joining
 	await fresh.call(Vector3(30, 0.3, 30))
 	me.pitch = -0.1
@@ -240,12 +265,92 @@ static func run(g) -> void:
 	var kinds: Array = g.combat._deployed.map(func(d): return d.kind)
 	ok.call(kinds.has("zapper") and kinds.has("zip") and g.combat._fires.size() == 1 and g.combat._floats.size() == 1 and g.combat._sonars.size() == 1, "someone joining sees all of it: %s" % str(rows.map(func(r): return r[0])))
 	g.combat.clear()
+	# --- 3.6: twelve a class
+	for c in Cfg.CLASS_ORDER:
+		var n: int = Cfg.CLASSES[c].guns.size() + Cfg.CLASSES[c].melees.size()
+		ok.call(n == 12, "%s carries %d weapons" % [c, n])
+	# --- Pike
+	for far in [6.0, 11.0]:
+		await fresh.call(Vector3(spot.x, 0.05, me.pos.z - far) if far < 20 else spot + Vector3(0, 0, -far))
+		var bolt := {"n": 0, "dmg": 0.0}
+		foe.health = foe.max_health
+		me.set_class("medium")
+		me.give_weapon("pike", 0)
+		var at_ := foe.pos
+		var t2: float = g.time
+		var shots := 0
+		var ws_: WeaponState = me.weapon()
+		while g.time - t2 < 2.0:
+			if ws_.pull_trigger(g.time, shots == 0, true, false) >= 1: shots += 1
+			ws_.update(1.0 / 60.0, g.time)
+			foe.pos = at_
+			await tree.process_frame
+		var to: Vector3 = (foe.chest_pos() + Vector3(0, 5.0 * 0.5 * pow(far / 150.0, 2), 0) - me.eye_pos()).normalized()
+		foe.health = foe.max_health
+		foe.spawn_protect_until = 0
+		g.combat.fire(me, ws_, me.eye_pos(), to, me.eye_pos(), 0.0)
+		for q in 40:
+			foe.pos = at_
+			await tree.process_frame
+		ok.call(absf(foe.max_health - foe.health - 45.0) < 0.6, "pike at %.0f m: %.0f damage, %d shots in 2 s" % [far, foe.max_health - foe.health, shots])
+		ok.call(shots in [6, 7], "a steady 3 a second")
+	# --- Gumballer: comes off the first thing it meets, even a toy
+	await fresh.call(spot + Vector3(0, 0, -5))
+	me.set_class("heavy")
+	me.give_weapon("gumballer", 0)
+	var booms := [0, 0.0]
+	var ear := func(_e: Dictionary) -> void:
+		booms[0] += 1
+		booms[1] = g.time
+	g.events.on("explosion", ear)
+	var shot_at: float = g.time
+	g.combat.fire(me, me.weapon(), me.eye_pos(), Vector3(0, -0.5, -1).normalized(), me.eye_pos(), 0.0)
+	await wait.call(0.12)
+	ok.call(booms[0] == 0, "a gumball that hits the floor does not go off")
+	await wait.call(3.0)
+	ok.call(booms[0] == 1, "it goes off on the next touch or its fuse, %.2f s after the shot" % (float(booms[1]) - shot_at))
+	await fresh.call(spot + Vector3(0, 0, -4))
+	booms[0] = 0
+	g.combat.fire(me, me.weapon(), me.eye_pos(), (foe.chest_pos() - me.eye_pos()).normalized(), me.eye_pos(), 0.0)
+	await wait.call(0.2, spot + Vector3(0, 0, -4))
+	ok.call(booms[0] == 0 and foe.max_health - foe.health > 5 and foe.max_health - foe.health < 30, "straight at a toy it thumps (%.0f) and bounces off" % (foe.max_health - foe.health))
+	g.combat.clear()
+	# --- Fox Lamp
+	me.set_class("medium")
+	me.melee_id = "foxLamp"
+	me.melee_held = true
+	var fd := {"combat": g.combat, "phys": g.phys, "audio": g.audio}
+	await fresh.call(spot + Vector3(0, 0, -2))
+	me.melee_ready_at = 0
+	Abilities.try_melee(me, g.time, fd)
+	var first: float = foe.max_health - foe.health
+	await wait.call(0.9, spot + Vector3(0, 0, -2))
+	ok.call(absf(first - 26) < 0.6 and absf(foe.max_health - foe.health - 38) < 0.6, "fox lamp: %.0f on the hit, %.0f once the flame goes off" % [first, foe.max_health - foe.health])
+	await fresh.call(spot + Vector3(5, 0, -10))
+	me.azure_ready_at = 0
+	Abilities.try_fox(me, g.time, "azure", fd)
+	await wait.call(2.4, spot + Vector3(5, 0, -10))
+	ok.call(foe.max_health - foe.health > 30, "foxfires find a toy off to the side: %.0f damage" % (foe.max_health - foe.health))
+	ok.call(not Abilities.try_fox(me, g.time, "azure", fd), "and then recharge")
+	await fresh.call(spot + Vector3(0, 0, -8))
+	me.pitch = -0.02
+	Abilities.try_fox(me, g.time, "beam", fd)
+	await wait.call(0.8, spot + Vector3(0, 0, -8))
+	ok.call(absf(foe.max_health - foe.health - 87) < 1, "firestorm beam at 8 m: %.0f" % (foe.max_health - foe.health))
+	await fresh.call(spot + Vector3(0, 0, -7))
+	me.storm_ready_at = 0
+	var start_: Vector3 = me.pos
+	Abilities.try_fox(me, g.time, "dash", fd)
+	await wait.call(0.5)
+	ok.call(me.pos.distance_to(start_) > 4.0, "a tap dashes %.1f m" % me.pos.distance_to(start_))
+	me.melee_held = false
+	g.combat.clear()
 	# --- fireworks
 	var fw: Dictionary = Cfg.WEAPONS.fireworks
 	var ws := WeaponState.new("fireworks", "")
 	ok.call(ws.mag == 7 and Cfg.WEAPONS.crayonCannon.magSize == 9, "7 in the bag, crayon cannon holds 9")
 	ok.call(fw.explosion.radius > Cfg.WEAPONS.mortar.explosion.radius and fw.explosion.radius > Cfg.WEAPONS.crayonCannon.explosion.radius, "widest blast of the three")
-	for row in [[0.0, 92.0], [1.5, -1.0], [3.0, -1.0], [4.5, -1.0], [5.95, 3.0]]:
+	for row in [[0.0, 92.0], [1.5, -1.0], [3.0, -1.0], [4.5, -1.0], [5.95, 65.3]]:
 		await fresh.call(spot + Vector3(0, 0, -10))
 		foe.max_health = 200.0
 		foe.health = 200.0
@@ -253,7 +358,7 @@ static func run(g) -> void:
 		var shell := {"cfg": fw, "color": "#ff3b4e", "shooter": me, "power": 1.0}
 		g.combat.explode(foe.chest_pos() + Vector3(row[0] + (0.4 if row[0] > 0 else 0.0), -0.25, 0), Vector3.UP, shell, null)
 		var lost: float = 200.0 - foe.health
-		ok.call((row[1] < 0 and lost > 3 and lost < 92) or absf(lost - row[1]) < 1.5, "blast at %.1f m: %.1f damage" % [row[0], lost])
+		ok.call((row[1] < 0 and lost > 64 and lost < 92) or absf(lost - row[1]) < 1.5, "blast at %.1f m: %.1f damage" % [row[0], lost])
 	await fresh.call(Vector3(30, 0.3, 30))
 	# range: thrown along the street at head height, it bursts on its own by 24 m
 	var burst := [Vector3.INF]

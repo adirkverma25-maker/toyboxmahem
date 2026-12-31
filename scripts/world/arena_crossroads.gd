@@ -920,6 +920,7 @@ func assemble(parent: Node3D, physics: Phys) -> Dictionary:
 	shafts()
 	heat()
 	out.soft_ground = soft_ground
+	out.no_vault = func(at: Vector3) -> bool: return at.x > minf(SIDING, LINE) - 5.0 and at.x < maxf(SIDING, LINE) + 5.0
 	scatter()
 	batch.build(root)
 	var direction := Vector3(-0.62, -0.60, -0.38).normalized()

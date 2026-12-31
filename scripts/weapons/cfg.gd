@@ -303,12 +303,44 @@ const WEAPONS := {
 	},
 	## 2.0 Beta 16.6 (Medium): the most basic gun there is. Semi-automatic, 120 RPM (one shot every half second),
 	## 45 a hit, 12 rounds. A click a little early is kept and fires the moment the gun is ready.
+	## 3.6 (Medium): the Pike is back, as a repeating crossbow. 45 a bolt at any range, three bolts a second, held or tapped.
+	"pike": {
+		"id": "pike", "name": "PIKE", "category": "Repeating crossbow", "slotHint": 1,
+		"blurb": "A crossbow with a box of bolts on top. 45 a hit at any range and a steady 3 bolts a second for as long as you hold it. Bolts drop a little, so lead and lift.",
+		"damage": 45, "headMult": 1.5, "pellets": 1, "magSize": 15, "reserve": 60, "rpm": 180, "auto": true,
+		"reloadTime": 2.2, "effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
+		"adsZoom": 1.6, "adsTime": 0.2, "adsMoveMult": 0.7,
+		"projectile": {"kind": "projectile", "visual": "arrow", "speed": 150, "gravity": 5, "radius": 0.06, "life": 2.5},
+		"spread": {"hip": 1.2, "ads": 0.04, "move": 0.9, "air": 2.4, "bloomPerShot": 0.0, "bloomMax": 0.0, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 0.55, "pitchGrowth": 0, "pitchMax": 0.55, "yaw": 0.15, "yawGrowth": 0, "yawBias": 0.0},
+		"recoveryRate": 9, "recoveryDelay": 0.08, "adsRecoilMult": 0.7,
+		"kick": {"back": 0.05, "up": 0.015, "roll": 0.01, "shake": 0.05},
+		"colors": {"main": "#7f4f24", "accent": "#e9c46a", "glow": "#f4e3a1", "tracer": "#e9c46a"},
+		"botRange": [8, 45],
+	},
+	## 3.6 (Heavy): six gumball grenades, after the drum launcher in The Finals. A ball always bounces once first, off
+	## the ground, a wall or a toy, and goes off on the next thing it touches or when its fuse runs out.
+	"gumballer": {
+		"id": "gumballer", "name": "GUMBALLER", "category": "Drum grenade launcher", "slotHint": 1,
+		"blurb": "Six explosive gumballs in a drum. Each one has to bounce once before it can go off, then the next touch sets it off: 97 on a direct hit, 90 beside it. Bank them round corners.",
+		"damage": 97, "headMult": 1.0, "pellets": 1, "magSize": 6, "reserve": 18, "rpm": 90, "auto": false,
+		"reloadTime": 3.1, "effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
+		"adsZoom": 1.15, "adsTime": 0.25, "adsMoveMult": 0.6, "duelExempt": true,
+		"projectile": {"kind": "projectile", "visual": "gumball", "speed": 32, "gravity": 16, "radius": 0.14, "life": 2.5, "bounce": 1, "bounceFirst": true},
+		"explosion": {"radius": 4.0, "maxDamage": 90, "edgeDamage": 20, "curve": 1.0, "selfDamageMult": 0.5, "pieceDamage": 300},
+		"spread": {"hip": 0.8, "ads": 0.25, "move": 0.7, "air": 1.4, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
+		"recoil": {"kind": "random", "pitch": 2.6, "pitchGrowth": 0, "pitchMax": 2.6, "yaw": 0.4, "yawGrowth": 0, "yawBias": 0},
+		"recoveryRate": 6, "recoveryDelay": 0.08, "adsRecoilMult": 0.85,
+		"kick": {"back": 0.16, "up": 0.09, "roll": 0.05, "shake": 0.18},
+		"colors": {"main": "#d62839", "accent": "#ffd23f", "glow": "#ffd6a5", "tracer": "#ff8fab"},
+		"botRange": [8, 26],
+	},
 	"fireworks": {
 		"id": "fireworks", "name": "FIREWORKS", "category": "Thrown explosives", "slotHint": 1,
 		"blurb": "Seven rockets in a paper bag, lit and thrown by hand. A wide 6 m burst: 92 in the middle and still 65 at the very edge. They need 3 m in the air to arm and burst by 24 m. Empty bag? Grab another.",
 		"damage": 92, "headMult": 1.0, "pellets": 1, "magSize": 7, "reserve": 28, "rpm": 75, "auto": false, "thrown": true,
 		"reloadTime": 2.2, "effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
-		"adsZoom": 1.15, "adsTime": 0.15, "adsMoveMult": 0.85,
+		"adsZoom": 1.15, "adsTime": 0.15, "adsMoveMult": 0.85, "duelExempt": true,
 		"projectile": {"kind": "projectile", "visual": "firework", "speed": 27, "gravity": 7, "radius": 0.1, "life": 3.0, "minTravel": 3.0, "maxTravel": 24.0},
 		"explosion": {"radius": 6.0, "maxDamage": 92, "edgeDamage": 65, "curve": 1.0, "selfDamageMult": 0.5, "pieceDamage": 45, "stars": true},
 		"spread": {"hip": 0.8, "ads": 0.2, "move": 0.6, "air": 1.2, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
@@ -478,6 +510,8 @@ const WEAPON_SCOPES := {
 	"throwingKnives": ["iron", "dot"],
 	"roaster": ["iron", "dot"],
 	"mortar": ["iron", "dot"],
+	"pike": ["iron", "dot", "ring", "x2"],
+	"gumballer": ["iron", "dot"],
 	"yoyo": ["iron"],
 	"clockwork": ["iron", "dot", "ring"],
 }
@@ -487,13 +521,13 @@ const RETICLES := {
 	"plasti9": "dot", "foamFury": "chevron", "atm": "chevron", "brickbreaker": "brick", "bubbleBlaster": "bubbles",
 	"thunderspring": "cross", "rapidRascal": "circleDot", "crayonCannon": "crayon", "starlightZapper": "star",
 	"jackBlaster": "jack", "plungerBow": "dot", "popcornPopper": "kernels", "walloper": "boom", "sizzler": "bubbles", "tumbleweed": "dot", "slingshot": "dot", "ranger": "circleDot", "harpoon": "jack", "repeater": "cross",
-	"fireworks": "boom", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot", "roaster": "dot", "mortar": "boom", "yoyo": "dot", "clockwork": "brick",
+	"fireworks": "boom", "slugger": "dot", "slipstream": "circleDot", "throwingKnives": "dot", "roaster": "dot", "mortar": "boom", "yoyo": "dot", "clockwork": "brick", "pike": "dot", "gumballer": "boom",
 }
 
 const WEAPON_ORDER := [
 	"plasti9", "foamFury", "brickbreaker", "bubbleBlaster", "thunderspring", "rapidRascal", "crayonCannon",
 	"starlightZapper", "jackBlaster", "plungerBow", "popcornPopper", "walloper", "sizzler", "tumbleweed", "slingshot", "ranger", "harpoon", "repeater", "atm",
-	"fireworks", "slugger", "slipstream", "throwingKnives", "roaster", "mortar", "yoyo", "clockwork",
+	"fireworks", "slugger", "slipstream", "throwingKnives", "roaster", "mortar", "yoyo", "clockwork", "pike", "gumballer",
 ]
 
 const MOVE := {
@@ -528,20 +562,20 @@ const SHARED_GADGETS := ["stinkBomb", "sonarBall"]
 const CLASSES := {
 	"light": {
 		"name": "Light", "health": 110.0, "speed": 1.1, "melee": "sword", "melees": ["sword", "knife"],
-		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives", "yoyo"],
+		"guns": ["rapidRascal", "bubbleBlaster", "thunderspring", "plungerBow", "plasti9", "tumbleweed", "slipstream", "throwingKnives", "yoyo", "fireworks"],
 		"abilities": ["dash", "grapple", "rewind"],
 		"gadgets": ["glitchJug", "portal", "fragGrenade", "flashbang", "launchPad", "smokeBomb", "motionSensor", "vanishBomb", "stinkBomb", "sonarBall"],
 	},
 	"medium": {
-		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield"],
-		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "fireworks", "starlightZapper", "brickbreaker", "mortar"],
+		"name": "Medium", "health": 160.0, "speed": 0.9, "melee": "spear", "melees": ["spear", "riotShield", "foxLamp"],
+		"guns": ["popcornPopper", "jackBlaster", "atm", "ranger", "repeater", "pike", "starlightZapper", "brickbreaker", "mortar"],
 		"abilities": ["shield", "cloak", "vortex", "burst"],
 		"gadgets": ["turret", "healthInfuser", "explosiveMine", "pyroGrenade", "foamCanister", "airBlaster", "bugZapper", "pocketZip", "stinkBomb", "sonarBall"],
 	},
 	## 2.0: the big, slow wrecker
 	"heavy": {
 		"name": "Heavy", "health": 200.0, "speed": 0.8, "melee": "pickaxe", "melees": ["pickaxe", "dualBlades"],
-		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger", "roaster", "clockwork"],
+		"guns": ["foamFury", "walloper", "crayonCannon", "sizzler", "harpoon", "slingshot", "slugger", "roaster", "clockwork", "gumballer"],
 		"abilities": ["winch", "hide", "rush"],
 		"gadgets": ["pyroMine", "glitchMine", "stickyBomb", "barricade", "remoteCharge", "bottleRocket", "melter", "floatCube", "stinkBomb", "sonarBall"],
 	},
@@ -620,6 +654,16 @@ const GADGETS := {
 		"explosion": {"radius": 2.6, "maxDamage": 20.0, "selfDamageMult": 0.3, "pieceDamage": 3000.0},
 		"colors": {"main": "#70e000", "accent": "#1d1d1f", "glow": "#ccff33", "tracer": "#70e000"}},
 	## not a gadget you carry: the Medium's Bounce Burst ability throws this
+	## the Fox Lamp's two moves (thrown like gadgets, so they sync like them)
+	"foxFires": {"id": "foxFires", "gadget": true, "ability": true, "name": "Foxfire", "short": "Foxfire", "cooldown": 9.0, "blurb": "Five blue flames that hunt whoever is closest.",
+		"damage": 8.0, "headMult": 1.0, "pellets": 1, "swarm": 5, "stun": 0.35,
+		"projectile": {"kind": "projectile", "visual": "bolt", "speed": 17.0, "gravity": 0.0, "radius": 0.16, "life": 2.2, "homing": 16.0, "trail": "#4cc9f0"},
+		"explosion": {"radius": 1.3, "maxDamage": 10.0, "selfDamageMult": 0.0, "pieceDamage": 30.0},
+		"colors": {"main": "#4361ee", "accent": "#ffffff", "glow": "#9be7ff", "tracer": "#4cc9f0"}},
+	"foxDash": {"id": "foxDash", "gadget": true, "ability": true, "name": "Firestorm Dash", "short": "Firestorm", "cooldown": 10.0, "blurb": "Dash through on a line of blue fire.",
+		"damage": 40.0, "beam": {"range": 9.0, "radius": 0.9}, "colors": {"main": "#4361ee", "accent": "#ffffff", "glow": "#9be7ff", "tracer": "#4cc9f0"}},
+	"foxBeam": {"id": "foxBeam", "gadget": true, "ability": true, "name": "Firestorm", "short": "Firestorm", "cooldown": 10.0, "blurb": "One long beam of blue fire.",
+		"damage": 75.0, "beam": {"range": 18.0, "radius": 0.7}, "colors": {"main": "#4361ee", "accent": "#ffffff", "glow": "#9be7ff", "tracer": "#4cc9f0"}},
 	"bounceBurst": {"id": "bounceBurst", "gadget": true, "ability": true, "name": "Bounce Burst", "short": "Burst", "cooldown": 12.0,
 		"blurb": "A springy pulse that throws every toy nearby into the air.",
 		"damage": 0.0, "headMult": 1.0, "pellets": 1,
@@ -731,6 +775,11 @@ const MELEE := {
 	## 2.0 Beta 16.13, Mediums: fast two-blade slashes (40, 0.4 s, 3.4 m). Hold aim for `lunge.charge` s and release:
 	## you dash at the nearest enemy in front (within `range`, `arc` deg), grab them for `damage`, and they're stunned and
 	## glitched for `stun` s. `cooldown` between lunges.
+	## 3.6, Mediums: a blade with a fox lantern on it, after the Fox Lamp in Blox Fruits. Four swipes with no gap (hold fire);
+	## every hit lights the target and the blue flame goes off `after.delay` s later. Aim: `azure`, a ring of foxfires that
+	## hunt the nearest enemy and stun. Reload: `storm`, tapped = dash through on a beam, held = stand and fire the big one.
+	"foxLamp": {"id": "foxLamp", "name": "Fox Lamp", "damage": 26.0, "range": 3.1, "arcDeg": 90.0, "swing": 0.28, "knockback": 1.0, "color": "#4cc9f0", "hold": true,
+		"after": {"damage": 12.0, "delay": 0.6}, "azure": {"cooldown": 9.0}, "storm": {"cooldown": 10.0, "hold": 0.45, "dash": 6.0, "speed": 26.0}},
 	"dualBlades": {"id": "dualBlades", "name": "Twin Tacks", "damage": 40.0, "range": 3.4, "arcDeg": 80.0, "swing": 0.4, "knockback": 3.0, "color": "#9ad1ff",
 		"lunge": {"damage": 20.0, "range": 7.0, "charge": 0.35, "arc": 40.0, "stop": 1.2, "speed": 28.0, "stun": 1.0, "cooldown": 6.0}},
 }

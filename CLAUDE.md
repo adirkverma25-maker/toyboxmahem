@@ -154,6 +154,11 @@ Weapon animation pass (looks only, protocol unchanged): `ReloadStyles` (per-gun 
 - Models: `tools/art/story/war.py` -> `assets/story/war.glb` (sheet `war`).
 - Tests: `scripts/story/test_endgame.gd` plays every step; add `--live` (`--screen=story:13 --live`) to have a clumsy shooter play the fights with real damage and print times and falls. Achievements `the_recall`, `rug_war`, `scorched_valley` (10 each), `return_to_sender` (30); six 40 XP ones went to 30 so the total stays 1000.
 
+## 3.6.0 (protocol 152)
+- Twelve weapons per class. Fireworks moved to Light; **Pike** is back as a repeating crossbow (`pike`, Medium); **Gumballer** (`gumballer`, Heavy) is a bouncing timed grenade launcher (`projectile.bounceFirst`: a direct hit thumps for 15 and bounces); **Fox Lamp** (`foxLamp`, Medium melee) has two moves of its own, `azure` (aim) and `storm` (reload), in `Abilities.try_fox`, thrown as ability gadgets `foxFires` / `foxDash` / `foxBeam`.
+- `out.no_vault` on an arena keeps Gem Run vaults off a spot; `Match.find_ground_sites` keeps them on the ground.
+- `bench.txt` next to the exported exe runs `scripts/dev/bench.gd` and writes `bench_result.txt`.
+
 ## 3.5.0 (protocol 151)
 
 - Particles (`Effects.ParticlePool`) live on the GPU: `emit` writes one instance and `shaders/particle.gdshader` works out its whole flight from the pool's clock. Nothing loops over them in script. The instance transform is not a transform, it carries start / velocity / gravity / drag / birth / life.
