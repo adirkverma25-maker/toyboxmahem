@@ -315,6 +315,43 @@ static func run(g) -> void:
 	await wait.call(0.2, spot + Vector3(0, 0, -4))
 	ok.call(booms[0] == 0 and foe.max_health - foe.health > 5 and foe.max_health - foe.health < 30, "straight at a toy it thumps (%.0f) and bounces off" % (foe.max_health - foe.health))
 	g.combat.clear()
+	ok.call(Cfg.WEAPONS.gumballer.explosion.edgeDamage == 97 and Cfg.WEAPONS.gumballer.explosion.maxDamage == 97, "a gumball does its full 97 to the edge")
+	# --- the held-aim moves
+	var hd := {"combat": g.combat, "phys": g.phys, "audio": g.audio}
+	me.set_class("light")
+	me.melee_id = "sword"
+	me.melee_held = true
+	await fresh.call(spot + Vector3(0, 0, -5))
+	me.lunge_ready_at = 0
+	var from_at := me.pos
+	ok.call(Abilities.try_heavy(me, g.time, hd), "the sword lunges")
+	ok.call(absf(foe.max_health - foe.health - 90.0) < 0.6, "a lunge does %.0f" % (foe.max_health - foe.health))
+	ok.call(not Abilities.try_heavy(me, g.time, hd), "and then recharges")
+	await wait.call(0.5)
+	ok.call(me.pos.distance_to(from_at) > 3.0, "it carried you %.1f m" % me.pos.distance_to(from_at))
+	me.set_class("heavy")
+	me.melee_id = "pickaxe"
+	me.melee_held = true
+	await fresh.call(spot + Vector3(0, 0, -2.5))
+	me.lunge_ready_at = 0
+	Abilities.try_heavy(me, g.time, hd)
+	ok.call(absf(foe.max_health - foe.health - 160.0) < 0.6, "a smash does %.0f" % (foe.max_health - foe.health))
+	if g.destruction:
+		# a real wall, struck from 2 m off
+		var broke := -1
+		for q in g.destruction.pieces.duplicate():
+			var size: Vector3 = q.mx - q.mn
+			if q.cls != "hard" or q.broken or size.y < 1.5 or size.x > 0.6 or q.mn.y > 0.5: continue
+			var mid: Vector3 = (q.mn + q.mx) / 2
+			me.teleport(Vector3(q.mx.x + 2.0, q.mn.y + 0.05, mid.z))
+			me.yaw = PI / 2
+			me.pitch = 0
+			me.lunge_ready_at = 0
+			var were: int = g.destruction.pieces.filter(func(z): return z.broken).size()
+			Abilities.try_heavy(me, g.time, hd)
+			broke = g.destruction.pieces.filter(func(z): return z.broken).size() - were
+			if broke > 0: break
+		ok.call(broke > 0, "one smash takes out %d wall pieces" % broke)
 	# --- Fox Lamp
 	me.set_class("medium")
 	me.melee_id = "foxLamp"

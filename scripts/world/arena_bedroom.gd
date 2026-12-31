@@ -56,6 +56,10 @@ static func omni(root: Node3D, color: String, intensity: float, distance: float,
 	l.omni_attenuation = decay * 0.5
 	l.position = pos
 	l.shadow_enabled = false
+	if distance < 16.0:  # a small lamp across the map costs as much as one beside you and shows nothing
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 26.0
+		l.distance_fade_length = 8.0
 	root.add_child(l)
 	return l
 

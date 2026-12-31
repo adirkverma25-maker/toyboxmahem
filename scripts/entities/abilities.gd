@@ -126,6 +126,35 @@ static func try_lunge(a: Actor, now: float, deps: Dictionary) -> bool:
 	return true
 
 
+## The held-aim move of a sword (`thrust`) or a pickaxe (`smash`).
+static func try_heavy(a: Actor, now: float, deps: Dictionary) -> bool:
+	if not a.alive or now < a.lunge_ready_at or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:
+		return false
+	var md := a.melee_def()
+	var kind := "thrust" if md.has("thrust") else "smash"
+	if not md.has(kind):
+		return false
+	var h: Dictionary = md[kind]
+	a.lunge_ready_at = now + float(h.cooldown)
+	a.melee_ready_at = now + 0.45
+	a.melee_t = md.swing
+	var d := {"id": md.id, "damage": h.damage, "range": h.range, "arcDeg": h.arcDeg, "knockback": h.knockback, "color": "#ffd23f", "move": kind}
+	var fwd := a.forward()
+	var wall: Dictionary = deps.phys.raycast(a.eye_pos(), fwd, float(h.range) if kind == "smash" else float(h.dash) + 0.8, true)
+	if kind == "smash":
+		var at: Vector3 = wall.point if not wall.is_empty() else a.eye_pos() + fwd * float(h.range) * 0.8
+		d["shatter"] = {"at": at, "radius": h.radius}
+	var hits: Array = deps.combat.melee(a, d)
+	if kind == "thrust":
+		var flat := Vector3(fwd.x, 0, fwd.z).normalized()
+		var block: Dictionary = deps.phys.raycast(a.chest_pos(), flat, float(h.dash) + 0.8, true)
+		var go := minf(float(h.dash), (float(block.dist) - 0.8) if not block.is_empty() else INF)
+		if go > 0.5:
+			a.start_reel(a.pos + flat * go, now, float(h.speed))
+	deps.audio.punch(hits.size() > 0 or kind == "smash", _src(a))
+	return true
+
+
 ## Roaster jab (right click with the flamethrower out): a short melee hit, `jab.damage`, any hold of the trigger aside.
 static func try_jab(a: Actor, now: float, jab: Dictionary, deps: Dictionary) -> bool:
 	if not a.alive or now < a.melee_ready_at or a.grapple != null or a.zip != null or a.hide_until > now or a.stunned_until > now:

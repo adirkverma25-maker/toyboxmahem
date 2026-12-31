@@ -325,33 +325,9 @@ static func backdrop_texture() -> Texture2D:
 
 
 # ------------------------------------------------------------------ pieces
-static var _water_shader: Shader
-
-static func water_mat() -> ShaderMaterial:
-	if _water_shader == null:
-		_water_shader = Shader.new()
-		_water_shader.code = """
-shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back;
-uniform vec4 col : source_color = vec4(0.22, 0.44, 0.52, 0.62);
-varying vec3 wp;
-void vertex() {
-	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec2 p = vec2(wp.x, wp.z - TIME * 1.4);
-	float a = sin(p.x * 3.1 + sin(p.y * 1.7) * 1.5) * sin(p.y * 2.3 + p.x * 0.7);
-	float b = sin(p.x * 5.3 - p.y * 3.9 + TIME * 0.9);
-	NORMAL_MAP = normalize(vec3(a * 0.14 + b * 0.06, b * 0.12 - a * 0.05, 1.0)) * 0.5 + 0.5;
-	ALBEDO = col.rgb * (0.92 + 0.08 * a);
-	ALPHA = col.a;
-	ROUGHNESS = 0.16;
-	SPECULAR = 0.4;
-}
-"""
-	var m := ShaderMaterial.new()
-	m.shader = _water_shader
-	return m
+static func water_mat(running := false) -> ShaderMaterial:
+	return Nature.water({"deep": "#1d3a33", "sky": "#a9c6dc", "caustic": 0.34, "clear": 0.40, "chop": 0.30,
+		"drift": Vector2(0, 1.1) if running else Vector2.ZERO, "foam": 0.85 if running else 0.0})
 
 
 ## A boulder: a lumpy, faceted rock with a flattish top at `top` (convex collider). half = half extents.
@@ -405,13 +381,9 @@ static func _tor(B: Builder, i: int, rock: Material, moss: Material) -> void:
 
 
 ## A spruce: a short trunk and three stacked cones (trunk is solid).
-static func _spruce(B: Builder, x: float, z: float, s: float, leaf: Material, trunk: Material) -> void:
+static func _spruce(B: Builder, x: float, z: float, s: float, _leaf: Material, _trunk: Material) -> void:
 	var y := height(x, z) - 0.1
-	B.cyl([x, y, z], 0.22 * s, 1.2 * s, trunk, "", 8)
-	for k in 3:
-		var r := (1.6 - k * 0.38) * s
-		var h := (2.2 - k * 0.3) * s
-		B.geo(Geo.cone(r, h, 10), leaf, [x, y + (1.0 + k * 1.1) * s + h / 2, z])
+	B.model("tree/spruce", Vector3(x, y, z), x * 1.7 + z * 2.9, s)
 	B.phys.cylinder(Vector3(x, y + 2.2 * s, z), 2.2 * s, 0.45 * s, "wood")
 
 
@@ -526,6 +498,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	var M := Mats.env()
 	var batch := Batcher.new()
 	var B := Builder.new(batch, phys)
+	B.use_models = true
 	var animated := []
 	var lights := []
 	var wood: StandardMaterial3D = M.desk
@@ -587,7 +560,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	tm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var gt := ground_textures(hs, nx, nz)
 	tm.surface_set_material(0, Real.ground(gt[0], gt[1], [
-		{"id": "cobblestone_floor_01", "scale": 3.0}, {"id": "rock_04", "scale": 4.0, "tint": "#b8b4aa"}, {"id": "leafy_grass", "scale": 4.0, "tint": "#b9e07c"},
+		{"id": "cobblestone_floor_01", "scale": 3.0}, {"id": "rock_04", "scale": 4.0, "tint": "#b8b4aa"}, {"id": "leafy_grass", "scale": 4.0, "tint": "#c2cf8e"},
 	], Rect2(-34, -34, 68, 68), 0.9, true))
 	var terrain := MeshInstance3D.new()
 	terrain.name = "Terrain"
@@ -633,9 +606,9 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 			B.box([sx * 34 - 2.5, -40, sz * 34 - 2.5], [sx * 34 + 2.5, -2.6, sz * 34 + 2.5], wood, "", {"cast": false})
 	B.box([-160, -41, -160], [160, -40, 160], Real.mat("wood_floor", {"scale": 14.0, "tint": "#b49c86"}), "", {"cast": false})
 	var drop := Geo.cylinder(70, 70, 80, 64, 1, true)
-	var dmi := drop.mesh_instance(Weather.painted_sky(Mats.basic("#ffffff", backdrop_texture(), false, true)), Vector3(0, 20, 0), Basis(), false)
+	var dmi := drop.mesh_instance(Weather.painted_sky(Mats.basic("#ffffff", Nature.tex("sky_valley.jpg"), false, true)), Vector3(0, 20, 0), Basis(), false)
 	root.add_child(dmi)
-	root.add_child(Geo.circle(70, 64).mesh_instance(Weather.painted_sky(Mats.basic("#6fa6d6", null, false, true)), Vector3(0, 60, 0), Basis(Vector3.RIGHT, PI / 2), false))
+	root.add_child(Geo.circle(70, 64).mesh_instance(Weather.painted_sky(Mats.basic("#3d73bd", null, false, true)), Vector3(0, 60, 0), Basis(Vector3.RIGHT, PI / 2), false))
 
 	# ---------------------------------------------------------------- THE BROOK (water strip that follows the bed)
 	var wg := Geo.new()
@@ -653,10 +626,12 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 			var p10 := Vector3(xb + across[q], yb, z2)
 			var p11 := Vector3(xb + across[q + 1], yb, z2)
 			# CCW from above (three.js order): (p00, p10, p01), (p01, p10, p11)
-			wg._tri(p00, p10, p01, Vector3.UP, Vector3.UP, Vector3.UP, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
-			wg._tri(p01, p10, p11, Vector3.UP, Vector3.UP, Vector3.UP, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO)
+			var u0 := Vector2(q / 4.0, 0)
+			var u1 := Vector2((q + 1) / 4.0, 0)
+			wg._tri(p00, p10, p01, Vector3.UP, Vector3.UP, Vector3.UP, u0, u0, u1)
+			wg._tri(p01, p10, p11, Vector3.UP, Vector3.UP, Vector3.UP, u1, u0, u1)
 		zz = z2
-	var wmi := wg.mesh_instance(water_mat(), Vector3.ZERO, Basis(), false)
+	var wmi := wg.mesh_instance(water_mat(true), Vector3.ZERO, Basis(), false)
 	wmi.name = "Brook"
 	root.add_child(wmi)
 
@@ -862,6 +837,18 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 
 	# ---------------------------------------------------------------- finish
 	batch.build(root)
+	B.build_models(root)
+	var splat: Image = (gt[1] as Texture2D).get_image() if DisplayServer.get_name() != "headless" else null
+	if splat:
+		Nature.grass(root, Rect2(-33.5, -33.5, 67, 67), 5200, 0.62, func(x: float, z: float) -> float:
+			var c := splat.get_pixel(clampi(int((x + 34.0) * 256 / 68), 0, 255), clampi(int((z + 34.0) * 256 / 68), 0, 255))
+			if c.b < 0.5: return NAN
+			for d in BUILDINGS.values():
+				if x > d.x0 - 0.5 and x < d.x1 + 0.5 and z > d.z0 - 0.5 and z < d.z1 + 0.5: return NAN
+			return height(x, z))
+	var fog := []
+	for i in 23: fog.append(Vector3(stream_x(-33.0 + i * 3.0), water_y(-33.0 + i * 3.0) + 0.55, -33.0 + i * 3.0))
+	Nature.mist(root, fog, 8.0)
 
 	# ---------------------------------------------------------------- LIGHTING (a bright afternoon)
 	var sun_dir := Vector3(0.45, -0.78, 0.38).normalized()

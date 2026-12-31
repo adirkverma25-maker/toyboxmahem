@@ -95,8 +95,7 @@ static func surface(base: StandardMaterial3D, id: String, scale := 2.0, strength
 	return base
 
 
-static var _ground_shader: Shader
-static var _terrain_shader: Shader
+static var _ground_shaders := {}
 
 ## The ground of a tabletop map: `paint` is the drawn board (colours, road markings, patterns) and `splat` the same
 ## layout drawn in pure channels: red / green / blue pixels take real scan layers[0] / [1] / [2]
@@ -104,9 +103,9 @@ static var _terrain_shader: Shader
 ## space. Low quality: the paint alone. The mesh must lie flat in world space (normal +y, no node rotation).
 ## terrain: the mesh has hills (real vertex normals, tangents follow the slope; UVs must map the paint).
 static func ground(paint: Texture2D, splat: Texture2D, layers: Array, rect: Rect2, paint_rough := 0.85, terrain := false) -> Material:
-	if not _hq():
-		return Mats.textured(paint, paint_rough)
-	if (_terrain_shader if terrain else _ground_shader) == null:
+	var lean := not _hq()  # Low: the scans, without their relief
+	var skey := "%s|%s" % [terrain, lean]
+	if not _ground_shaders.has(skey):
 		var sh := Shader.new()
 		sh.code = """
 shader_type spatial;
@@ -127,6 +126,8 @@ uniform vec3 tint2 : source_color = vec3(1.0);
 uniform vec3 scales = vec3(4.0);
 uniform vec4 board = vec4(-34.0, -34.0, 68.0, 68.0);
 uniform float paint_rough = 0.85;
+uniform sampler2D spots : filter_linear_mipmap, repeat_enable;
+uniform float ragged = 0.0;
 varying vec3 wpos;
 
 void vertex() {
@@ -136,6 +137,8 @@ void vertex() {
 
 void fragment() {
 	vec2 ub = (wpos.xz - board.xy) / board.zw;
+	vec2 wob = texture(spots, wpos.xz * .021).rg;
+	ub += (vec2(texture(spots, wpos.xz * .31).r, texture(spots, wpos.zx * .31 + .4).r) - .5) * ragged;  // nothing grown has a ruled edge
 	vec3 pc = texture(paint, ub).rgb;
 	vec3 w = texture(splat, ub).rgb;
 	float s = w.r + w.g + w.b;
@@ -143,18 +146,23 @@ void fragment() {
 	vec2 u0 = wpos.xz / scales.x;
 	vec2 u1 = wpos.xz / scales.y;
 	vec2 u2 = wpos.xz / scales.z;
-	ALBEDO = pc * (1.0 - s) + texture(a0, u0).rgb * tint0 * w.r + texture(a1, u1).rgb * tint1 * w.g + texture(a2, u2).rgb * tint2 * w.b;
+	vec3 grown = mix(texture(a2, u2).rgb, texture(a2, u2.yx * .43 + .3).rgb, smoothstep(.35, .65, wob.r)) * tint2;
+	grown *= mix(vec3(.74, .80, .70), vec3(1.22, 1.10, .86), smoothstep(.30, .70, wob.r));  // dry and lush patches
+	ALBEDO = pc * (1.0 - s) + texture(a0, u0).rgb * tint0 * w.r + texture(a1, u1).rgb * tint1 * w.g + grown * w.b;
+	ALBEDO *= .90 + .20 * texture(spots, wpos.xz * .083).r;
 	ROUGHNESS = paint_rough * (1.0 - s) + texture(r0, u0).r * w.r + texture(r1, u1).r * w.g + texture(r2, u2).r * w.b;
 	NORMAL_MAP = vec3(0.5, 0.5, 1.0) * (1.0 - s) + texture(n0, u0).rgb * w.r + texture(n1, u1).rgb * w.g + texture(n2, u2).rgb * w.b;
 }
 """.replace("VERTEX_BODY", "TANGENT = normalize(vec3(1.0, 0.0, 0.0) - NORMAL * NORMAL.x); BINORMAL = cross(NORMAL, TANGENT);" if terrain
 			else "NORMAL = vec3(0.0, 1.0, 0.0); TANGENT = vec3(1.0, 0.0, 0.0); BINORMAL = vec3(0.0, 0.0, -1.0);")
-		if terrain:
-			_terrain_shader = sh
-		else:
-			_ground_shader = sh
+		if lean:
+			var at := sh.code.find("	ROUGHNESS =")
+			sh.code = sh.code.substr(0, at) + "	ROUGHNESS = paint_rough;\n	SPECULAR = 0.2;\n}\n"
+		_ground_shaders[skey] = sh
 	var m := ShaderMaterial.new()
-	m.shader = _terrain_shader if terrain else _ground_shader
+	m.shader = _ground_shaders[skey]
+	m.set_shader_parameter("spots", Nature.tex("noise.png"))
+	m.set_shader_parameter("ragged", 0.022 if terrain else 0.0)
 	m.set_shader_parameter("paint", paint)
 	m.set_shader_parameter("splat", splat)
 	m.set_shader_parameter("board", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
@@ -163,8 +171,9 @@ void fragment() {
 	for i in 3:
 		var l: Dictionary = layers[i]
 		m.set_shader_parameter("a%d" % i, tex(l.id, "diff"))
-		m.set_shader_parameter("n%d" % i, tex(l.id, "nor"))
-		m.set_shader_parameter("r%d" % i, tex(l.id, "rough"))
+		if not lean:
+			m.set_shader_parameter("n%d" % i, tex(l.id, "nor"))
+			m.set_shader_parameter("r%d" % i, tex(l.id, "rough"))
 		m.set_shader_parameter("tint%d" % i, U.col(l.get("tint", "#ffffff")))
 		sc[i] = float(l.get("scale", 4.0))
 	m.set_shader_parameter("scales", sc)

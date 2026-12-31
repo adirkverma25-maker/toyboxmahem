@@ -1,30 +1,4 @@
 id,name,description,xp,unlocked_icon,locked_icon
-first_pop,"First Pop","Pop your first toy.",10,first_pop.png,first_pop_locked.png
-pops_100,"Toy Breaker","Pop 100 toys.",30,pops_100.png,pops_100_locked.png
-pops_1000,"Toybox Terror","Pop 1,000 toys.",50,pops_1000.png,pops_1000_locked.png
-headshots_50,"Button Eyes","Pop 50 toys with headshots.",40,headshots_50.png,headshots_50_locked.png
-streak_5,"On a Roll","Pop 5 toys in a row without being popped.",20,streak_5.png,streak_5_locked.png
-streak_10,"Unstoppable","Pop 10 toys in a row without being popped.",50,streak_10.png,streak_10_locked.png
-first_win,"Top of the Toybox","Win a match.",20,first_win.png,first_win_locked.png
-wins_25,"Playroom Champion","Win 25 matches.",30,wins_25.png,wins_25_locked.png
-hard_win,"Grown-Up Mode","Win a match on Hard.",30,hard_win.png,hard_win_locked.png
-all_modes,"Every Game in the Box","Win a match in Free-for-All, Team Deathmatch, Toy Box Takeover and Conquest.",50,all_modes.png,all_modes_locked.png
-all_maps,"Grand Tour","Finish a match on every map.",40,all_maps.png,all_maps_locked.png
-all_classes,"Dress-Up Box","Finish a match as a Light, a Medium and a Heavy.",30,all_classes.png,all_classes_locked.png
-untouchable,"Untouchable","Win a match with at least 5 pops without being popped once.",50,untouchable.png,untouchable_locked.png
-medic,"Patch-Up Pal","Revive 25 teammates.",30,medic.png,medic_locked.png
-melee_25,"Close Quarters","Pop 25 toys with a melee weapon.",30,melee_25.png,melee_25_locked.png
-gadgets_10,"Gadgeteer","Pop 10 toys with gadgets.",30,gadgets_10.png,gadgets_10_locked.png
-iron_reflect,"Bounce It Back","Pop a toy with its own hit while Iron Hide is up.",30,iron_reflect.png,iron_reflect_locked.png
-harpoon_20,"Reeled In","Pop 20 toys with the Harpooner.",30,harpoon_20.png,harpoon_20_locked.png
-long_shot,"Long Shot","Pop a toy with a headshot from 50 m away or more.",50,long_shot.png,long_shot_locked.png
-zips_50,"Cable Car","Ride 50 ziplines.",30,zips_50.png,zips_50_locked.png
-all_blasters,"Collector","Unlock every blaster.",50,all_blasters.png,all_blasters_locked.png
-coins_10000,"Piggy Bank","Earn 10,000 coins.",30,coins_10000.png,coins_10000_locked.png
-online_match,"Playdate","Finish an online match.",30,online_match.png,online_match_locked.png
-matches_50,"Regular","Play 50 matches.",30,matches_50.png,matches_50_locked.png
-three_knocks,"Against the Clock","Survive the Toy City shower.",10,three_knocks.png,three_knocks_locked.png
-cheap_seats,"Thread the Needle","Reach Brookhollow through the woods.",10,cheap_seats.png,cheap_seats_locked.png
 take_two,"Truth Be Told","Craft the Scroll and sail from Brookhollow.",10,take_two.png,take_two_locked.png
 express_service,"Market Watch","Evacuate the Bedroom market.",10,express_service.png,express_service_locked.png
 counterweight,"Under the Sand","Free Duchess Dazzle and recover the keystone.",10,counterweight.png,counterweight_locked.png
@@ -37,3 +11,44 @@ the_recall,"Damaged Goods","Get everyone out of Toy City on somebody else's trai
 rug_war,"This Is the Bedroom","Knock down the fort on the rug.",10,rug_war.png,rug_war_locked.png
 scorched_valley,"Mind the Hammer","Stop the Stamper in Brookhollow.",10,scorched_valley.png,scorched_valley_locked.png
 return_to_sender,"The First Scratch","Finish Fallen City.",30,return_to_sender.png,return_to_sender_locked.png
+three_knocks,"Against the Clock","Survive the Toy City shower.",10,three_knocks.png,three_knocks_locked.png
+cheap_seats,"Thread the Needle","Reach Brookhollow through the woods.",10,cheap_seats.png,cheap_seats_locked.png
+first_pop,"First Pop","Pop your first toy.",10,first_pop.png,first_pop_locked.png
+pops_100,"Toy Breaker","Pop 100 toys.",20,pops_100.png,pops_100_locked.png
+pops_1000,"Toybox Terror","Pop 1,000 toys.",30,pops_1000.png,pops_1000_locked.png
+headshots_50,"Button Eyes","Pop 50 toys with headshots.",30,headshots_50.png,headshots_50_locked.png
+streak_5,"On a Roll","Pop 5 toys in a row without being popped.",15,streak_5.png,streak_5_locked.png
+streak_10,"Unstoppable","Pop 10 toys in a row without being popped.",30,streak_10.png,streak_10_locked.png
+first_win,"Top of the Toybox","Win a match.",15,first_win.png,first_win_locked.png
+wins_25,"Playroom Champion","Win 25 matches.",20,wins_25.png,wins_25_locked.png
+hard_win,"Grown-Up Mode","Win a match on Hard.",20,hard_win.png,hard_win_locked.png
+all_modes,"Every Game in the Box","Win a match in Free-for-All, Team Deathmatch, Toy Box Takeover and Conquest.",30,all_modes.png,all_modes_locked.png
+all_maps,"Grand Tour","Finish a match on every map.",30,all_maps.png,all_maps_locked.png
+all_classes,"Dress-Up Box","Finish a match as a Light, a Medium and a Heavy.",20,all_classes.png,all_classes_locked.png
+untouchable,"Untouchable","Win a match with at least 5 pops without being popped once.",30,untouchable.png,untouchable_locked.png
+medic,"Patch-Up Pal","Revive 25 teammates.",20,medic.png,medic_locked.png
+melee_25,"Close Quarters","Pop 25 toys with a melee weapon.",20,melee_25.png,melee_25_locked.png
+gadgets_10,"Gadgeteer","Pop 10 toys with gadgets.",20,gadgets_10.png,gadgets_10_locked.png
+iron_reflect,"Bounce It Back","Pop a toy with its own hit while Iron Hide is up.",20,iron_reflect.png,iron_reflect_locked.png
+harpoon_20,"Reeled In","Pop 20 toys with the Harpooner.",20,harpoon_20.png,harpoon_20_locked.png
+long_shot,"Long Shot","Pop a toy with a headshot from 50 m away or more.",30,long_shot.png,long_shot_locked.png
+zips_50,"Cable Car","Ride 50 ziplines.",20,zips_50.png,zips_50_locked.png
+all_blasters,"Collector","Unlock every blaster.",30,all_blasters.png,all_blasters_locked.png
+coins_10000,"Piggy Bank","Earn 10,000 coins.",20,coins_10000.png,coins_10000_locked.png
+online_match,"Playdate","Finish an online match.",20,online_match.png,online_match_locked.png
+matches_50,"Regular","Play 50 matches.",20,matches_50.png,matches_50_locked.png
+pops_5000,"Landfill","Pop 5,000 toys.",20,pops_5000.png,pops_5000_locked.png
+headshots_500,"Loose Stitching","Pop 500 toys with headshots.",20,headshots_500.png,headshots_500_locked.png
+wins_100,"Hall of Toys","Win 100 matches.",20,wins_100.png,wins_100_locked.png
+hard_wins_25,"Not a Toy","Win 25 matches on Hard.",20,hard_wins_25.png,hard_wins_25_locked.png
+streak_15,"Do Not Disturb","Pop 15 toys in a row without being popped.",20,streak_15.png,streak_15_locked.png
+flawless_hard,"Mint in Box","Win on Hard with 10 pops or more without being popped once.",20,flawless_hard.png,flawless_hard_locked.png
+pops_25_match,"Empty the Box","Pop 25 toys in one match.",20,pops_25_match.png,pops_25_match_locked.png
+chain_4,"Chain Reaction","Pop 4 toys within 6 seconds.",20,chain_4.png,chain_4_locked.png
+melee_match_12,"Bring a Sword","Pop 12 toys with melee weapons in one match.",20,melee_match_12.png,melee_match_12_locked.png
+long_shots_25,"Across the Room","Pop 25 toys with headshots from 50 m or more.",20,long_shots_25.png,long_shots_25_locked.png
+arsenal,"One of Each","Pop a toy with every blaster and every melee weapon.",20,arsenal.png,arsenal_locked.png
+smash_25,"Load-Bearing","Pop 25 toys with the Pickaxe's smash.",15,smash_25.png,smash_25_locked.png
+lunge_25,"Run Through","Pop 25 toys with the Sword's lunge.",15,lunge_25.png,lunge_25_locked.png
+fox_50,"Nine Tails","Pop 50 toys with the Fox Lamp.",15,fox_50.png,fox_50_locked.png
+gumball_50,"Sticky Situation","Pop 50 toys with the Gumballer.",15,gumball_50.png,gumball_50_locked.png

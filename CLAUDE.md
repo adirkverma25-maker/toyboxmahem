@@ -154,6 +154,13 @@ Weapon animation pass (looks only, protocol unchanged): `ReloadStyles` (per-gun 
 - Models: `tools/art/story/war.py` -> `assets/story/war.glb` (sheet `war`).
 - Tests: `scripts/story/test_endgame.gd` plays every step; add `--live` (`--screen=story:13 --live`) to have a clumsy shooter play the fights with real damage and print times and falls. Achievements `the_recall`, `rug_war`, `scorched_valley` (10 each), `return_to_sender` (30); six 40 XP ones went to 30 so the total stays 1000.
 
+## 3.7.0 (protocol 153)
+- `scripts/render/nature.gd` (`Nature`): needle trees (`MapProps.mesh("tree/spruce|cypress|pine")`), short grass (`Nature.grass`, placed by each arena's `lawn()`), `Nature.water` (one shader, `pond.gdshader`, with drift / foam / caustic), mist, the Rome stage beam, and `Nature.used` (worn edges, seam, scratches over the held blaster; not on Low). Cards, skies and the plastic roughness map are baked by `tools/art/foliage/bake.py`.
+- `Real.ground` draws the scanned ground on Low too (albedo only); before 3.7 Low showed flat paint.
+- Small lamps (`ArenaBedroom.omni`, range under 16 m) fade out past 26 m: on Medium they cost up to a third of the frame.
+- Held-aim melee moves: `Cfg.MELEE.sword.thrust`, `Cfg.MELEE.pickaxe.smash`, both in `Abilities.try_heavy`; `Actor.melee_move` tells kills apart.
+- `Progress.RARITY` (display only), 53 achievements (XP rebalanced to stay at 1,000: re-enter `docs/epic_achievements.csv` in the Epic portal).
+
 ## 3.6.0 (protocol 152)
 - Twelve weapons per class. Fireworks moved to Light; **Pike** is back as a repeating crossbow (`pike`, Medium); **Gumballer** (`gumballer`, Heavy) is a bouncing timed grenade launcher (`projectile.bounceFirst`: a direct hit thumps for 15 and bounces); **Fox Lamp** (`foxLamp`, Medium melee) has two moves of its own, `azure` (aim) and `storm` (reload), in `Abilities.try_fox`, thrown as ability gadgets `foxFires` / `foxDash` / `foxBeam`.
 - `out.no_vault` on an arena keeps Gem Run vaults off a spot; `Match.find_ground_sites` keeps them on the ground.

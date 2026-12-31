@@ -1871,6 +1871,7 @@ func melee(attacker: Actor, def := {}) -> Array:
 	var md: Dictionary = def if not def.is_empty() else attacker.melee_def()
 	if story_slash.is_valid():
 		story_slash.call(attacker,md)
+	attacker.melee_move = str(md.get("move", ""))
 	var eye := attacker.eye_pos()
 	var fwd := attacker.forward()
 	var flat_f := Vector3(fwd.x, 0, fwd.z).normalized()
@@ -1914,9 +1915,19 @@ func melee(attacker: Actor, def := {}) -> Array:
 		fx.hit_spark(hit_at, md.color, false, true)
 		hits.append(a)
 	attacker.shots_fired += 1
+	if md.has("shatter"):
+		# the pickaxe's big one: every piece of wall round where it lands goes at once
+		var at: Vector3 = md.shatter.at
+		if destruction:
+			for e in destruction.blast_hits(at, float(md.shatter.radius), 9999.0):
+				_piece_hit(e.id, 9999.0, "pick", e.point, e.normal, attacker)
+		fx.energy_hit(at, md.color)
+		for i in 26:
+			var ra := TAU * i / 26.0
+			fx.glow.emit(at, Vector3(cos(ra) * 7.0, 0.5, sin(ra) * 7.0), U.col("#ffd9a0"), 0.3, 0.28, {"drag": 4})
 	if hits.size():
 		attacker.shots_hit += 1
-	else:
+	elif not md.has("shatter"):
 		var shield := barriers.trace(eye, fwd, md.range, attacker)
 		if not shield.is_empty():
 			_hit_barrier(shield.b, eye + fwd * shield.t, md.damage)

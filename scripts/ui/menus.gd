@@ -1883,6 +1883,9 @@ func _slot_card(slot: String, label_text: String, id: String, height: float, bac
 	var nm := UI.label(name_text.to_upper(), UI.DISPLAY, 28 if slot == "weapon" else 23, UI.PAPER if id != "" else Color(UI.PAPER, 0.4))
 	nm.clip_text = true
 	v.add_child(nm)
+	if slot == "weapon" and id != "":
+		var tier := Progress.tier_of(id)
+		v.add_child(UI.label(tier.to_upper(), UI.BOLD, 13, U.col(Progress.TIER_COLORS[tier])))
 	if id == "":
 		v.add_child(UI.label("Press to buy one", UI.BODY, 13, UI.SUN))
 	h.add_child(v)
@@ -2057,6 +2060,10 @@ func _pick_card(name_text: String, id: String, key: String, equipped: bool, tag:
 	var nm := UI.label(name_text.to_upper(), UI.DISPLAY, 17, UI.PAPER)
 	nm.clip_text = true
 	v.add_child(nm)
+	if is_gun:
+		var tier := Progress.tier_of(id)
+		var tl := UI.label(tier.to_upper(), UI.BOLD, 11, U.col(Progress.TIER_COLORS[tier]))
+		v.add_child(tl)
 	_fill(b, v, Vector4(14, 8, 10, 6))
 	var label := tag if owned else "● " + UI.thousands(Progress.price(key))
 	if label != "":
@@ -2285,6 +2292,15 @@ func _weapon_info(vv: VBoxContainer, back_to: String) -> void:
 
 
 ## The melee weapon's page in Loadout: what it does and how to use it.
+const MELEE_INFO := {
+	"sword": "Quick, wide swings that hit everyone in front of you. Hold aim until the ring fills and let go to lunge 6.5 m for 90.",
+	"knife": "Slash at close range or hold aim to charge a stab. A full charge deals 150.",
+	"spear": "Slower thrusts with long reach that hit everyone in front of you.",
+	"riotShield": "Bashes, and holds shots off while you hold aim.",
+	"foxLamp": "Hold fire for quick swipes that leave blue flame burning. Aim sends five foxfires after toys near you. Tap reload to dash, hold it to fire the beam.",
+	"pickaxe": "Heavy swings that break walls in two hits. Hold aim for 3 seconds and let go for a 160 damage smash that brings the wall down at once.",
+	"dualBlades": "Fast slashes from two blades. Hold aim and let go to dash at a toy in front of you and stun it.",
+}
 var melee_back := "main"
 func _melee_info(vv: VBoxContainer, id: String) -> void:
 	var md: Dictionary = Cfg.MELEE[id]
@@ -2294,8 +2310,9 @@ func _melee_info(vv: VBoxContainer, id: String) -> void:
 		if Finishes.LIST[skin].get("melee", "") == id:
 			vv.add_child(UI.btn("Skin shop   /   " + str(Finishes.LIST[skin].title), "ghost", true, func(): skins(melee_back,skin)))
 	vv.add_child(_wtitle(md.name, U.col(md.color)))
-	vv.add_child(UI.rich("[color=#fff8ecbf]Melee weapon for %ss - take it instead of a blaster[/color]" % Cfg.CLASSES[Cfg.class_of_gun(id)].name, 15))
-	vv.add_child(UI.para("Slash at close range or hold aim to charge a stab. A full charge deals 80 from the front or 150 from behind." if id == "knife" else "Quick, wide swings that hit everyone in front of you." if id == "sword" else "Slower thrusts with long reach that hit everyone in front of you.", 16, 1.0))
+	var tier: String = Progress.tier_of(id)
+	vv.add_child(UI.rich("[color=#fff8ecbf]%s melee weapon, carried instead of a blaster[/color]  [bgcolor=%s][color=#1a1030][font_size=11][b] %s [/b][/font_size][/color][/bgcolor]" % [Cfg.CLASSES[Cfg.class_of_gun(id)].name, Progress.TIER_COLORS[tier], tier.to_upper()], 15))
+	vv.add_child(UI.para(MELEE_INFO[id], 16, 1.0))
 	var meters := [
 		["Damage", minf(1, md.damage / 100.0), str(int(md.damage))],
 		["Reach", minf(1, md.range / 5.0), "%.1f m" % md.range],

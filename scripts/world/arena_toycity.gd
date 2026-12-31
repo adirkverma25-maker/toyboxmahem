@@ -87,6 +87,22 @@ static func E(x: float, y: float, z: float) -> Basis:
 	return U.euler(x, y, z)
 
 
+## Where the lawns are (the same layout as baseboard_texture): the ground height, or NAN.
+static func lawn(x: float, z: float) -> float:
+	var ax := absf(x)
+	var az := absf(z)
+	var m := maxf(ax, az)
+	if m > 25.0: return 0.0 if m > 29.5 and m < 29.9 else NAN
+	if ax < 5.4 or az < 5.4 or Vector2(x, z).length() < 7.8: return NAN
+	if x < -11.3 and z < -12.3: return NAN
+	if ax < 9.7 and z > 12.8: return NAN
+	if x > 11.5 and z < -12.5:
+		if absf(z + 18.8 - sin((x - 11.5) / 13.5 * 6.0) * 2.2) < 1.0 or Vector2(x - 21, z + 21.5).length() < 2.3: return NAN
+	for b in BUILDINGS.values():
+		if x > b.x0 - 1.4 and x < b.x1 + 1.4 and z > b.z0 - 1.4 and z < b.z1 + 1.4: return NAN
+	return 0.0
+
+
 # ------------------------------------------------------------------ textures
 ## The painted baseboard of the whole model: grass flock, roads, pavements, plaza, park paths, parking bays,
 ## market square and the railway ballast. One texture over the 68 x 68 m table (north = top).
@@ -677,7 +693,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	B.box([-34,-4,-34],[34,0,34],wood,"wood",{"visual":false})
 	_districts(B,root)
 	var board := Real.ground(baseboard_texture(), baseboard_texture(true), [
-		{"id": "asphalt_02", "scale": 5.0}, {"id": "concrete_pavers", "scale": 2.4, "tint": "#f2ece2"}, {"id": "leafy_grass", "scale": 4.0},
+		{"id": "asphalt_02", "scale": 5.0}, {"id": "concrete_pavers", "scale": 2.4, "tint": "#f2ece2"}, {"id": "leafy_grass", "scale": 4.0, "tint": "#a9cc84"},
 	], Rect2(-34, -34, 68, 68))
 	root.add_child(Real.ground_mesh(Rect2(-34, -34, 68, 68), 0.005, board))
 	B.box([-53,-5,-37],[55,-4,37],wood,"",{"tile":.1})
@@ -699,7 +715,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	B.box([-121, -46, -120], [-120, 80, 120], room_wall, "", {"cast": false})
 	B.box([120, -46, -120], [121, 80, 120], room_wall, "", {"cast": false})
 	# a window in the north wall
-	var sky_m := Weather.painted_sky(Mats.basic("#ffffff", Tex.sky()))
+	var sky_m := Weather.painted_sky(Mats.basic("#ffffff", Nature.tex("sky_town.jpg")))
 	sky_m.disable_fog = true
 	root.add_child(Geo.plane(70, 40).mesh_instance(sky_m, Vector3(-20, 30, -119.4), Basis(), false))
 	B.box([-57, 8, -120], [17, 10, -117], M.trim, "", {"cast": false})
@@ -863,9 +879,12 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 
 	# ---------------------------------------------------------------- PLAZA + FOUNTAIN (centre)
 	B.cyl([0, 0, 0], 3.3, 0.8, stone, "plastic", 32)
-	var water := Mats.translucent("#5aa9e6", 0.7)
-	water.roughness = 0.05
-	var wdisc := Geo.circle(2.95, 32).mesh_instance(water, Vector3(0, 0.82, 0), Basis(Vector3.RIGHT, -PI / 2), false)
+	var water := Nature.water({"deep": "#123c46", "sky": "#c9d6dd", "caustic": 0.5, "clear": 0.55, "chop": 0.34})
+	var wdisc: MeshInstance3D = preload("res://scripts/world/pond.gd").new()  # mirrors the square on High and Ultra
+	wdisc.setup(water)
+	wdisc.mesh = Geo.circle(2.95, 32).rotate_basis(Basis(Vector3.RIGHT, -PI / 2)).to_mesh(water)
+	wdisc.position = Vector3(0, 0.82, 0)
+	wdisc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(wdisc)
 	B.cyl([0, 0.8, 0], 0.45, 2.2, stone, "plastic", 16)
 	B.geo(Geo.cylinder(1.4, 0.6, 0.45, 24), stone, [0, 3.1, 0])
@@ -886,7 +905,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	for p in [[14, -23], [23.5, -14], [16.5, -14.5], [23.5, -24]]:
 		_tree(B, [p[0], 0, p[1]], 1.15, leaf)
 	B.cyl([21, 0, -21.5], 2.1, 0.35, stone, "plastic", 24)
-	root.add_child(Geo.circle(1.9, 24).mesh_instance(water, Vector3(21, 0.37, -21.5), Basis(Vector3.RIGHT, -PI / 2), false))
+	root.add_child(Geo.circle(1.9, 24).mesh_instance(Nature.water({"deep": "#1c3f38", "sky": "#c9d6dd", "caustic": 0.4}), Vector3(21, 0.37, -21.5), Basis(Vector3.RIGHT, -PI / 2), false))
 	B.breakable_box([15, 0, -20], [17.6, 0.9, -19.2], wood, "soft", "park", "wood", {"round": 0.06})
 	# bus shelter by the ring road (cover)
 	B.box([12.5, 0, -11.6], [17.5, 0.15, -10.4], stone, "")
@@ -963,6 +982,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	B.build_studs(root)
 	batch.build(root)
 	B.build_models(root)
+	Nature.grass(root, Rect2(-25, -25, 50, 50), 4200, 0.5, lawn, Color(0.60, 0.80, 0.36))
 	var loose := LooseBricks.new(phys, block_spots, root, Vector3(-22, 3, 2))
 	animated.append(loose.update)
 

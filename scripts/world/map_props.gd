@@ -10,6 +10,8 @@ static var _meshes := {}
 static func mesh(id: String) -> Mesh:
 	if id.begins_with("plains/"):
 		return plains(id.trim_prefix("plains/"))
+	if id.begins_with("tree/"):
+		return Nature.tree_mesh(id.trim_prefix("tree/"))
 	if _meshes.is_empty():
 		var sheet := SHEET.instantiate()
 		for child in sheet.get_children():

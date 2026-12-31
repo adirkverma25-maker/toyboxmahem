@@ -1507,6 +1507,11 @@ func fire(now: float) -> int:
 			var gap := target.pos.distance_to(a.pos)
 			if gap < 15.0:
 				Abilities.try_fox(a, now, "azure" if randf() < 0.6 else ("dash" if gap < 7.0 else "beam"), _ability_deps())
+		if a.melee_def().has("thrust") and target != null and _target_visible and randf() < 0.02:
+			var reach_to := target.pos.distance_to(a.pos)
+			if reach_to > 3.5 and reach_to < 6.5:
+				Abilities.try_heavy(a, now, _ability_deps())
+				return 0
 		if _trigger_held and now >= _next_swing_at and now >= a.melee_ready_at:
 			# toys aren't perfect duellists: a pause between swings, and some swings go wide
 			var d := diff()

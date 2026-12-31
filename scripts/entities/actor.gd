@@ -123,6 +123,7 @@ var block_broken_until := 0.0
 var stab_start := -1.0
 ## Twin Tacks (id dualBlades) lunge: when it is ready again
 var lunge_ready_at := 0.0
+var melee_move := ""  # the last melee hit was a "thrust", a "smash" or a plain swing ("")
 ## Fox Lamp: its two moves, and when the reload key went down (-1 = up)
 var azure_ready_at := 0.0
 var storm_ready_at := 0.0

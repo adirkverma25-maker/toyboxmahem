@@ -33,7 +33,15 @@ const ABILITY_PRICE := 400
 const GADGET_PRICE := 300
 ## a scope is bought once and fits every blaster that takes it; each blaster's first sight is free
 const SCOPE_PRICES := {"iron": 0, "spring": 0, "bare": 0, "dot": 150, "ring": 200, "x2": 250, "x4": 350, "x8": 500, "eagle": 200, "hawk": 300}
-const TIER_COLORS := {"Starter": "#cfd8dc", "Common": "#7dff6b", "Rare": "#5ff4ff", "Epic": "#c77dff", "Legendary": "#ffd23f"}
+const TIER_COLORS := {"Common": "#cfd8dc", "Uncommon": "#7dff6b", "Rare": "#5ab8ff", "Epic": "#c77dff", "Legendary": "#ffd23f"}
+## How rare each blaster and melee weapon is (3.7). A label and a colour; it changes nothing in a fight.
+const RARITY := {
+	"plasti9": "Common", "atm": "Common", "foamFury": "Common", "rapidRascal": "Common", "jackBlaster": "Common", "sword": "Common", "spear": "Common",
+	"bubbleBlaster": "Uncommon", "brickbreaker": "Uncommon", "starlightZapper": "Uncommon", "sizzler": "Uncommon", "slingshot": "Uncommon", "pickaxe": "Uncommon", "knife": "Uncommon",
+	"crayonCannon": "Rare", "tumbleweed": "Rare", "thunderspring": "Rare", "plungerBow": "Rare", "throwingKnives": "Rare", "pike": "Rare", "slipstream": "Rare", "harpoon": "Rare", "riotShield": "Rare",
+	"yoyo": "Epic", "ranger": "Epic", "slugger": "Epic", "clockwork": "Epic", "repeater": "Epic", "mortar": "Epic", "popcornPopper": "Epic", "dualBlades": "Epic",
+	"walloper": "Legendary", "roaster": "Legendary", "fireworks": "Legendary", "gumballer": "Legendary", "foxLamp": "Legendary",
+}
 
 ## Coin rewards for one finished match.
 const REWARDS := {
@@ -56,8 +64,7 @@ static func starters() -> Array:
 
 
 static func tier_of(id: String) -> String:
-	var p: int = WEAPON_PRICES[id]
-	return "Starter" if p == 0 else "Common" if p < 500 else "Rare" if p < 900 else "Epic" if p < 1400 else "Legendary"
+	return RARITY.get(id, "Common")
 
 
 func _ready() -> void:

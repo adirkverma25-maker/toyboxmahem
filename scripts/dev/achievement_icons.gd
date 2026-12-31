@@ -22,6 +22,10 @@ const ART := {
 	"gadgets_10": ["10", "GADGETS", "orange"], "iron_reflect": ["IRON", "HIDE", "pink"], "harpoon_20": ["20", "HARPOON", "orange"],
 	"long_shot": ["50m", "HEADSHOT", "pink"], "zips_50": ["50", "ZIPLINES", "teal"], "all_blasters": ["ALL", "BLASTERS", "teal"],
 	"coins_10000": ["10K", "COINS", "sun"], "online_match": ["GG", "ONLINE", "green"], "matches_50": ["50", "MATCHES", "teal"],
+	"pops_5000": ["5K", "POPS", "orange"], "headshots_500": ["500", "HEADSHOTS", "pink"], "wins_100": ["100", "WINS", "sun"], "hard_wins_25": ["25", "HARD WINS", "sun"],
+	"streak_15": ["x15", "STREAK", "pink"], "flawless_hard": ["MINT", "HARD", "sun"], "pops_25_match": ["25", "ONE MATCH", "orange"], "chain_4": ["x4", "6 SECONDS", "pink"],
+	"melee_match_12": ["12", "MELEE", "pink"], "long_shots_25": ["25", "50 M SHOTS", "pink"], "arsenal": ["ALL", "WEAPONS", "teal"], "smash_25": ["25", "SMASHES", "orange"],
+	"lunge_25": ["25", "LUNGES", "teal"], "fox_50": ["50", "FOX LAMP", "teal"], "gumball_50": ["50", "GUMBALLS", "green"],
 }
 const COLORS := {
 	"orange": [Color("#ff7a1a"), Color("#b3500c")], "pink": [Color("#ff5d8f"), Color("#a3264c")], "sun": [Color("#ffd23f"), Color("#d39a00")],

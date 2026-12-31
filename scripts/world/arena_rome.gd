@@ -76,6 +76,17 @@ static func E(x: float, y: float, z: float) -> Basis:
 	return U.euler(x, y, z)
 
 
+## Where the lawns are (the same layout as board_texture): the ground height, or NAN.
+static func lawn(x: float, z: float) -> float:
+	if (x > -12.8 and x < -9.2) or (z > -10.9 and z < -7.7) or (x > 10.3 and x < 13.9 and z < 10.3) or (z > 9.7 and z < 13.9 and x > -12.8 and x < 13.9): return NAN
+	for r in [[-9.5, -8.0, 10.6, 10.0], [-7.5, -27.5, 7.5, -10.6], [13.2, -8.8, 25.8, 8.8], [-9.5, 13.6, 7.0, 26.0], [-25.0, -1.0, -12.5, 1.0]]:
+		if x > r[0] - 0.2 and x < r[2] + 0.2 and z > r[1] - 0.2 and z < r[3] + 0.2: return NAN
+	if Vector2(x + 19.5, z).length() < 5.6 or Vector2(x - COLOSSEUM.x, z - COLOSSEUM.z).length() < 10.4: return NAN
+	for b in BUILDINGS.values():
+		if x > b.x0 - 1.2 and x < b.x1 + 1.2 and z > b.z0 - 1.2 and z < b.z1 + 1.2: return NAN
+	return 0.0
+
+
 # ------------------------------------------------------------------ ground
 ## The model's baseboard: painted colours (and the splat for Real.ground: red = cobbles, green = travertine
 ## paving, blue = grass, black = keep the paint).
@@ -199,18 +210,15 @@ static func phys_cyl(B: Builder, base: Array, r: float, h: float) -> void:
 	B.phys.cylinder(Vector3(base[0], base[1] + h / 2, base[2]), h / 2, r, "plastic")
 
 
-static func _cypress(B: Builder, base: Array, s: float, leaf: Material, trunk: Material) -> void:
-	B.cyl(base, 0.18 * s, 0.8 * s, trunk, "wood", 8)
-	B.geo(Geo.cylinder(0.05, 0.75 * s, 4.6 * s, 10), leaf, [base[0], base[1] + 0.8 * s + 2.3 * s, base[2]])
+static func _cypress(B: Builder, base: Array, s: float, _leaf: Material, _trunk: Material) -> void:
+	B.model("tree/cypress", Vector3(base[0], base[1], base[2]), base[0] * 1.3 + base[2] * 0.7, s)
 	phys_cyl(B, [base[0], base[1] + 0.8 * s, base[2]], 0.5 * s, 3.4 * s)
 
 
-static func _pine(B: Builder, base: Array, s: float, leaf: Material, trunk: Material) -> void:
+static func _pine(B: Builder, base: Array, s: float, _leaf: Material, trunk: Material) -> void:
 	# umbrella pine: tall bare trunk, a flat wide crown
-	B.cyl(base, 0.26 * s, 5.2 * s, trunk, "wood", 10, 0.18 * s)
-	var top: float = base[1] + 5.2 * s
-	B.geo(Geo.sphere(2.4 * s, 14, 8).scale(1, 0.38, 1), leaf, [base[0], top + 0.4 * s, base[2]])
-	B.geo(Geo.sphere(1.6 * s, 12, 8).scale(1, 0.4, 1), leaf, [base[0] + 1.2 * s, top + 0.1 * s, base[2] + 0.6 * s])
+	B.cyl(base, 0.24 * s, 5.2 * s, trunk, "wood", 10, 0.15 * s)
+	B.model("tree/pine", Vector3(base[0], base[1], base[2]), base[0] + base[2] * 2.1, s)
 
 
 ## Gently sloping terracotta eaves round a flat roof (visual).
@@ -250,13 +258,12 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	leaf2.set_meta("flat", true)
 	var trunk := Mats.plastic("#6b4a2f", {"rough": 0.8, "clearcoat": 0.0})
 	var fire_glow := Mats.glow("#ffb347", 3.0)
-	var water := Mats.translucent("#4d9fd6", 0.7)
-	water.roughness = 0.05
+	var water := Nature.water({"deep": "#1b4a52", "sky": "#b9a890", "caustic": 0.5, "clear": 0.52, "chop": 0.26})
 
 	# ---------------------------------------------------------------- THE TABLE + STUDIO
 	B.box([-37, -1.5, -37], [37, 0, 37], wood, "wood", {"visual": false})
 	var board := Real.ground(board_texture(), board_texture(true), [
-		{"id": "cobblestone_floor_01", "scale": 3.0}, {"id": "marble_01", "scale": 4.0}, {"id": "leafy_grass", "scale": 4.0},
+		{"id": "cobblestone_floor_01", "scale": 3.0}, {"id": "marble_01", "scale": 4.0}, {"id": "leafy_grass", "scale": 4.0, "tint": "#b4c488"},
 	], Rect2(-34, -34, 68, 68))
 	root.add_child(Real.ground_mesh(Rect2(-34, -34, 68, 68), 0.005, board))
 	B.box([-37, -1.5, -37], [37, -0.02, 37], wood, "")
@@ -523,7 +530,7 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 	lights.append(ArenaBedroom.omni(root, "#ffb347", 4, 9, 1.6, Vector3(tc.x, 2.6, tc.z)))
 	for p in [[-25.5, -8.5], [-14, -9], [-25.8, 8.6], [-13.8, 8.0]]:
 		_pine(B, [p[0], 0, p[1]], 0.85, leaf, trunk)
-	var hedge := Mats.plastic("#3b6b35", {"rough": 0.8, "clearcoat": 0.0})
+	var hedge := Real.mat("leafy_grass", {"scale": 1.5, "tint": "#8fa868", "normal": 1.6, "chunk": "#4a6b35"})
 	for h in [[-26.0, -6.0, -24.5, -2.0], [-26.0, 2.0, -24.5, 6.0], [-15.0, -6.0, -13.6, -2.0], [-15.0, 2.0, -13.6, 6.0]]:
 		B.breakable_box([h[0], 0, h[1]], [h[2], 1.1, h[3]], hedge, "soft", "hedges", "plastic", {"round": 0.3})
 	# cypresses along the table edges
@@ -564,6 +571,9 @@ static func build(root: Node3D, phys: Phys) -> Dictionary:
 
 	# ---------------------------------------------------------------- finish
 	batch.build(root)
+	B.build_models(root)
+	Nature.grass(root, Rect2(-28.2, -28.2, 56.4, 56.4), 5200, 0.55, lawn, Color(0.62, 0.76, 0.34))
+	Nature.beam(root, Vector3(-30, 52, -30), Vector3(-4, 0, 0), 17.0)
 
 	# ---------------------------------------------------------------- LIGHTING (studio key light + fill)
 	var sun_dir := Vector3(0.4, -0.82, 0.42).normalized()

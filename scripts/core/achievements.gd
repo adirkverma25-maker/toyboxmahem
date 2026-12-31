@@ -28,29 +28,45 @@ const LIST := [
 	{"id":"three_knocks", "name":"Against the Clock", "desc":"Survive the Toy City shower.", "xp":10},
 	{"id":"cheap_seats", "name":"Thread the Needle", "desc":"Reach Brookhollow through the woods.", "xp":10},
 	{"id": "first_pop", "name": "First Pop", "desc": "Pop your first toy.", "xp": 10, "count": "pops", "goal": 1},
-	{"id": "pops_100", "name": "Toy Breaker", "desc": "Pop 100 toys.", "xp": 30, "count": "pops", "goal": 100},
-	{"id": "pops_1000", "name": "Toybox Terror", "desc": "Pop 1,000 toys.", "xp": 50, "count": "pops", "goal": 1000},
-	{"id": "headshots_50", "name": "Button Eyes", "desc": "Pop 50 toys with headshots.", "xp": 40, "count": "headshots", "goal": 50},
-	{"id": "streak_5", "name": "On a Roll", "desc": "Pop 5 toys in a row without being popped.", "xp": 20},
-	{"id": "streak_10", "name": "Unstoppable", "desc": "Pop 10 toys in a row without being popped.", "xp": 50},
-	{"id": "first_win", "name": "Top of the Toybox", "desc": "Win a match.", "xp": 20, "count": "wins", "goal": 1},
-	{"id": "wins_25", "name": "Playroom Champion", "desc": "Win 25 matches.", "xp": 30, "count": "wins", "goal": 25},
-	{"id": "hard_win", "name": "Grown-Up Mode", "desc": "Win a match on Hard.", "xp": 30},
-	{"id": "all_modes", "name": "Every Game in the Box", "desc": "Win a match in Free-for-All, Team Deathmatch, Toy Box Takeover and Conquest.", "xp": 50, "set": "modes_won"},
-	{"id": "all_maps", "name": "Grand Tour", "desc": "Finish a match on every map.", "xp": 40, "set": "maps_done"},
-	{"id": "all_classes", "name": "Dress-Up Box", "desc": "Finish a match as a Light, a Medium and a Heavy.", "xp": 30, "set": "classes_done"},
-	{"id": "untouchable", "name": "Untouchable", "desc": "Win a match with at least 5 pops without being popped once.", "xp": 50},
-	{"id": "medic", "name": "Patch-Up Pal", "desc": "Revive 25 teammates.", "xp": 30, "count": "revives", "goal": 25},
-	{"id": "melee_25", "name": "Close Quarters", "desc": "Pop 25 toys with a melee weapon.", "xp": 30, "count": "melee", "goal": 25},
-	{"id": "gadgets_10", "name": "Gadgeteer", "desc": "Pop 10 toys with gadgets.", "xp": 30, "count": "gadget", "goal": 10},
-	{"id": "iron_reflect", "name": "Bounce It Back", "desc": "Pop a toy with its own hit while Iron Hide is up.", "xp": 30},
-	{"id": "harpoon_20", "name": "Reeled In", "desc": "Pop 20 toys with the Harpooner.", "xp": 30, "count": "harpoon", "goal": 20},
-	{"id": "long_shot", "name": "Long Shot", "desc": "Pop a toy with a headshot from 50 m away or more.", "xp": 50},
-	{"id": "zips_50", "name": "Cable Car", "desc": "Ride 50 ziplines.", "xp": 30, "count": "zips", "goal": 50},
-	{"id": "all_blasters", "name": "Collector", "desc": "Unlock every blaster.", "xp": 50},
-	{"id": "coins_10000", "name": "Piggy Bank", "desc": "Earn 10,000 coins.", "xp": 30},
-	{"id": "online_match", "name": "Playdate", "desc": "Finish an online match.", "xp": 30},
-	{"id": "matches_50", "name": "Regular", "desc": "Play 50 matches.", "xp": 30, "count": "matches", "goal": 50},
+	{"id": "pops_100", "name": "Toy Breaker", "desc": "Pop 100 toys.", "xp": 20, "count": "pops", "goal": 100},
+	{"id": "pops_1000", "name": "Toybox Terror", "desc": "Pop 1,000 toys.", "xp": 30, "count": "pops", "goal": 1000},
+	{"id": "headshots_50", "name": "Button Eyes", "desc": "Pop 50 toys with headshots.", "xp": 30, "count": "headshots", "goal": 50},
+	{"id": "streak_5", "name": "On a Roll", "desc": "Pop 5 toys in a row without being popped.", "xp": 15},
+	{"id": "streak_10", "name": "Unstoppable", "desc": "Pop 10 toys in a row without being popped.", "xp": 30},
+	{"id": "first_win", "name": "Top of the Toybox", "desc": "Win a match.", "xp": 15, "count": "wins", "goal": 1},
+	{"id": "wins_25", "name": "Playroom Champion", "desc": "Win 25 matches.", "xp": 20, "count": "wins", "goal": 25},
+	{"id": "hard_win", "name": "Grown-Up Mode", "desc": "Win a match on Hard.", "xp": 20},
+	{"id": "all_modes", "name": "Every Game in the Box", "desc": "Win a match in Free-for-All, Team Deathmatch, Toy Box Takeover and Conquest.", "xp": 30, "set": "modes_won"},
+	{"id": "all_maps", "name": "Grand Tour", "desc": "Finish a match on every map.", "xp": 30, "set": "maps_done"},
+	{"id": "all_classes", "name": "Dress-Up Box", "desc": "Finish a match as a Light, a Medium and a Heavy.", "xp": 20, "set": "classes_done"},
+	{"id": "untouchable", "name": "Untouchable", "desc": "Win a match with at least 5 pops without being popped once.", "xp": 30},
+	{"id": "medic", "name": "Patch-Up Pal", "desc": "Revive 25 teammates.", "xp": 20, "count": "revives", "goal": 25},
+	{"id": "melee_25", "name": "Close Quarters", "desc": "Pop 25 toys with a melee weapon.", "xp": 20, "count": "melee", "goal": 25},
+	{"id": "gadgets_10", "name": "Gadgeteer", "desc": "Pop 10 toys with gadgets.", "xp": 20, "count": "gadget", "goal": 10},
+	{"id": "iron_reflect", "name": "Bounce It Back", "desc": "Pop a toy with its own hit while Iron Hide is up.", "xp": 20},
+	{"id": "harpoon_20", "name": "Reeled In", "desc": "Pop 20 toys with the Harpooner.", "xp": 20, "count": "harpoon", "goal": 20},
+	{"id": "long_shot", "name": "Long Shot", "desc": "Pop a toy with a headshot from 50 m away or more.", "xp": 30},
+	{"id": "zips_50", "name": "Cable Car", "desc": "Ride 50 ziplines.", "xp": 20, "count": "zips", "goal": 50},
+	{"id": "all_blasters", "name": "Collector", "desc": "Unlock every blaster.", "xp": 30},
+	{"id": "coins_10000", "name": "Piggy Bank", "desc": "Earn 10,000 coins.", "xp": 20},
+	{"id": "online_match", "name": "Playdate", "desc": "Finish an online match.", "xp": 20},
+	{"id": "matches_50", "name": "Regular", "desc": "Play 50 matches.", "xp": 20, "count": "matches", "goal": 50},
+	# 3.7: the hard ones
+	{"id": "pops_5000", "name": "Landfill", "desc": "Pop 5,000 toys.", "xp": 20, "count": "pops", "goal": 5000},
+	{"id": "headshots_500", "name": "Loose Stitching", "desc": "Pop 500 toys with headshots.", "xp": 20, "count": "headshots", "goal": 500},
+	{"id": "wins_100", "name": "Hall of Toys", "desc": "Win 100 matches.", "xp": 20, "count": "wins", "goal": 100},
+	{"id": "hard_wins_25", "name": "Not a Toy", "desc": "Win 25 matches on Hard.", "xp": 20, "count": "hard_wins", "goal": 25},
+	{"id": "streak_15", "name": "Do Not Disturb", "desc": "Pop 15 toys in a row without being popped.", "xp": 20},
+	{"id": "flawless_hard", "name": "Mint in Box", "desc": "Win on Hard with 10 pops or more without being popped once.", "xp": 20},
+	{"id": "pops_25_match", "name": "Empty the Box", "desc": "Pop 25 toys in one match.", "xp": 20},
+	{"id": "chain_4", "name": "Chain Reaction", "desc": "Pop 4 toys within 6 seconds.", "xp": 20},
+	{"id": "melee_match_12", "name": "Bring a Sword", "desc": "Pop 12 toys with melee weapons in one match.", "xp": 20},
+	{"id": "long_shots_25", "name": "Across the Room", "desc": "Pop 25 toys with headshots from 50 m or more.", "xp": 20, "count": "long_shots", "goal": 25},
+	{"id": "arsenal", "name": "One of Each", "desc": "Pop a toy with every blaster and every melee weapon.", "xp": 20, "set": "weapons_used"},
+	{"id": "smash_25", "name": "Load-Bearing", "desc": "Pop 25 toys with the Pickaxe's smash.", "xp": 15, "count": "smash", "goal": 25},
+	{"id": "lunge_25", "name": "Run Through", "desc": "Pop 25 toys with the Sword's lunge.", "xp": 15, "count": "thrust", "goal": 25},
+	{"id": "fox_50", "name": "Nine Tails", "desc": "Pop 50 toys with the Fox Lamp.", "xp": 15, "count": "foxLamp", "goal": 50},
+	{"id": "gumball_50", "name": "Sticky Situation", "desc": "Pop 50 toys with the Gumballer.", "xp": 15, "count": "gumballer", "goal": 50},
 ]
 const SET_GOALS := {"modes_won": ["ffa", "tdm", "takeover", "conquest"], "classes_done": ["light", "medium", "heavy"]}
 
@@ -59,6 +75,9 @@ var counts: Dictionary = {}
 var sets: Dictionary = {}  # name -> {item: true}
 ## earned since the last match started (the results screen lists them)
 var recent: Array = []
+## this match: melee pops, and when the last few pops were (ms)
+var _match_melee := 0
+var _chain: Array = []
 var _ns := ""
 var _off := false
 ## tests: keep everything in memory, never touch the save file
@@ -155,7 +174,7 @@ func progress_of(d: Dictionary) -> Dictionary:
 
 
 static func _set_goal(name: String) -> Array:
-	return Maps.MAP_ORDER if name == "maps_done" else SET_GOALS[name]
+	return Maps.MAP_ORDER if name == "maps_done" else Cfg.WEAPON_ORDER + Cfg.MELEE.keys() if name == "weapons_used" else SET_GOALS[name]
 
 
 ## Unlock one achievement (no-op if it's already done). quiet = no toast (loading an old record).
@@ -189,7 +208,7 @@ func _mark(set_name: String, item: String) -> void:
 		if not s.has(k):
 			all = false
 	if all:
-		unlock({"modes_won": "all_modes", "maps_done": "all_maps", "classes_done": "all_classes"}[set_name])
+		unlock({"modes_won": "all_modes", "maps_done": "all_maps", "classes_done": "all_classes", "weapons_used": "arsenal"}[set_name])
 
 
 func _check_counts(quiet := false) -> void:
@@ -208,15 +227,37 @@ func _check_progress(quiet := false) -> void:
 # ------------------------------------------------------------------ game hooks
 func match_started() -> void:
 	recent.clear()
+	_match_melee = 0
+	_chain.clear()
 
 
 ## The player popped someone (not in the Training Range). dist = metres to the victim.
-func on_pop(weapon: String, head: bool, dist: float, streak: int) -> void:
+## move = the melee move it was done with ("thrust", "smash" or "").
+func on_pop(weapon: String, head: bool, dist: float, streak: int, move := "") -> void:
 	add("pops")
+	var used := "dualBlades" if weapon == "lunge" else weapon
+	if Cfg.WEAPONS.has(used) or Cfg.MELEE.has(used):
+		_mark("weapons_used", used)
+	if weapon in ["gumballer", "foxLamp"]:
+		add(weapon)
+	if Cfg.MELEE.has(used):
+		_match_melee += 1
+		if _match_melee >= 12:
+			unlock("melee_match_12")
+		if move != "":
+			add(move)
+	var t := Time.get_ticks_msec()
+	_chain.append(t)
+	_chain = _chain.filter(func(x): return t - x <= 6000)
+	if _chain.size() >= 4:
+		unlock("chain_4")
+	if streak >= 15:
+		unlock("streak_15")
 	if head:
 		add("headshots")
 		if dist >= 50.0:
 			unlock("long_shot")
+			add("long_shots")
 	if Cfg.MELEE.has(weapon):
 		add("melee")
 	elif Cfg.GADGETS.has(weapon):
@@ -239,11 +280,16 @@ func on_match_end(r: Dictionary) -> void:
 		_mark("classes_done", r.cls)
 	if r.online:
 		unlock("online_match")
+	if r.kills >= 25:
+		unlock("pops_25_match")
 	if r.won:
 		add("wins")
 		_mark("modes_won", r.mode)
 		if r.difficulty == "hard" and not r.online:
 			unlock("hard_win")
+			add("hard_wins")
+			if r.deaths == 0 and r.kills >= 10:
+				unlock("flawless_hard")
 		if r.deaths == 0 and r.kills >= 5:
 			unlock("untouchable")
 	_save()

@@ -40,6 +40,7 @@ var jack_t := 0.0
 var melee_node := Node3D.new()
 var melee_kind := ""
 var melee_t := 0.0
+var wind := 0.0  # held-aim moves: how far the weapon is drawn back
 var melee_len := 0.5
 var melee_hold := false
 ## which hit of the combo is playing, seconds since the last swing ended, and the skin on the melee weapon
@@ -193,6 +194,16 @@ func melee(kind: String, swing: float) -> void:
 	inspect_t = 0
 
 
+## The blow after a held wind-up: starts from the raised pose.
+func melee_strike(kind: String, swing: float) -> void:
+	_ensure_melee(kind)
+	melee_step = 0
+	_melee_idle = 0.0
+	melee_len = swing
+	melee_t = swing * 0.76
+	wind = 0.0
+
+
 ## Sword / spear in hand (true) or put away (false).
 func hold_melee(kind: String, on: bool) -> void:
 	if on:
@@ -321,6 +332,7 @@ func set_weapon(id: String, instant := false) -> void:
 	var m := _get_model(id)
 	current = m
 	holder.add_child(m)
+	Nature.used(m)
 	m.add_child(hand_r)
 	m.add_child(hand_l)
 	m.add_child(flash)
@@ -720,6 +732,9 @@ func _update_melee(dt: float) -> float:
 		k = 1 - melee_t / melee_len
 	else:
 		_melee_idle += dt
+		if wind > 0.0:
+			melee_step = 0
+			k = 0.24 * sqrt(wind)
 	melee_node.visible = true
 	var pz := MeleeModel.pose(melee_kind, k, melee_step)
 	var model: Node3D = melee_node.get_child(0)
@@ -730,6 +745,8 @@ func _update_melee(dt: float) -> float:
 		var bp := MeleeModel.block_pose()
 		pz = Transform3D(Basis(Quaternion(pz.basis).slerp(Quaternion(bp.basis), _block_k)), pz.origin.lerp(bp.origin, _block_k))
 	var bob := sin(time * 2.0) * 0.006 if melee_t <= 0 else 0.0
+	if wind > 0.9 and not _still:
+		bob += sin(time * 55.0) * 0.004  # straining at the top
 	melee_node.transform = Transform3D(pz.basis, pz.origin + Vector3(sway_x, bob + sway_y, 0))
 	if melee_hold:
 		return 0.0

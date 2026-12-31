@@ -322,12 +322,12 @@ const WEAPONS := {
 	## the ground, a wall or a toy, and goes off on the next thing it touches or when its fuse runs out.
 	"gumballer": {
 		"id": "gumballer", "name": "GUMBALLER", "category": "Drum grenade launcher", "slotHint": 1,
-		"blurb": "Six explosive gumballs in a drum. Each one has to bounce once before it can go off, then the next touch sets it off: 97 on a direct hit, 90 beside it. Bank them round corners.",
+		"blurb": "Six explosive gumballs in a drum. Each one has to bounce once before it can go off, then the next touch sets it off: 97 to everyone within 4 m, wherever they stand. Bank them round corners.",
 		"damage": 97, "headMult": 1.0, "pellets": 1, "magSize": 6, "reserve": 18, "rpm": 90, "auto": false,
 		"reloadTime": 3.1, "effectiveRange": 999, "falloffEnd": 999, "minDamageMult": 1,
 		"adsZoom": 1.15, "adsTime": 0.25, "adsMoveMult": 0.6, "duelExempt": true,
 		"projectile": {"kind": "projectile", "visual": "gumball", "speed": 32, "gravity": 16, "radius": 0.14, "life": 2.5, "bounce": 1, "bounceFirst": true},
-		"explosion": {"radius": 4.0, "maxDamage": 90, "edgeDamage": 20, "curve": 1.0, "selfDamageMult": 0.5, "pieceDamage": 300},
+		"explosion": {"radius": 4.0, "maxDamage": 97, "edgeDamage": 97, "curve": 1.0, "selfDamageMult": 0.5, "pieceDamage": 300},
 		"spread": {"hip": 0.8, "ads": 0.25, "move": 0.7, "air": 1.4, "bloomPerShot": 0, "bloomMax": 0, "bloomDecay": 5},
 		"recoil": {"kind": "random", "pitch": 2.6, "pitchGrowth": 0, "pitchMax": 2.6, "yaw": 0.4, "yawGrowth": 0, "yawBias": 0},
 		"recoveryRate": 6, "recoveryDelay": 0.08, "adsRecoilMult": 0.85,
@@ -759,14 +759,18 @@ const GADGETS := {
 ## Melee (the melee key): every toy swings its class's toy weapon. Anyone whose body is in the zone gets hit:
 ## within `range` (plus their body radius) and inside `arcDeg` (total width) of where you're facing.
 const MELEE := {
-	"sword": {"id": "sword", "name": "Toy Sword", "damage": 60.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.35, "knockback": 5.0, "color": "#c9d6e3"},
+	## Hold aim: `thrust` (sword) carries you `dash` m forward through everyone in line; `smash` (pickaxe) comes down for
+	## `damage` and takes out every wall piece within `radius` m of where it lands. Let go once the ring is full.
+	"sword": {"id": "sword", "name": "Toy Sword", "damage": 60.0, "range": 3.2, "arcDeg": 90.0, "swing": 0.35, "knockback": 5.0, "color": "#c9d6e3",
+		"thrust": {"damage": 90.0, "charge": 0.35, "dash": 6.5, "speed": 28.0, "range": 7.0, "arcDeg": 40.0, "knockback": 7.0, "cooldown": 4.0, "label": "LUNGE"}},
 	"spear": {"id": "spear", "name": "Toy Spear", "damage": 70.0, "range": 4.2, "arcDeg": 50.0, "swing": 0.7, "knockback": 7.0, "color": "#d9a066"},
 	## Lights: slash for 30 damage every 0.2 seconds. Hold right click (aim) to charge up to `stab.charge` s, release to stab:
 	## `stab.damage` (150) at full charge (a short charge does `stab.min` of it), the same front or back. The look is `Settings.knife` (Knife.KINDS: Flutterby is the default, the other finishes are in the shop).
 	"knife": {"id": "knife", "name": "Toy Knife", "damage": 30.0, "range": 2.3, "arcDeg": 70.0, "swing": 0.16, "cooldown": 0.2, "knockback": 1.5, "color": "#ffffff",
 		"stab": {"damage": 150.0, "charge": 3.0, "min": 0.45, "range": 2.6, "arcDeg": 50.0, "cooldown": 0.5, "knockback": 3.0}},
 	## Heavies only: 70 a hit, 0.6 s swing, two hits break a wall
-	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 70.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0},
+	"pickaxe": {"id": "pickaxe", "name": "Toy Pickaxe", "damage": 70.0, "range": 3.2, "arcDeg": 80.0, "swing": 0.6, "knockback": 4.0, "color": "#c9d6e3", "pieceDamage": 360.0,
+		"smash": {"damage": 160.0, "charge": 3.0, "range": 3.8, "arcDeg": 110.0, "radius": 2.4, "knockback": 11.0, "cooldown": 1.0, "label": "SMASH"}},
 	## 2.0 Beta 16, Mediums: the weakest hit (45) but hold aim to raise it and stop everything coming at your front.
 	## block: hp it soaks before it buckles for `broken` s, regen per s after `delay` s, `arc` deg either side,
 	## `move` = speed while it's up

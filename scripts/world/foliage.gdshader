@@ -8,6 +8,7 @@ uniform float far = 46.;
 uniform float train = 1000.; // z of the engine, far away when there is none
 uniform float rain = 0.;
 uniform vec3 through : source_color = vec3(.62, .36, .10);
+uniform vec3 tint = vec3(.92, .66, .40);
 varying float tone;
 
 void vertex(){
@@ -30,7 +31,7 @@ void vertex(){
 }
 void fragment(){
 	vec4 t = texture(leaf, UV);
-	ALBEDO = t.rgb * tone * vec3(.92, .66, .40);
+	ALBEDO = t.rgb * tone * tint;
 	ALPHA = t.a;
 	ALPHA_SCISSOR_THRESHOLD = .36;
 	ALPHA_ANTIALIASING_EDGE = .3;

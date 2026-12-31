@@ -133,8 +133,9 @@ func terrain() -> void:
 			b.box([i,y+.9,33.8*sign_-.35],[i+1,y+1.08,33.8*sign_+.35],roof,"")
 		b.box([1+45.8*sign_-.2,0,-34],[1+45.8*sign_+.2,1,34],stone,"stone")
 		b.box([1+45.8*sign_-.35,1,-34],[1+45.8*sign_+.35,1.17,34],roof,"")
-	var sky := Weather.painted_sky(Mats.basic("#ffffff",ArenaValley.backdrop_texture(),false,true))
+	var sky := Weather.painted_sky(Mats.basic("#ffffff",Nature.tex("sky_valley.jpg"),false,true))
 	root.add_child(Geo.cylinder(70,70,80,64,1,true).mesh_instance(sky,Vector3(0,20,0),Basis(),false))
+	root.add_child(Geo.circle(70,64).mesh_instance(Weather.painted_sky(Mats.basic("#3d73bd",null,false,true)),Vector3(0,60,0),Basis(Vector3.RIGHT,PI/2),false))
 
 func lantern_light(p: Vector3) -> void:
 	lights.append(ArenaBedroom.omni(root,"#ff9245",5,6,1.4,p))
@@ -217,7 +218,8 @@ func grove() -> void:
 			phys.cylinder(p+Vector3.UP*1.48,1.75,.38*scale,"wood")
 
 func fountain() -> void:
-	var water := Mats.std("#4abec6",.16)
+	var water: Material = Nature.water({"deep":"#134048","sky":"#c3d3d8","caustic":0.5,"clear":0.6,"chop":0.34})
+	var spray := Mats.translucent("#dcebee",.55)
 	b.cyl([0,0,0],2.85,.52,stone,"stone",32)
 	b.cyl([0,.52,0],2.61,.06,water,"",40)
 	for tier in 2:
@@ -233,7 +235,7 @@ func fountain() -> void:
 			for k in 6:
 				var p := stream+Vector3(cos(a)*.108*k,-.03*k*k,sin(a)*.108*k)
 				var q := stream+Vector3(cos(a)*.108*(k+1),-.03*(k+1)*(k+1),sin(a)*.108*(k+1))
-				b.geo(Geo.cylinder(.036,.04,p.distance_to(q),6),water,[(p.x+q.x)/2,(p.y+q.y)/2,(p.z+q.z)/2],Traversal._y_to((q-p).normalized()))
+				b.geo(Geo.cylinder(.036,.04,p.distance_to(q),6),spray,[(p.x+q.x)/2,(p.y+q.y)/2,(p.z+q.z)/2],Traversal._y_to((q-p).normalized()))
 	b.geo(Geo.sphere(.34,20,12),brass,[0,3.09,0])
 	for r in [3.35,6.4,6.6]:
 		b.geo(Geo.torus(r,.046,5,80),brass,[0,.04,0],Basis(Vector3.RIGHT,PI/2))
@@ -256,6 +258,13 @@ func assemble(parent: Node3D,physics: Phys) -> Dictionary:
 	fountain()
 	instances()
 	batch.build(root)
+	Nature.grass(root,Rect2(-44,-33,90,66),5200,.55,func(x: float,z: float) -> float:
+		var p := Vector2(x,z).abs()
+		if absf(p.x-39)<1.8 or p.length()<9.4 or p.x<3.4 or p.y<4.4 or (absf(p.x-21)<3.4 and p.y<24.4) or (absf(p.y-22)<2.4 and p.x>13.6) or absf(p.x-34)<3.2: return NAN
+		var y := height(x,z)
+		return y if absf(y-height(x+.6,z))<.4 and absf(y-height(x,z+.6))<.4 else NAN,Color(.56,.72,.36))
+	for s in [-1,1]:
+		Nature.mist(root,[Vector3(s*34,.35,-33),Vector3(s*34,.35,0),Vector3(s*34,.35,33)],8.0,"#e6e2dc",.30)
 	var direction := Vector3(.67,-.74,.42).normalized()
 	var sun := Lighting.sun(root,"#ffe6b9",4.6,direction,73)
 	var pickups := [["turbo",4,0,3],["turbo",-4,0,3],["power",0,30,8],["infinite",0,-30,8]]

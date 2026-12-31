@@ -58,6 +58,20 @@ func _run() -> void:
 	check(a.count("pops") == 39 and a.count("headshots") == 2, "pops and headshots counted")
 	check(a.progress_of(Achievements.def("pops_100")) == {"have": 39, "goal": 100}, "progress for pops_100")
 
+	var h := _fresh()
+	for i in 12:
+		h.on_pop("sword", false, 2.0, i + 4, "thrust" if i < 11 else "")
+	check(h.is_done("melee_match_12") and h.is_done("chain_4") and h.is_done("streak_15") and h.count("thrust") == 11, "melee match, chain, 15 streak, lunges counted")
+	for w in Cfg.WEAPON_ORDER + Cfg.MELEE.keys():
+		check(not h.is_done("arsenal"), "arsenal not before " + w)
+		h.on_pop(w, false, 2.0, 1)
+	check(h.is_done("arsenal"), "one of each")
+	h.on_match_end({"won": true, "mode": "ffa", "map": "bedroom", "cls": "light", "difficulty": "hard", "kills": 26, "deaths": 0, "online": false})
+	check(h.is_done("flawless_hard") and h.is_done("pops_25_match") and h.count("hard_wins") == 1, "flawless hard win, 25 pops")
+	for w in Cfg.WEAPON_ORDER + Cfg.MELEE.keys():
+		check(Progress.RARITY.has(w), "rarity for " + w)
+	h.free()
+
 	var b := _fresh()
 	b.on_match_end({"won": true, "mode": "ffa", "map": "bedroom", "cls": "light", "difficulty": "hard", "kills": 6, "deaths": 0, "online": false})
 	check(b.is_done("first_win") and b.is_done("hard_win") and b.is_done("untouchable"), "hard flawless win")

@@ -62,6 +62,7 @@ static func get_map(id: String) -> Dictionary:
 				"highY": 8.0, "blockDrops": false,
 				"sky": {"background": "#3a3530", "fog": ["#4a433b", 120.0, 320.0], "env": 0.5, "exposure": 0.95, "hemi": ["#fff0d8", "#8a6f52", 0.9]},
 				"menuCam": {"r": 34.0, "h": 30.0},
+				"views": [[Vector3(-29, 3, 8), Vector3(-14, 2.5, -9)], [Vector3(27, 22, 30), Vector3(-6, 2, -4)], [Vector3(0, 2.4, 12), Vector3(0, 3, -20)]],
 				"ffaIntro": "Seven toys start up high: on the insulae, the baths and the basilica. Jump pads and ziplines get you up there.",
 			}
 		"toycity":

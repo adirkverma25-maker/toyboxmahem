@@ -25,7 +25,7 @@ static func plastic(color, opts := {}) -> StandardMaterial3D:
 	m.roughness = opts.get("rough", 0.38)
 	m.metallic = opts.get("metal", 0.0)
 	m.metallic_specular = 0.5
-	m.roughness_texture = Tex.scratch_roughness()
+	m.roughness_texture = Nature.tex("plastic_rough.png")  # orange peel, hairline scratches, finger grease
 	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	var cc: float = opts.get("clearcoat", 0.6)
 	if cc > 0:

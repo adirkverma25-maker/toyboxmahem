@@ -1135,7 +1135,7 @@ func _register_events() -> void:
 			hud.set_death(killer.name if killer else "", wname if killer else ("a falling block" if k.weapon == "block" else "your own crayon"))
 		if killer == pl and victim != pl and pl:
 			if not story and not match_.mode.get("training", false):
-				Achievements.on_pop(k.weapon, k.head, pl.pos.distance_to(victim.pos), pl.streak)
+				Achievements.on_pop(k.weapon, k.head, pl.pos.distance_to(victim.pos), pl.streak, pl.melee_move)
 			hud.hit("kill")
 			hud.eliminated(victim.name, pl.streak, k.head)
 			audio.kill_confirm(pl.streak)

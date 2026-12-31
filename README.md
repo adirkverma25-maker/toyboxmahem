@@ -73,7 +73,9 @@ Choose one weapon, one ability and two gadgets in **Loadout**. Switch with **1**
 
 Each class starts with one free gun: Plasti-9 (Light), ATM (Medium) and Foam Fury (Heavy). Everything else is bought with coins, and buying a playstyle unlocks its gun, ability and both gadgets. The **Riot Shield** (Medium melee) does 45 a bash. Hold right click to raise it: it blocks shots from the front, bounces half of each blaster hit back at whoever fired it, and you only slow down a little (85% speed).
 
-**Toy Pickaxe** (the Heavy's melee weapon): 60 a hit, breaks a wall in two hits.
+**Toy Pickaxe** (Heavy melee): 70 a hit, breaks a wall in two hits. Hold aim for 3 seconds and let go for a 160 damage smash that brings the wall down at once.
+
+**Toy Sword** (Light melee): hold aim and let go to lunge 6.5 m for 90.
 
 **Gadgets:**
 
@@ -102,7 +104,7 @@ Every class carries ten gadgets: eight of its own, plus the Stink Bomb and the S
 
 **Fox Lamp** (Medium melee): hold fire to swing, 26 a swipe with a blue flame that burns for 12 more. Aim throws five foxfires that chase toys and stun them. Reload dashes; hold it to charge a beam that does up to 75.
 
-**Gumballer** (Heavy): a six-shot grenade launcher. Gumballs bounce off walls, floors and toys and go off after 2.5 seconds: 90 in the middle, 20 at the 4 m edge.
+**Gumballer** (Heavy): a six-shot grenade launcher. Gumballs bounce off walls, floors and toys and go off after 2.5 seconds: 97 to everyone within 4 m.
 
 **Fireworks** (Light): seven rockets in a paper bag, thrown by hand. A 6 m burst, 92 damage in the middle and 65 at the edge. They need 3 m of flight to arm and go off by themselves at 24 m. Reload to grab a new bag.
 

@@ -344,6 +344,20 @@ func update(dt: float, now: float, carrying := false) -> void:
 				if held_for >= float(mdef.lunge.charge) and Abilities.try_lunge(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
 					vm.melee(mdef.id, mdef.swing)
 					add_trauma(0.2)
+		var held: Dictionary = mdef.get("thrust", mdef.get("smash", {}))
+		vm.wind = 0.0
+		if not held.is_empty():
+			# hold aim until the ring is full, let go to strike
+			if input.act("aim") and a.stunned_until <= now and now >= a.lunge_ready_at:
+				if a.stab_start < 0:
+					a.stab_start = now
+				vm.wind = clampf((now - a.stab_start) / float(held.charge), 0, 1)
+			elif a.stab_start >= 0:
+				var ready: bool = now - a.stab_start >= float(held.charge)
+				a.stab_start = -1.0
+				if ready and Abilities.try_heavy(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
+					vm.melee_strike(mdef.id, 0.5)
+					add_trauma(0.55 if mdef.has("smash") else 0.2)
 		if mdef.has("azure"):
 			var fdeps := {"combat": combat, "phys": deps.phys, "audio": audio}
 			var did := false
@@ -359,7 +373,7 @@ func update(dt: float, now: float, carrying := false) -> void:
 			if did:
 				vm.melee(mdef.id, mdef.swing)
 				add_trauma(0.2)
-		if not a.blocking and (input.act_pressed("fire") or (mdef.has("hold") and input.act("fire"))) and a.stunned_until <= now and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
+		if not a.blocking and a.stab_start < 0 and (input.act_pressed("fire") or (mdef.has("hold") and input.act("fire"))) and a.stunned_until <= now and Abilities.try_melee(a, now, {"combat": combat, "phys": deps.phys, "audio": audio}):
 			vm.melee(a.melee_def().id, a.melee_def().swing)
 			add_trauma(0.1)
 	elif a.alive and ws:
